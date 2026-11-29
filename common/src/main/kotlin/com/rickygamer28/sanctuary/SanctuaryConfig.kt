@@ -86,6 +86,10 @@ object SanctuaryConfig {
         .comment("Radical Cobblemon Trainers: how many minutes a visiting trainer stays (longer if you're battling).")
         .defineInRange("trainerVisitMinutes", 8, 1, 60)
 
+    val familiesCobbreeding: ModConfigSpec.BooleanValue = builder
+        .comment("Cobbreeding: sanctuary babies inherit the way Cobbreeding's do (IVs, Power items, Destiny Knot, Everstone, ability, egg moves, Poké Ball, its shiny methods). Who can have a family stays the sanctuary's say, legendaries included.")
+        .define("familiesCobbreeding", true)
+
     val basketPastureLoot: ModConfigSpec.BooleanValue = builder
         .comment("Cobblemon Pasture Loot: its item filter and its override rules (custom drops, removed items, a rate of 0) also decide what residents bring to the Gathering Basket.")
         .define("basketPastureLoot", true)

@@ -186,7 +186,10 @@ object LookInfo {
             state.`is`(ModContent.INCUBATOR.get()) -> {
                 val inc = be as? IncubatorBlockEntity ?: return null
                 if (inc.egg.isEmpty) l.add("Empty: put a Pokémon Egg in to warm it", GRAY)
-                else {
+                else if (inc.isCobbreeding()) {
+                    if (inc.minutesLeft() == 0) l.add("Ready to hatch: take it out!", GREEN)
+                    else l.add("Warming an egg: ready in about ${inc.minutesLeft()} min", GOLD)
+                } else {
                     val pct = (Families.progress(inc.egg) * 100).toInt().coerceIn(0, 100)
                     l.add("Warming an egg: $pct%", GOLD)
                     l.add("Hatches in about ${inc.minutesLeft()} min", GRAY)

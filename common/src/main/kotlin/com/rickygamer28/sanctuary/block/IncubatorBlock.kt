@@ -1,6 +1,7 @@
 package com.rickygamer28.sanctuary.block
 
 import com.rickygamer28.sanctuary.SanctuaryConfig
+import com.rickygamer28.sanctuary.compat.CobbreedingBridge
 import com.rickygamer28.sanctuary.life.Families
 import com.rickygamer28.sanctuary.registry.ModContent
 import com.rickygamer28.sanctuary.ui.say
@@ -32,7 +33,10 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 
-/** Keeps a Pokémon Egg warm until it hatches. Right-click with an egg to put it in, sneak + right-click to take it out. */
+/**
+ * Keeps a Pokémon Egg warm until it hatches. Right-click with an egg to put it in, sneak + right-click to take it out.
+ * Cobbreeding's eggs go in too: they warm twice as fast as when you carry them, then wait until you take them out.
+ */
 class IncubatorBlock(properties: Properties) : Block(properties), EntityBlock {
     companion object {
         val HAS_EGG: BooleanProperty = BooleanProperty.create("has_egg")
@@ -50,13 +54,13 @@ class IncubatorBlock(properties: Properties) : Block(properties), EntityBlock {
     }
 
     override fun useItemOn(stack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: Player, hand: InteractionHand, hitResult: BlockHitResult): ItemInteractionResult {
-        if (!stack.`is`(ModContent.POKEMON_EGG.get())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
+        if (!stack.`is`(ModContent.POKEMON_EGG.get()) && !CobbreedingBridge.isEgg(stack)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
         val be = level.getBlockEntity(pos) as? IncubatorBlockEntity ?: return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
         if (!be.egg.isEmpty) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
         if (level is ServerLevel && player is ServerPlayer) {
             be.insert(stack.split(1), player.uuid)
             level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1f, 1f)
-            say(player, "The egg is warm and cosy. It will hatch in about ${be.minutesLeft()} min.", ChatFormatting.GREEN)
+            say(player, if (be.isCobbreeding()) "The egg is warm and cosy. It will be ready in about ${be.minutesLeft()} min." else "The egg is warm and cosy. It will hatch in about ${be.minutesLeft()} min.", ChatFormatting.GREEN)
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide)
     }
@@ -69,8 +73,10 @@ class IncubatorBlock(properties: Properties) : Block(properties), EntityBlock {
                 player.isShiftKeyDown -> {
                     val egg = be.takeOut()
                     if (!player.inventory.add(egg)) player.drop(egg, false)
-                    say(player, "You took the egg out. Its progress is kept.", ChatFormatting.GRAY)
+                    say(player, if (be.isCobbreeding() && be.minutesLeft() == 0) "You took the egg out. It's about to hatch!" else "You took the egg out. Its progress is kept.", ChatFormatting.GRAY)
                 }
+                be.isCobbreeding() && be.minutesLeft() == 0 -> say(player, "This egg is ready! Sneak + right-click to take it out and it hatches in your arms.", ChatFormatting.GOLD)
+                be.isCobbreeding() -> say(player, "Warming: about ${be.minutesLeft()} min until it's ready. Sneak + right-click to take it out.", ChatFormatting.GOLD)
                 else -> say(player, "Hatching: ${(Families.progress(be.egg) * 100).toInt()}% (about ${be.minutesLeft()} min left). Sneak + right-click to take it out.", ChatFormatting.GOLD)
             }
         }
@@ -94,7 +100,20 @@ class IncubatorBlockEntity(pos: BlockPos, state: BlockState) : BlockEntity(ModCo
     /** Egg steps per second in the Incubator. */
     private fun stepsPerSecond() = SanctuaryConfig.eggStepsPerCycle.get().toDouble() / SanctuaryConfig.incubatorSecondsPerCycle.get()
 
+    /** One of Cobbreeding's eggs (it counts down its own timer; this just makes it go faster). */
+    fun isCobbreeding(): Boolean = CobbreedingBridge.isEgg(egg)
+
+    /** Ticks of Cobbreeding's timer the Incubator takes off each second (carrying it takes off 20). */
+    private val cobbreedingWarmth = 40
+
+    /** Whether the placer was told their Cobbreeding egg is ready. */
+    private var toldReady = false
+
     fun minutesLeft(): Int {
+        if (isCobbreeding()) {
+            val ticks = CobbreedingBridge.ticksLeft(egg)
+            return if (ticks <= 0) 0 else (ticks / cobbreedingWarmth) / 60 + 1
+        }
         val left = (1 - Families.progress(egg)) * (Families.eggTag(egg)?.let { Families.stepsNeeded(it) } ?: 0)
         return ((left / stepsPerSecond()) / 60).toInt() + 1
     }
@@ -102,6 +121,7 @@ class IncubatorBlockEntity(pos: BlockPos, state: BlockState) : BlockEntity(ModCo
     fun insert(stack: ItemStack, who: UUID) {
         egg = stack
         placer = who
+        toldReady = false
         updateState()
     }
 
@@ -124,6 +144,16 @@ class IncubatorBlockEntity(pos: BlockPos, state: BlockState) : BlockEntity(ModCo
     fun serverTick(level: ServerLevel) {
         if (egg.isEmpty || level.gameTime % 20L != 0L) return
         if (level.random.nextInt(6) == 0) level.sendParticles(ParticleTypes.SMALL_FLAME, worldPosition.x + 0.5, worldPosition.y + 0.9, worldPosition.z + 0.5, 1, 0.15, 0.05, 0.15, 0.0)
+        if (isCobbreeding()) {
+            // Cobbreeding hatches its eggs in your inventory: once it's ready it waits here for you
+            if (CobbreedingBridge.warm(egg, cobbreedingWarmth) && !toldReady) {
+                toldReady = true
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, worldPosition.x + 0.5, worldPosition.y + 1.0, worldPosition.z + 0.5, 8, 0.3, 0.2, 0.3, 0.0)
+                placer?.let { level.server.playerList.getPlayer(it) }?.sendSystemMessage(net.minecraft.network.chat.Component.literal("🥚 Your egg in the Incubator is ready to hatch! Take it out and it hatches in your arms.").withStyle(ChatFormatting.LIGHT_PURPLE))
+            }
+            setChanged()
+            return
+        }
         if (Families.addSteps(egg, stepsPerSecond())) {
             val receiver = placer?.let { level.server.playerList.getPlayer(it) }
             if (Families.hatchItem(level.server, egg, receiver, level, Vec3.atCenterOf(worldPosition).add(0.0, 0.5, 0.0)) != null) {
@@ -138,11 +168,13 @@ class IncubatorBlockEntity(pos: BlockPos, state: BlockState) : BlockEntity(ModCo
         super.saveAdditional(tag, registries)
         if (!egg.isEmpty) tag.put("Egg", egg.save(registries))
         placer?.let { tag.putUUID("Placer", it) }
+        if (toldReady) tag.putBoolean("ToldReady", true)
     }
 
     override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
         super.loadAdditional(tag, registries)
         egg = if (tag.contains("Egg")) ItemStack.parse(registries, tag.getCompound("Egg")).orElse(ItemStack.EMPTY) else ItemStack.EMPTY
         placer = if (tag.hasUUID("Placer")) tag.getUUID("Placer") else null
+        toldReady = tag.getBoolean("ToldReady")
     }
 }

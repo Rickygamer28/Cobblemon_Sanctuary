@@ -151,7 +151,7 @@ object SelfTest {
     /** The other mods the sanctuary works with: loaded, and doing what they should. */
     private fun compatChecks(level: ServerLevel, s: Sanctuary) {
         log("== compatibility")
-        val ids = listOf("jade", "wthit", "pastureloot", "rctmod", "cobblemon_expeditions")
+        val ids = listOf("jade", "wthit", "pastureloot", "cobbreeding", "rctmod", "cobblemon_expeditions")
         log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
         // structures: none in the valley, and the guard did its job
         var starts = 0
@@ -178,6 +178,23 @@ object SelfTest {
                 log("pasture loot: a bone -> [${names(com.rickygamer28.sanctuary.compat.PastureLootBridge.finds(level, pk, biome, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE)))}], " +
                     "a feather -> [${names(com.rickygamer28.sanctuary.compat.PastureLootBridge.finds(level, pk, biome, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FEATHER)))}]")
             }
+        }
+        // Cobbreeding: a baby with its inheritance, legendaries too; its eggs warm in the Incubator
+        if (com.rickygamer28.sanctuary.compat.CobbreedingBridge.present) {
+            for ((mom, dad) in listOf("eevee" to "eevee", "mew" to "mew")) {
+                val m = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName(mom)?.create(30)
+                val d = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName(dad)?.create(30)
+                if (m == null || d == null) { log("cobbreeding: no $mom to test with"); continue }
+                if (mom == "eevee") { m.gender = com.cobblemon.mod.common.pokemon.Gender.FEMALE; d.gender = com.cobblemon.mod.common.pokemon.Gender.MALE }
+                val viaCobbreeding = com.rickygamer28.sanctuary.compat.CobbreedingBridge.baby(m, d, m.form)
+                val baby = com.rickygamer28.sanctuary.life.Families.makeBaby(m, d, level)
+                log("cobbreeding: $mom + $dad -> ${baby.species.name} lv${baby.level}, nature ${baby.nature.name.path}, ability ${baby.ability.name}, ball ${baby.caughtBall.name.path}, ivs ${baby.ivs.map { it.value }.joinToString("/")}, made with its rules: ${viaCobbreeding != null}")
+            }
+            val eggItem = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobbreeding", "pokemon_egg"))
+            val egg = net.minecraft.world.item.ItemStack(eggItem)
+            val before = com.rickygamer28.sanctuary.compat.CobbreedingBridge.ticksLeft(egg)
+            com.rickygamer28.sanctuary.compat.CobbreedingBridge.warm(egg, 40)
+            log("cobbreeding egg: is its egg ${com.rickygamer28.sanctuary.compat.CobbreedingBridge.isEgg(egg)}, timer $before -> ${com.rickygamer28.sanctuary.compat.CobbreedingBridge.ticksLeft(egg)} after one second in the Incubator")
         }
         if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) log("radical cobblemon trainers: " + com.rickygamer28.sanctuary.compat.TrainerVisits.selfCheck())
         try { File("selftest-report.txt").writeText(report.toString()) } catch (_: Exception) {}

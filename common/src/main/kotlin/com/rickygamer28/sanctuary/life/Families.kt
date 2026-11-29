@@ -182,6 +182,11 @@ object Families {
 
     fun makeBaby(mother: Pokemon, father: Pokemon, level: ServerLevel): Pokemon {
         val form = babyForm(mother)
+        // with Cobbreeding installed, it says what the baby inherits (the sanctuary still says who can have one)
+        com.rickygamer28.sanctuary.compat.CobbreedingBridge.baby(mother, father, form)?.let { baby ->
+            runCatching { baby.setFriendship(120, true) }
+            return baby
+        }
         val aspects = form.aspects.joinToString(" ")
         val baby = PokemonProperties.parse("species=${form.species.resourceIdentifier} level=1 $aspects".trim()).create()
         if (baby.species != form.species) { baby.species = form.species; baby.level = 1; baby.initialize() }

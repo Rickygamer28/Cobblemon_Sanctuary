@@ -45,6 +45,8 @@ dependencies {
     compileOnly "maven.modrinth:wthit:${wthit_neoforge_version}"
     compileOnly "maven.modrinth:cobblemon-pasture-loot:${pastureloot_neoforge_version}"
     compileOnly "maven.modrinth:rctmod:${rct_neoforge_version}"
+    // Cobbreeding: its inheritance for sanctuary babies
+    compileOnly "maven.modrinth:cobbreeding:${cobbreeding_neoforge_version}"
     // NeoForge's config files on Fabric: shipped inside this jar, nothing extra to install
     modImplementation "maven.modrinth:forge-config-api-port:${fcap_version}"
     include "maven.modrinth:forge-config-api-port:${fcap_version}"
