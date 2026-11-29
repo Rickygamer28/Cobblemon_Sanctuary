@@ -39,13 +39,15 @@ dependencies {
     // JEI: optional (an info page per item and the Sanctuary finds tab)
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     // more optional compatibility: Jade / WTHIT (what you look at), Xaero's Minimap / JourneyMap (waypoints),
-    // Cobblemon Pasture Loot (its rules for the basket), Radical Cobblemon Trainers (trainers visit the town)
-    modCompileOnly "maven.modrinth:jade:${jade_fabric_version}"
-    modCompileOnly "maven.modrinth:wthit:${wthit_fabric_version}"
-    modCompileOnly "maven.modrinth:xaeros-minimap:${xaero_fabric_version}"
-    modCompileOnly "info.journeymap:journeymap-api-fabric:${journeymap_api_version}"
-    modCompileOnly "maven.modrinth:cobblemon-pasture-loot:${pastureloot_fabric_version}"
-    modCompileOnly "maven.modrinth:rctmod:${rct_fabric_version}"
+    // Cobblemon Pasture Loot (its rules for the basket), Radical Cobblemon Trainers (trainers visit the town).
+    // Compiled against their NeoForge builds: the same API, already in Mojang's names (their Fabric builds are made
+    // with a newer Loom than this one can read), and the jar is remapped as usual.
+    compileOnly "maven.modrinth:jade:${jade_neoforge_version}"
+    compileOnly "maven.modrinth:wthit:${wthit_neoforge_version}"
+    compileOnly "maven.modrinth:xaeros-minimap:${xaero_neoforge_version}"
+    compileOnly "info.journeymap:journeymap-api-neoforge:${journeymap_api_version}"
+    compileOnly "maven.modrinth:cobblemon-pasture-loot:${pastureloot_neoforge_version}"
+    compileOnly "maven.modrinth:rctmod:${rct_neoforge_version}"
     // NeoForge's config files on Fabric: shipped inside this jar, nothing extra to install
     modImplementation "maven.modrinth:forge-config-api-port:${fcap_version}"
     include "maven.modrinth:forge-config-api-port:${fcap_version}"
