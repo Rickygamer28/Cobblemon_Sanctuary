@@ -117,7 +117,7 @@ object LookInfo {
         val data = s.residents[id]
         val home = r?.home ?: runCatching { TypeLogic.homeZone(e.pokemon, data, ZoneLayout.ring(s), s) }.getOrNull()
         val title = Requests.title(data, home)
-        l.add("⌂ " + (if (r?.cave == true) "the caves of the " else "") + Residents.zoneName(home) + (title?.let { " · $it" } ?: ""), typeColor(home))
+        l.add("⌂ " + Residents.zoneName(home).replaceFirstChar { it.uppercase() } + (if (r?.cave == true) " (in the caves)" else "") + (title?.let { " · $it" } ?: ""), typeColor(home))
         if (s.guardian == id) l.add("✦ Guardian of the valley", GOLD)
         val pers = runCatching { com.rickygamer28.sanctuary.life.Personality.of(e.pokemon).label }.getOrNull()
         val owner = Residents.findRoster(rt, id)?.ownerName ?: s.ownerName
