@@ -146,7 +146,7 @@ jobs:
             curl -fsSL -o mods/fabric-language-kotlin.jar "https://maven.fabricmc.net/net/fabricmc/fabric-language-kotlin/$FLK/fabric-language-kotlin-$FLK.jar"
             curl -fsSL -o mods/cobblemon-expeditions.jar "$(curl -fsSL "https://api.modrinth.com/v2/version/$EXP_F" | jq -r '.files[0].url')" || true
             curl -fsSL -o mods/tp-pastures.jar "$(curl -fsSL 'https://api.modrinth.com/v2/project/sDSLYSX9/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')" || true
-            for m in wthit badpackets cobblemon-pasture-loot rctmod rctapi architectury-api cobbreeding; do mrdl $m fabric; done
+            for m in wthit badpackets cobblemon-pasture-loot rctmod rctapi architectury-api cobbreeding cloth-config; do mrdl $m fabric; done
             cp "$ROOT"/fabric/build/libs/*.jar mods/; rm -f mods/*-sources.jar
             ls -la mods > "$OUT/mods.txt"; props 25566
             timeout 42m java -Xmx4G -Dsanctuary.selftest="$SIZE" -jar fabric-server.jar nogui > "$OUT/server.log" 2>&1
