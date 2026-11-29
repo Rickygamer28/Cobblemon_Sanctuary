@@ -89,7 +89,7 @@ object TrainerVisits {
         val pos = spot(level, s) ?: return
         val mob = whilePlacing { RctBridge.visit(player, pos) } ?: return
         mob.addTag(TAG)
-        val name = mob.displayName.string
+        val name = mob.displayName?.string ?: "A trainer"
         visits[s.id] = Visit(mob, name, now + SanctuaryConfig.trainerVisitMinutes.get() * 1200L)
         s.logEvent("$name came to visit the town.")
         for (p in level.players()) if (s.isMember(p.uuid) && p.distanceToSqr(s.center.x + 0.5, p.y, s.center.z + 0.5) < (s.size.radius + 64.0) * (s.size.radius + 64.0))

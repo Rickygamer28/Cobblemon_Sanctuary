@@ -157,7 +157,7 @@ object SelfTest {
         var starts = 0
         var chunks = 0
         val r = s.size.radius + Sanctuaries.RIM
-        for (cx in (s.center.x - r) shr 4..(s.center.x + r) shr 4) for (cz in (s.center.z - r) shr 4..(s.center.z + r) shr 4) {
+        for (cx in ((s.center.x - r) shr 4)..((s.center.x + r) shr 4)) for (cz in ((s.center.z - r) shr 4)..((s.center.z + r) shr 4)) {
             if (!level.hasChunk(cx, cz)) continue
             chunks++
             starts += level.getChunk(cx, cz).allStarts.size
