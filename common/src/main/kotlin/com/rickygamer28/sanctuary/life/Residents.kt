@@ -173,6 +173,7 @@ object Residents {
         Rank.tick(level, s, rt, now)
         if (players.isNotEmpty()) Migrations.tick(level, s, rt, now)
         Visitors.tick(level, s, rt, now, players)
+        com.rickygamer28.sanctuary.compat.TrainerVisits.tick(level, s, now, players)
         Guardian.tick(level, s, rt, now, players)
         Dex.tick(s, rt, now)
         NightEvents.tick(level, s, rt, now, players)

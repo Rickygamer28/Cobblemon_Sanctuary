@@ -52,18 +52,26 @@ object Gathering {
             val e = roster[random.nextInt(roster.size)]
             val pk = e.pokemon
             val found = ArrayList<ItemStack>()
+            val home = TypeLogic.homeZone(pk, s.residents[pk.uuid], ring, s)
             // one thing this Pokémon would drop in Cobblemon, a few at most
-            if ("drops" !in s.basketOff) runCatching {
-                val drops = pk.form.drops.getDrops(pokemon = pk).filterIsInstance<com.cobblemon.mod.common.api.drop.ItemDropEntry>()
-                val drop = drops.randomOrNull() ?: return@runCatching
-                val item = BuiltInRegistries.ITEM.get(drop.item)
-                if (item == Items.AIR) return@runCatching
-                val range = drop.quantityRange
-                val count = if (range != null) range.first + random.nextInt((range.last - range.first + 1).coerceAtLeast(1)) else drop.quantity
-                if (count > 0) found += ItemStack(item, count.coerceAtMost(3))
+            if ("drops" !in s.basketOff) {
+                val own = runCatching {
+                    val drops = pk.form.drops.getDrops(pokemon = pk).filterIsInstance<com.cobblemon.mod.common.api.drop.ItemDropEntry>()
+                    val drop = drops.randomOrNull() ?: return@runCatching null
+                    val item = BuiltInRegistries.ITEM.get(drop.item)
+                    if (item == Items.AIR) return@runCatching null
+                    val range = drop.quantityRange
+                    val count = if (range != null) range.first + random.nextInt((range.last - range.first + 1).coerceAtLeast(1)) else drop.quantity
+                    if (count > 0) ItemStack(item, count.coerceAtMost(3)) else null
+                }.getOrNull()
+                // Cobblemon Pasture Loot's rules (its item filter, custom drops) have the last word when it's installed
+                val ruled = if (com.rickygamer28.sanctuary.compat.PastureLootBridge.active()) {
+                    val at = rt.live[pk.uuid]?.entity?.blockPosition() ?: com.rickygamer28.sanctuary.world.ZoneLayout.anchor(s, home ?: ZoneLayout.HUB).let { (x, z) -> net.minecraft.core.BlockPos(x, com.rickygamer28.sanctuary.SanctuaryDimension.GROUND_Y, z) }
+                    com.rickygamer28.sanctuary.compat.PastureLootBridge.finds(level, pk, level.getBiome(at), own)
+                } else null
+                if (ruled != null) found += ruled else own?.let { found += it }
             }
             // something from its biome
-            val home = TypeLogic.homeZone(pk, s.residents[pk.uuid], ring, s)
             if (home in LUSH && random.nextDouble() < 0.3) {
                 if (random.nextDouble() < 0.7) { if ("berries" !in s.basketOff) randomFromTag(BERRIES, level)?.let { found += it } }
                 else if ("apricorns" !in s.basketOff) randomFromTag(APRICORNS, level)?.let { found += it }

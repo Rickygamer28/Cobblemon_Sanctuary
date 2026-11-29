@@ -76,6 +76,20 @@ object SanctuaryConfig {
         .comment("Stop NPC trainers from other mods (like Radical Cobblemon Trainers) from spawning inside sanctuaries.")
         .define("blockTrainerSpawns", true)
 
+    val trainerVisits: ModConfigSpec.BooleanValue = builder
+        .comment("Radical Cobblemon Trainers: now and then a trainer suited to you visits the town while you're there, ready for a battle (even with blockTrainerSpawns on).")
+        .define("trainerVisits", true)
+    val trainerVisitsPerDay: ModConfigSpec.DoubleValue = builder
+        .comment("Radical Cobblemon Trainers: about how many trainers visit per in-game day while a member is in the town.")
+        .defineInRange("trainerVisitsPerDay", 1.0, 0.1, 10.0)
+    val trainerVisitMinutes: ModConfigSpec.IntValue = builder
+        .comment("Radical Cobblemon Trainers: how many minutes a visiting trainer stays (longer if you're battling).")
+        .defineInRange("trainerVisitMinutes", 8, 1, 60)
+
+    val basketPastureLoot: ModConfigSpec.BooleanValue = builder
+        .comment("Cobblemon Pasture Loot: its item filter and its override rules (custom drops, removed items, a rate of 0) also decide what residents bring to the Gathering Basket.")
+        .define("basketPastureLoot", true)
+
     val fillRivers: ModConfigSpec.BooleanValue = builder
         .comment("Fill rivers and ponds so biomes continue across them.")
         .define("fillRivers", true)

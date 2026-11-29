@@ -113,3 +113,16 @@ if [ -f .ci/compat-mods.txt ]; then
     echo "$slug: $URL" >> "$OUT/compat.log"
   done < .ci/compat-mods.txt
 fi
+
+# Fabric builds: how they find other mods' plugins (the classes that read Fabric entrypoints)
+for slug in $(cat .ci/compat-fabric-entrypoints.txt 2>/dev/null); do
+  URL=$(curl -fsSL "https://api.modrinth.com/v2/project/$slug/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D" | jq -r '.[0].files[0].url')
+  [ -z "$URL" ] || [ "$URL" = "null" ] && continue
+  D=$(mktemp -d); curl -fsSL -o "$D/mod.jar" "$URL"; mkdir -p "$D/c" "$OUT/compat-fabric/$slug"
+  unzip -o -q "$D/mod.jar" -d "$D/c" 2>/dev/null
+  for j in $(find "$D/c" -name '*.jar'); do mkdir -p "$D/c/nested" && unzip -o -q "$j" -d "$D/c/nested" 2>/dev/null; done
+  find "$D/c" -name 'fabric.mod.json' -exec cat {} \; > "$OUT/compat-fabric/$slug/fabric.mod.json.txt" 2>/dev/null
+  grep -rl --include=*.class "getEntrypoint" "$D/c" | head -20 > "$D/list.txt"
+  mkdir -p "$D/sel"; while read -r f; do cp "$f" "$D/sel/"; done < "$D/list.txt"
+  timeout 120 java -jar "$WORK/vineflower.jar" -dgs=1 -log=ERROR "$D/sel" "$OUT/compat-fabric/$slug/src" > /dev/null 2>&1 || true
+done

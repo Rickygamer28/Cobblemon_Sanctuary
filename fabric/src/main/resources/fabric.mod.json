@@ -10,9 +10,11 @@
   "entrypoints": {
     "main": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabric" }],
     "client": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabricClient" }],
-    "jei_mod_plugin": ["com.rickygamer28.sanctuary.compat.jei.SanctuaryJeiPlugin"]
+    "jei_mod_plugin": ["com.rickygamer28.sanctuary.compat.jei.SanctuaryJeiPlugin"],
+    "jade": ["com.rickygamer28.sanctuary.compat.jade.SanctuaryJadePlugin"],
+    "journeymap": ["com.rickygamer28.sanctuary.compat.maps.SanctuaryJourneyMapPlugin"]
   },
-  "mixins": ["cobblemon_sanctuary.mixins.json", "cobblemon_sanctuary.compat.mixins.json"],
+  "mixins": ["cobblemon_sanctuary.mixins.json", "cobblemon_sanctuary.common.mixins.json", "cobblemon_sanctuary.compat.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~${minecraft_version}",

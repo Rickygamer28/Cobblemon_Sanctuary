@@ -47,6 +47,9 @@ object Visitors {
 
     fun isVisitor(e: PokemonEntity) = e.tags.contains(TAG)
 
+    /** The visit [e] is out for, if it's one of [s]'s visitors. */
+    fun find(s: Sanctuary, e: PokemonEntity): Visitor? = s.visitors.firstOrNull { out[it.id] === e }
+
     private fun pokemonOf(level: ServerLevel, v: Visitor): Pokemon? = runCatching { Pokemon().loadFromNBT(level.registryAccess(), v.pokemon) }.getOrNull()
 
     /** Called every second for every sanctuary. */

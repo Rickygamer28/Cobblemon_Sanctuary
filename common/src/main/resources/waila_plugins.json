@@ -1,0 +1,10 @@
+{
+  "cobblemon_sanctuary:sanctuary": {
+    "entrypoints": {
+      "common": "com.rickygamer28.sanctuary.compat.wthit.SanctuaryWthitCommon",
+      "client": "com.rickygamer28.sanctuary.compat.wthit.SanctuaryWthitClient"
+    },
+    "side": "*",
+    "required": ["cobblemon"]
+  }
+}

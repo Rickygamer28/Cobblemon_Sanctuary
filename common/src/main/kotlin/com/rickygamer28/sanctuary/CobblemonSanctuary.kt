@@ -54,12 +54,15 @@ object CobblemonSanctuary {
     fun dataReloaded() = com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
     /** Before Cobblemon saves the PCs, so no Pokémon is saved still linked to the sanctuary. */
     fun serverStopping() = Residents.shutdownAll()
-    fun serverStopped() { server = null }
+    fun serverStopped() { server = null; com.rickygamer28.sanctuary.world.StructureGuard.reset() }
 
     fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) = SanctuaryCommand.register(dispatcher)
 
     fun serverTick(server: MinecraftServer) {
         if (SelfTest.active) SelfTest.tick(server)
+        com.rickygamer28.sanctuary.compat.TrainerVisits.serverTick()
+        // the town and habitats for map mods' waypoints
+        com.rickygamer28.sanctuary.compat.maps.MapMarkers.tick(server)
         // where each player's residents live, for Cobblemon Expeditions' board
         if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
         val level = SanctuaryDimension.level(server) ?: return
@@ -76,7 +79,10 @@ object CobblemonSanctuary {
     }
 
     fun playerTick(player: Player) = com.rickygamer28.sanctuary.life.Families.onPlayerTick(player)
-    fun playerLoggedOut(id: UUID) = com.rickygamer28.sanctuary.life.Families.forgetPlayer(id)
+    fun playerLoggedOut(id: UUID) {
+        com.rickygamer28.sanctuary.life.Families.forgetPlayer(id)
+        com.rickygamer28.sanctuary.compat.maps.MapMarkers.forget(id)
+    }
 
     /**
      * Right-clicking a resident while holding the Journal opens its menu; a visitor can be fed or petted.
@@ -115,7 +121,13 @@ object CobblemonSanctuary {
      */
     fun allowJoin(entity: Entity, level: Level): Boolean {
         if (level !is ServerLevel) return true
-        if (entity !is PokemonEntity) return !(isOutsideTrainer(entity) && SanctuaryDimension.isSanctuary(level) && SanctuaryConfig.blockTrainerSpawns.get())
+        if (entity !is PokemonEntity) {
+            if (!isOutsideTrainer(entity) || !SanctuaryDimension.isSanctuary(level) || !SanctuaryConfig.blockTrainerSpawns.get()) return true
+            // a trainer the sanctuary invited to visit the town comes in
+            if (com.rickygamer28.sanctuary.compat.TrainerVisits.placing) return true
+            com.rickygamer28.sanctuary.compat.TrainerVisits.turnedAway(entity)
+            return false
+        }
         val tethering = entity.tethering
         if (tethering == null) {
             return !(SanctuaryDimension.isSanctuary(level) && SanctuaryConfig.blockWildSpawns.get() &&

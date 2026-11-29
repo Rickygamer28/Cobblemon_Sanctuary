@@ -139,12 +139,51 @@ object SelfTest {
             else -> {
                 log("== after changing two looks, finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
                 scan(level, sanctuary)
+                try { compatChecks(level, sanctuary) } catch (e: Throwable) { log("EXCEPTION in compatibility checks: $e") }
                 log("total test time ${(now - startedAt) / 20} s")
                 File("selftest-report.txt").writeText(report.toString())
                 CobblemonSanctuary.LOGGER.info("[selftest] done, report written")
                 server.halt(false)
             }
         }
+    }
+
+    /** The other mods the sanctuary works with: loaded, and doing what they should. */
+    private fun compatChecks(level: ServerLevel, s: Sanctuary) {
+        log("== compatibility")
+        val ids = listOf("jade", "wthit", "journeymap", "xaerominimap", "pastureloot", "rctmod", "cobblemon_expeditions")
+        log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
+        // structures: none in the valley, and the guard did its job
+        var starts = 0
+        var chunks = 0
+        val r = s.size.radius + Sanctuaries.RIM
+        for (cx in (s.center.x - r) shr 4..(s.center.x + r) shr 4) for (cz in (s.center.z - r) shr 4..(s.center.z + r) shr 4) {
+            if (!level.hasChunk(cx, cz)) continue
+            chunks++
+            starts += level.getChunk(cx, cz).allStarts.size
+        }
+        log("structure starts in the valley: $starts (in $chunks loaded chunks); guard kept ${com.rickygamer28.sanctuary.world.StructureGuard.structureChunks.get()} chunks free of structures, ${com.rickygamer28.sanctuary.world.StructureGuard.featureChunks.get()} of features")
+        // map waypoints
+        val markers = com.rickygamer28.sanctuary.compat.maps.MapMarkers.build(level, s).getList("p", 10)
+        log("map waypoints: ${markers.size}: " + markers.joinToString(", ") { val c = it as net.minecraft.nbt.CompoundTag; "${c.getString("n")} (${c.getInt("x") - s.center.x}, ${c.getInt("y")}, ${c.getInt("zz") - s.center.z})" })
+        // what Jade / WTHIT show for the basket
+        s.basketPos?.let { p ->
+            val lines = com.rickygamer28.sanctuary.compat.LookInfo.blockLines(null, level, p, level.getBlockState(p), level.getBlockEntity(p))
+            log("look at the basket: " + (lines?.joinToString(" | ") { (it as net.minecraft.nbt.CompoundTag).getString("t") } ?: "nothing"))
+        } ?: log("look at the basket: no basket placed")
+        // Pasture Loot's rules for the basket: its filter keeps bones out, feathers come in
+        if (com.rickygamer28.sanctuary.compat.PastureLootBridge.present) {
+            val pk = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName("pidgey")?.create(10)
+            if (pk == null) log("pasture loot: no Pidgey to test with")
+            else {
+                val biome = level.getBiome(s.center)
+                fun names(l: List<net.minecraft.world.item.ItemStack>?) = l?.joinToString { "${it.count} ${it.hoverName.string}" } ?: "null (rules not used)"
+                log("pasture loot: a bone -> [${names(com.rickygamer28.sanctuary.compat.PastureLootBridge.finds(level, pk, biome, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE)))}], " +
+                    "a feather -> [${names(com.rickygamer28.sanctuary.compat.PastureLootBridge.finds(level, pk, biome, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FEATHER)))}]")
+            }
+        }
+        if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) log("radical cobblemon trainers: " + com.rickygamer28.sanctuary.compat.TrainerVisits.selfCheck())
+        try { File("selftest-report.txt").writeText(report.toString()) } catch (_: Exception) {}
     }
 
     private val DECOR_ROCK = setOf(Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.PACKED_ICE, Blocks.BASALT, Blocks.POLISHED_ANDESITE,

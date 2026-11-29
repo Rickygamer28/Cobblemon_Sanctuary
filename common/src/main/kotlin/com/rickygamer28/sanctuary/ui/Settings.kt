@@ -41,10 +41,16 @@ object Settings {
         Setting("World", "No wild Pokémon spawning", C.blockWildSpawns),
         Setting("World", "No NPC trainers spawning", C.blockTrainerSpawns),
         Setting("World", "Play-fights give XP", C.playFightXp),
-    ) + if (com.rickygamer28.sanctuary.life.Expeditions.present) listOf(
+    ) + (if (com.rickygamer28.sanctuary.life.Expeditions.present) listOf(
         Setting("Expeditions", "Home habitat bonus (%)", C.expeditionHomeBonus, 0.0, 100.0, 5.0),
         Setting("Expeditions", "Loot goes to the basket", C.expeditionLootToBasket),
-    ) else emptyList() }
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) listOf(
+        Setting("Trainers", "Trainers visit the town", C.trainerVisits),
+        Setting("Trainers", "Trainer visits a day", C.trainerVisitsPerDay, 0.1, 10.0, 0.25),
+        Setting("Trainers", "Minutes a trainer stays", C.trainerVisitMinutes, 1.0, 60.0, 1.0),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.PastureLootBridge.present) listOf(
+        Setting("Pasture Loot", "Its rules for the basket", C.basketPastureLoot),
+    ) else emptyList()) }
 
     fun allowed(player: ServerPlayer) = player.hasPermissions(2) || player.server.isSingleplayerOwner(player.gameProfile)
 

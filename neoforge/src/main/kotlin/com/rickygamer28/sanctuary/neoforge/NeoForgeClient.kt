@@ -20,7 +20,7 @@ object NeoForgeClient {
         modBus.addListener(RegisterMenuScreensEvent::class.java) { e ->
             e.register(ModContent.BASKET_MENU.get()) { menu: BasketMenu, inv: Inventory, title: Component -> BasketScreen(menu, inv, title) }
         }
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick() }
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.ClientMarkers.tick() }
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post::class.java) { PhotoMode.frame() }
     }
 }
