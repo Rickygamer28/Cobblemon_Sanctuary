@@ -36,7 +36,7 @@ dependencies {
     // Cobblemon Expeditions: optional, compiled against for the compatibility code
     modCompileOnly "maven.modrinth:cobblemon_expeditions:${expeditions_fabric_version}"
     // JEI: optional (an info page per item and the Sanctuary finds tab)
-    modCompileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     // NeoForge's config files on Fabric: shipped inside this jar, nothing extra to install
     modImplementation "maven.modrinth:forge-config-api-port:${fcap_version}"
     include "maven.modrinth:forge-config-api-port:${fcap_version}"
