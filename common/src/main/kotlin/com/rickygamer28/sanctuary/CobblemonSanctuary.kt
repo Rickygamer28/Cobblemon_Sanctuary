@@ -61,8 +61,6 @@ object CobblemonSanctuary {
     fun serverTick(server: MinecraftServer) {
         if (SelfTest.active) SelfTest.tick(server)
         com.rickygamer28.sanctuary.compat.TrainerVisits.serverTick()
-        // the town and habitats for map mods' waypoints
-        com.rickygamer28.sanctuary.compat.maps.MapMarkers.tick(server)
         // where each player's residents live, for Cobblemon Expeditions' board
         if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
         val level = SanctuaryDimension.level(server) ?: return
@@ -81,7 +79,6 @@ object CobblemonSanctuary {
     fun playerTick(player: Player) = com.rickygamer28.sanctuary.life.Families.onPlayerTick(player)
     fun playerLoggedOut(id: UUID) {
         com.rickygamer28.sanctuary.life.Families.forgetPlayer(id)
-        com.rickygamer28.sanctuary.compat.maps.MapMarkers.forget(id)
     }
 
     /**

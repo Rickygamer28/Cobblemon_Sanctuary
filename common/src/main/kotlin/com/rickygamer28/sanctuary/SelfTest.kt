@@ -151,7 +151,7 @@ object SelfTest {
     /** The other mods the sanctuary works with: loaded, and doing what they should. */
     private fun compatChecks(level: ServerLevel, s: Sanctuary) {
         log("== compatibility")
-        val ids = listOf("jade", "wthit", "journeymap", "xaerominimap", "pastureloot", "rctmod", "cobblemon_expeditions")
+        val ids = listOf("jade", "wthit", "pastureloot", "rctmod", "cobblemon_expeditions")
         log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
         // structures: none in the valley, and the guard did its job
         var starts = 0
@@ -163,9 +163,6 @@ object SelfTest {
             starts += level.getChunk(cx, cz).allStarts.size
         }
         log("structure starts in the valley: $starts (in $chunks loaded chunks); guard kept ${com.rickygamer28.sanctuary.world.StructureGuard.structureChunks.get()} chunks free of structures, ${com.rickygamer28.sanctuary.world.StructureGuard.featureChunks.get()} of features")
-        // map waypoints
-        val markers = com.rickygamer28.sanctuary.compat.maps.MapMarkers.build(level, s).getList("p", 10)
-        log("map waypoints: ${markers.size}: " + markers.joinToString(", ") { val c = it as net.minecraft.nbt.CompoundTag; "${c.getString("n")} (${c.getInt("x") - s.center.x}, ${c.getInt("y")}, ${c.getInt("zz") - s.center.z})" })
         // what Jade / WTHIT show for the basket
         s.basketPos?.let { p ->
             val lines = com.rickygamer28.sanctuary.compat.LookInfo.blockLines(null, level, p, level.getBlockState(p), level.getBlockEntity(p))
