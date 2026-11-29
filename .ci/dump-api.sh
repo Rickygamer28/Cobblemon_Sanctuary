@@ -34,7 +34,7 @@ while IFS= read -r pat; do
   unzip -o -q "$JAR" "$pat" -d "$WORK/classes" 2>/dev/null || true
 done < .ci/decompile-classes.txt
 find "$WORK/classes" -name '*.class' | wc -l > "$OUT/decompile-input-count.txt"
-curl -fsSL -o "$WORK/vineflower.jar" https://repo1.maven.org/maven2/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar
+curl -fsSL --retry 5 --retry-delay 5 -o "$WORK/vineflower.jar" https://repo1.maven.org/maven2/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar || curl -fsSL --retry 5 -o "$WORK/vineflower.jar" https://github.com/Vineflower/vineflower/releases/download/1.10.1/vineflower-1.10.1.jar
 timeout 480 java -jar "$WORK/vineflower.jar" -dgs=1 -mpm=20 -log=ERROR "$WORK/classes" "$OUT/src" > "$OUT/decompile.log" 2>&1 || echo "vineflower exit $?" >> "$OUT/decompile.log"
 find "$OUT/src" -type f | wc -l > "$OUT/src-count.txt"
 
