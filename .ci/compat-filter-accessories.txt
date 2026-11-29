@@ -1,0 +1,1 @@
+io/wispforest/accessories/api/client/|io/wispforest/accessories/client/(AccessoriesRenderLayer|DefaultAccessoryRenderer)

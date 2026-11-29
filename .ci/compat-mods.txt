@@ -1,1 +1,3 @@
 # searches on Modrinth for mods to check compatibility with (one per line; empty = none)
+accessories
+curios

@@ -1,0 +1,1 @@
+top/theillusivec4/curios/api/client/|top/theillusivec4/curios/api/SlotContext|top/theillusivec4/curios/client/render/CuriosLayer
