@@ -1,0 +1,1 @@
+io/wispforest/accessories/api/(AccessoriesCapability|AccessoriesAPI|slot/SlotReference|slot/SlotEntryReference|AccessoriesContainer)|io/wispforest/accessories/data/SlotTypeLoader|io/wispforest/accessories/impl/AccessoriesCapabilityImpl

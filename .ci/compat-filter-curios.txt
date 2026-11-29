@@ -1,0 +1,1 @@
+top/theillusivec4/curios/api/(CuriosApi|type/capability/ICuriosItemHandler|SlotResult|type/ISlotType)|top/theillusivec4/curios/common/data/(CuriosSlotManager|CuriosEntityManager)
