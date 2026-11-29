@@ -32,7 +32,15 @@ object Bonds {
     /** A companion that follows (it doesn't pick walks of its own while it's with its friend). */
     fun follows(r: LiveResident) = r.companion != null && !r.leads
 
+    private var warned = false
+
     fun tick(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long) {
+        try { tickInner(level, s, rt, now) } catch (e: Exception) {
+            if (!warned) { warned = true; com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Bonds tick failed (the rest of the sanctuary carries on)", e) }
+        }
+    }
+
+    private fun tickInner(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long) {
         if (rt.live.size < 2) return
         val list = meetUps.getOrPut(s.id) { ArrayList() }
         meetUpsTick(level, s, rt, now, list)
@@ -55,7 +63,7 @@ object Bonds {
                 it !== a && free(it, now) && it.entity.distanceToSqr(a.entity) in 36.0..(48.0 * 48.0) && s.relation(a.pokemonId, it.pokemonId) >= SEEK_MIN
             }.maxByOrNull { s.relation(a.pokemonId, it.pokemonId) + level.random.nextInt(20) } ?: continue
             Residents.walkTo(a.entity, near(level, b.entity.blockPosition(), 2), 0.4f, 1)
-            a.busyUntil = now + 20L * 20 // on its way: not distracted by anything else for a moment
+            a.busyUntil = now + 20L * 12 // on its way: not distracted by anything else for a moment
             // when they get there, they meet soon
             a.nextMeetAt = minOf(a.nextMeetAt, now + 20L * 12)
             b.nextMeetAt = minOf(b.nextMeetAt, now + 20L * 12)
