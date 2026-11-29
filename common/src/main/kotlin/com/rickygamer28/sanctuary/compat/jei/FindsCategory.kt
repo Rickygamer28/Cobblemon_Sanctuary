@@ -30,7 +30,8 @@ class FindsCategory(private val gui: IGuiHelper) : IRecipeCategory<Finds> {
     override fun getTitle(): Component = Component.literal("Sanctuary finds")
     override fun getIcon(): IDrawable = icon
     override fun getWidth(): Int = W
-    override fun getHeight(): Int = TOP + 2 * 19 + 34
+    // two rows of outputs, then up to 6 lines of note (nothing is cut off)
+    override fun getHeight(): Int = TOP + 2 * 19 + 3 + 6 * 10
 
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: Finds, focuses: IFocusGroup) {
         builder.addSlot(RecipeIngredientRole.INPUT, 1, 1)
@@ -51,7 +52,7 @@ class FindsCategory(private val gui: IGuiHelper) : IRecipeCategory<Finds> {
         g.drawString(font, font.plainSubstrByWidth(recipe.title, W - 24), 22, 6, 0xFF404040.toInt(), false)
         val rows = if (recipe.outputs.size > PER_ROW) 2 else 1
         var y = TOP + rows * 19 + 3
-        for (line in font.split(Component.literal(recipe.note), W).take(3)) {
+        for (line in font.split(Component.literal(recipe.note), W).take(6)) {
             g.drawString(font, line, 0, y, 0xFF606060.toInt(), false)
             y += 10
         }

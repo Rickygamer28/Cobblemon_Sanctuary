@@ -1721,8 +1721,18 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             font.split(Component.literal(r.getString("text")), reqTextW) to font.split(Component.literal(r.getString("how")), reqTextW)
         }
         val reqHs = reqLines.map { (t, hw) -> max(reqH, 6 + (t.size + hw.size) * 11 + 5) }
-        val visitorsN = data.getList("visitorsBoard", Tag.TAG_COMPOUND.toInt()).size
-        val top = heartH + gap + 14 + (if (reqs.isEmpty()) 16 else reqHs.sumOf { it + 4 }) + 18 + (if (visitorsN > 0) 14 + visitorsN * (reqH + 4) else 0)
+        // visitors' cards wrap the same way
+        val board = data.getList("visitorsBoard", Tag.TAG_COMPOUND.toInt()).let { l -> (0 until l.size).map { l.getCompound(it) } }
+        val visitorText = board.map { v ->
+            val need = when (v.getString("need")) { "hungry" -> "  · Hungry: feed it a berry"; "tired" -> "  · Tired: put a bed in its habitat"; else -> "" }
+            val title = "A wild ${v.getString("name")} in the ${biomes.firstOrNull { it.zone == v.getString("zone") }?.name ?: v.getString("zone")}$need"
+            val trust = v.getInt("trust")
+            val sub = if (trust >= 60) "Trusts you: use the Journal on it to ask it to stay!" else "Trust $trust/60: pet it with the Journal, feed it berries"
+            font.split(Component.literal(title), reqTextW) to font.split(Component.literal(sub), reqTextW)
+        }
+        val visitorHs = visitorText.map { (t, sb) -> max(reqH, 6 + (t.size + sb.size) * 11 + 5) }
+        val visitorsN = board.size
+        val top = heartH + gap + 14 + (if (reqs.isEmpty()) 16 else reqHs.sumOf { it + 4 }) + 18 + (if (visitorsN > 0) 14 + visitorHs.sumOf { it + 4 } else 0)
         maxScroll = max(0.0, top + list.size * (cardH + gap) - gap - gh.toDouble())
         scroll = scroll.coerceIn(0.0, maxScroll)
         g.enableScissor(x - 2, gy, x + w + 2, gy + gh)
@@ -1804,28 +1814,27 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             cy += rh + 4
         }
         // the visitor board
-        val board = data.getList("visitorsBoard", Tag.TAG_COMPOUND.toInt())
-        if (board.size > 0) {
+        if (board.isNotEmpty()) {
             text(g, "Visitors", x, cy + 2, SUB)
             cy += 14
-            for (k in 0 until board.size) {
-                val v = board.getCompound(k)
-                if (cy + reqH >= gy && cy <= gy + gh) {
-                    box(g, x, cy, w, reqH, CARD)
-                    g.fill(x, cy, x + 2, cy + reqH, opaque(color(v.getString("zone"))))
+            for ((k, v) in board.withIndex()) {
+                val vh = visitorHs[k]
+                if (cy + vh >= gy && cy <= gy + gh) {
+                    box(g, x, cy, w, vh, CARD)
+                    g.fill(x, cy, x + 2, cy + vh, opaque(color(v.getString("zone"))))
                     ResourceLocation.tryParse(v.getString("sp"))?.let { sp ->
                         val aspects = v.getList("as", Tag.TAG_STRING.toInt()).let { l -> (0 until l.size).map { l.getString(it) }.toSet() }
-                        item(g, monStack(sp, aspects), x + 7, cy + 9)
+                        item(g, monStack(sp, aspects), x + 7, cy + (vh - 16) / 2)
                     }
-                    val need = when (v.getString("need")) { "hungry" -> "  · Hungry: feed it a berry"; "tired" -> "  · Tired: put a bed in its habitat"; else -> "" }
-                    text(g, fit("A wild ${v.getString("name")} in the ${biomes.firstOrNull { it.zone == v.getString("zone") }?.name ?: v.getString("zone")}$need", w - 110), x + 30, cy + 6, TEXT)
-                    val trust = v.getInt("trust")
-                    text(g, if (trust >= 60) "Trusts you: use the Journal on it to ask it to stay!" else "Trust $trust/60: pet it with the Journal, feed it berries", x + 30, cy + 19, if (trust >= 60) GOOD else SUB)
+                    val trusted = v.getInt("trust") >= 60
+                    var ly = cy + 6
+                    for (line in visitorText[k].first) { g.drawString(font, line, x + 30, ly, TEXT, false); ly += 11 }
+                    for (line in visitorText[k].second) { g.drawString(font, line, x + 30, ly, if (trusted) GOOD else SUB, false); ly += 11 }
                     val mins = v.getLong("left")
                     val left = if (mins >= 60) "${mins / 60}h left" else "${mins}m left"
                     text(g, left, x + w - 8 - font.width(left), cy + 6, DIM)
                 }
-                cy += reqH + 4
+                cy += vh + 4
             }
         }
         text(g, "Goals", x, cy + 4, SUB)
