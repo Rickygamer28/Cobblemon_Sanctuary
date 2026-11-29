@@ -86,7 +86,7 @@ fun allFinds(): List<Finds> {
             "Residents you've helped (requests) leave gifts: 1 in 4 baskets, 1 in 2 from Valley Heart level 5.")
     }
     list += Finds("Basket: the Golden Heart", basket, listOfNotNull(
-        anyOf(listOf(cob("rare_candy"), cob("exp_candy_l"), cob("exp_candy_m")), "1 in 8 gifts"),
-    ), "At Valley Heart level 16, now and then a gift is something rare.")
+        anyOf(com.rickygamer28.sanctuary.life.Gathering.RARE_GIFTS.filter { BuiltInRegistries.ITEM.containsKey(it) }.map { BuiltInRegistries.ITEM.get(it) }, "1 in 8 gifts"),
+    ), "At Valley Heart level 16, now and then a gift is something rare" + (if (BuiltInRegistries.ITEM.containsKey(com.rickygamer28.sanctuary.life.Gathering.MEGA_STONE)) ", even a raw Mega Stone." else "."))
     return list
 }

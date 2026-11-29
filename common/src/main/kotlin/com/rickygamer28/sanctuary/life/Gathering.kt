@@ -99,6 +99,12 @@ object Gathering {
         "flying" to listOf("feather", "feather", "arrow"), "normal" to listOf("wheat", "egg", "bread"),
     )
 
+    /** Mega Showdown's raw Mega Stone (what every Mega Stone is crafted from): one of the Golden Heart's rare gifts when it's installed. */
+    val MEGA_STONE: ResourceLocation = ResourceLocation.fromNamespaceAndPath("mega_showdown", "mega_stone")
+
+    /** The Golden Heart's rare gifts (the ones from mods that aren't installed are left out). */
+    val RARE_GIFTS: List<ResourceLocation> = listOf("rare_candy", "exp_candy_l", "exp_candy_m").map { ResourceLocation.fromNamespaceAndPath("cobblemon", it) } + MEGA_STONE
+
     /** Now and then a resident you've helped leaves a gift in the basket. */
     private fun gift(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime) {
         val chance = if (Requests.level(s) >= Requests.GIFTS_LEVEL) 0.5 else 0.25
@@ -109,10 +115,12 @@ object Gathering {
         val id = (GIFTS[type] ?: GIFTS.getValue("normal")).let { it[level.random.nextInt(it.size)] }
         // the Golden Heart: now and then something rare
         val rare = Requests.level(s) >= Requests.GOLDEN_LEVEL && level.random.nextInt(8) == 0
-        val item = if (rare) BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cobblemon", listOf("rare_candy", "exp_candy_l", "exp_candy_m")[level.random.nextInt(3)]))
+        val rarePool = if (rare) RARE_GIFTS.filter { BuiltInRegistries.ITEM.containsKey(it) } else emptyList()
+        val item = if (rarePool.isNotEmpty()) BuiltInRegistries.ITEM.get(rarePool[level.random.nextInt(rarePool.size)])
             else BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(id))
         if (item == Items.AIR) return
-        val stack = ItemStack(item, 1 + level.random.nextInt(2))
+        // a raw Mega Stone comes on its own
+        val stack = ItemStack(item, if (BuiltInRegistries.ITEM.getKey(item) == MEGA_STONE) 1 else 1 + level.random.nextInt(2))
         if (add(s, stack)) s.logEvent("${e.pokemon.getDisplayName(false).string} left a gift in the basket: ${stack.hoverName.string}.")
     }
 
