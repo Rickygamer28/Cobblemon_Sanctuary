@@ -4,7 +4,8 @@
   "package": "com.rickygamer28.sanctuary.compat.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ExpeditionPowerMixin"
+    "ExpeditionPowerMixin",
+    "ResidentTetherMixin"
   ],
   "injectors": {
     "defaultRequire": 0

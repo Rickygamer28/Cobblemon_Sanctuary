@@ -115,6 +115,7 @@ jobs:
             curl -fsSL -o mods/kotlinforforge.jar "$KFF_URL"
             # other mods we're compatible with, to check the mod starts cleanly beside them
             curl -fsSL -o mods/cobblemon-expeditions.jar "$(curl -fsSL "https://api.modrinth.com/v2/version/$EXP_N" | jq -r '.files[0].url')" || true
+            curl -fsSL -o mods/tp-pastures.jar "$(curl -fsSL 'https://api.modrinth.com/v2/project/sDSLYSX9/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')" || true
             cp "$ROOT"/neoforge/build/libs/*.jar mods/; rm -f mods/*-sources.jar
             ls -la mods > "$OUT/mods.txt"; props 25565
             printf '\n-Xmx4G\n-Dsanctuary.selftest=%s\n' "$SIZE" >> user_jvm_args.txt
@@ -128,6 +129,7 @@ jobs:
             curl -fsSL -o mods/fabric-api.jar "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
             curl -fsSL -o mods/fabric-language-kotlin.jar "https://maven.fabricmc.net/net/fabricmc/fabric-language-kotlin/$FLK/fabric-language-kotlin-$FLK.jar"
             curl -fsSL -o mods/cobblemon-expeditions.jar "$(curl -fsSL "https://api.modrinth.com/v2/version/$EXP_F" | jq -r '.files[0].url')" || true
+            curl -fsSL -o mods/tp-pastures.jar "$(curl -fsSL 'https://api.modrinth.com/v2/project/sDSLYSX9/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')" || true
             cp "$ROOT"/fabric/build/libs/*.jar mods/; rm -f mods/*-sources.jar
             ls -la mods > "$OUT/mods.txt"; props 25566
             timeout 42m java -Xmx4G -Dsanctuary.selftest="$SIZE" -jar fabric-server.jar nogui > "$OUT/server.log" 2>&1

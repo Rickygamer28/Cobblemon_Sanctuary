@@ -669,7 +669,7 @@ object Residents {
         val tethering = SanctuaryTethering(
             BlockPos(s.center.x - r, level.minBuildHeight, s.center.z - r),
             BlockPos(s.center.x + r, level.maxBuildHeight, s.center.z + r),
-            e.owner, e.ownerName, UUID.randomUUID(), pokemon.uuid, e.pcId, entity.id, s.center, s.id,
+            e.owner, e.ownerName, UUID.randomUUID(), pokemon.uuid, e.pcId, entity.id, pos, s.id,
         )
         pokemon.tetheringId = tethering.tetheringId
         s.resident(pokemon.uuid).tether = tethering.tetheringId
