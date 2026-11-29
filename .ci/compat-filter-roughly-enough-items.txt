@@ -1,1 +1,0 @@
-me/shedaniel/rei/api/(client/plugins|client/registry/(display|category|entry)|common/(display|entry|category|util|plugins)|client/gui/widgets|client/gui/Renderer|client/util/ClientEntryStacks|common/util/EntryStacks|client/registry/screen)|forge/REIPlugin|REIPluginClient|plugin/common/BuiltinPlugin|plugin/client/BuiltinClientPlugin

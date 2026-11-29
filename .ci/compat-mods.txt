@@ -1,8 +1,2 @@
 # searches on Modrinth for mods to check compatibility with (one per line; empty = none)
-fight or flight reignited
-roughly enough items
-emi
-accessories
-curios
-ftb quests
-cobblemon quests
+cobblemon fight or flight reborn

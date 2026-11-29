@@ -1,1 +1,0 @@
-dev/ftb/mods/ftbquests/quest/task/(AdvancementTask|Task\.|TaskType|TaskTypes)|dev/ftb/mods/ftbquests/api
