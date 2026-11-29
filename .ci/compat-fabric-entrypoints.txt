@@ -1,3 +1,0 @@
-jade
-journeymap
-wthit
