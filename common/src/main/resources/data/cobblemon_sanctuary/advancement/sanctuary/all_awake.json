@@ -1,0 +1,23 @@
+{
+  "parent": "cobblemon_sanctuary:sanctuary/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:flowering_azalea"
+    },
+    "title": {
+      "text": "Every Corner Awake"
+    },
+    "description": {
+      "text": "Wake every habitat of your sanctuary"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

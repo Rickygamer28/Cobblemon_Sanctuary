@@ -64,7 +64,8 @@ jobs:
           PLOOT_N=$(mr cobblemon-pasture-loot neoforge); PLOOT_F=$(mr cobblemon-pasture-loot fabric)
           RCT_N=$(mr rctmod neoforge); RCT_F=$(mr rctmod fabric)
           CBR_N=$(mr cobbreeding neoforge)
-          for v in LOOM FAPI FLK FLOADER FINSTALLER COBBLE_F COBBLE_F_URL FCAP EXP_N EXP_F JEI JADE_N JADE_F WTHIT_N WTHIT_F PLOOT_N PLOOT_F RCT_N RCT_F CBR_N; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
+          REI_N=$(mr rei neoforge); EMI_N=$(mr emi neoforge); ACC_N=$(mr accessories neoforge); CUR_N=$(mr curios neoforge)
+          for v in LOOM FAPI FLK FLOADER FINSTALLER COBBLE_F COBBLE_F_URL FCAP EXP_N EXP_F JEI JADE_N JADE_F WTHIT_N WTHIT_F PLOOT_N PLOOT_F RCT_N RCT_F CBR_N REI_N EMI_N ACC_N CUR_N; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
           mkdir -p ci-out
           {
             echo "neoforge=$NEO"
@@ -94,7 +95,7 @@ jobs:
             -Pexpeditions_neoforge_version="$EXP_N" -Pexpeditions_fabric_version="$EXP_F" -Pjei_version="$JEI" \
             -Pjade_neoforge_version="$JADE_N" -Pjade_fabric_version="$JADE_F" -Pwthit_neoforge_version="$WTHIT_N" -Pwthit_fabric_version="$WTHIT_F" \
             -Ppastureloot_neoforge_version="$PLOOT_N" -Ppastureloot_fabric_version="$PLOOT_F" \
-            -Prct_neoforge_version="$RCT_N" -Prct_fabric_version="$RCT_F" -Pcobbreeding_neoforge_version="$CBR_N" > ci-out/build.log 2>&1
+            -Prct_neoforge_version="$RCT_N" -Prct_fabric_version="$RCT_F" -Pcobbreeding_neoforge_version="$CBR_N" -Prei_neoforge_version="$REI_N" -Pemi_neoforge_version="$EMI_N" -Paccessories_neoforge_version="$ACC_N" -Pcurios_neoforge_version="$CUR_N" > ci-out/build.log 2>&1
           STATUS=$?
           echo "$STATUS" > ci-out/status.txt
           tail -80 ci-out/build.log

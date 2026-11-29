@@ -1,0 +1,23 @@
+{
+  "parent": "cobblemon_sanctuary:sanctuary/residents_50",
+  "display": {
+    "icon": {
+      "id": "cobblemon:great_ball"
+    },
+    "title": {
+      "text": "A Busy Valley"
+    },
+    "description": {
+      "text": "Have 200 residents"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "parent": "cobblemon_sanctuary:sanctuary/residents_200",
+  "display": {
+    "icon": {
+      "id": "cobblemon:ultra_ball"
+    },
+    "title": {
+      "text": "A Huge Family"
+    },
+    "description": {
+      "text": "Have 600 residents"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

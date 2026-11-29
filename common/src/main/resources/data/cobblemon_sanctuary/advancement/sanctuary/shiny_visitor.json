@@ -1,0 +1,23 @@
+{
+  "parent": "cobblemon_sanctuary:sanctuary/visitor_stayed",
+  "display": {
+    "icon": {
+      "id": "minecraft:nether_star"
+    },
+    "title": {
+      "text": "A Sparkle in the Grass"
+    },
+    "description": {
+      "text": "A shiny Pok\u00e9mon visits your sanctuary"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -17,5 +17,7 @@
   "block.cobblemon_sanctuary.huge_pokemon_bed": "Huge Pokémon Bed",
   "block.cobblemon_sanctuary.bed_part": "Pokémon Bed",
   "block.cobblemon_sanctuary.basket_link": "Basket Link",
-  "item.cobblemon_sanctuary.camera": "Sanctuary Camera"
+  "item.cobblemon_sanctuary.camera": "Sanctuary Camera",
+  "emi.category.cobblemon_sanctuary.finds": "Sanctuary finds",
+  "item.cobblemon_sanctuary.sanctuary_charm": "Sanctuary Charm"
 }

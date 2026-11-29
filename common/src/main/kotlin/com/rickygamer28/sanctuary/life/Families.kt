@@ -155,6 +155,7 @@ object Families {
         val egg = EggData(UUID.randomUUID(), mom.owner, mom.ownerName, baby.saveToNBT(level.registryAccess(), CompoundTag()),
             parentOf(mom), parentOf(dad), zone, nest, level.gameTime, cycles)
         s.eggs[egg.id] = egg
+        s.stat("eggs")
         if (momEntity != null) {
             Effects.hearts(momEntity); dad.entity?.let { Effects.hearts(it) }
             Effects.play(momEntity, Effects.CRY)
@@ -253,6 +254,7 @@ object Families {
         recordFamily(s, baby, egg)
         Dex.hatched(s, baby)
         s.logEvent("A baby ${baby.species.translatedName.string} hatched! Its parents are ${egg.mother.name} and ${egg.father.name}.")
+        s.stat("hatched")
         Sanctuaries.data(server).setDirty()
         // bring it out right away
         val rt = Residents.runtime(s)
@@ -291,6 +293,7 @@ object Families {
         recordFamily(s, baby, egg)
         Dex.hatched(s, baby)
         s.logEvent("A baby ${baby.species.translatedName.string} hatched in the hatchery! Its parents are ${egg.mother.name} and ${egg.father.name}.")
+        s.stat("hatched")
         Sanctuaries.data(level.server).setDirty()
         val rt = Residents.runtime(s)
         Residents.refreshRoster(level, s, rt, now)
@@ -403,6 +406,7 @@ object Families {
                 s.setRelation(baby.uuid, egg.getUUID("MotherId"), 70)
                 s.setRelation(baby.uuid, egg.getUUID("FatherId"), 70)
                 s.logEvent("${egg.getString("Mother")} and ${egg.getString("Father")}'s egg hatched into ${baby.species.translatedName.string}!")
+                s.stat("hatched")
                 Residents.runtime(s).rosterDirty = true
                 Sanctuaries.data(server).setDirty()
             }

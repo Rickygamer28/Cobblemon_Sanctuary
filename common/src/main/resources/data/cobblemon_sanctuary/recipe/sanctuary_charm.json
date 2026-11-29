@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "NBN",
+    " N "
+  ],
+  "key": {
+    "S": { "item": "minecraft:string" },
+    "N": { "item": "minecraft:gold_nugget" },
+    "B": { "item": "cobblemon:oran_berry" }
+  },
+  "result": {
+    "id": "cobblemon_sanctuary:sanctuary_charm",
+    "count": 1
+  }
+}

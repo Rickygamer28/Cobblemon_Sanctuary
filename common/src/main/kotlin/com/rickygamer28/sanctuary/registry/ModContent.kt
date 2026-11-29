@@ -122,6 +122,9 @@ object ModContent {
     val WHISTLE: Reg<WhistleItem> = item("whistle") {
         WhistleItem(Item.Properties().stacksTo(1))
     }
+    val SANCTUARY_CHARM: Reg<Item> = item("sanctuary_charm") {
+        com.rickygamer28.sanctuary.item.SanctuaryCharmItem(Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+    }
 
     @Suppress("unused")
     val TAB: Reg<CreativeModeTab> = Reg("main") {
@@ -132,6 +135,7 @@ object ModContent {
                 output.accept(SANCTUARY_CORE_ITEM.get())
                 output.accept(JOURNAL.get())
                 output.accept(WHISTLE.get())
+                output.accept(SANCTUARY_CHARM.get())
                 output.accept(HUB_BELL_ITEM.get())
                 output.accept(INCUBATOR_ITEM.get())
                 output.accept(GATHERING_BASKET_ITEM.get())

@@ -1,0 +1,23 @@
+{
+  "parent": "cobblemon_sanctuary:sanctuary/heart_1",
+  "display": {
+    "icon": {
+      "id": "minecraft:beacon"
+    },
+    "title": {
+      "text": "Guardian of the Valley"
+    },
+    "description": {
+      "text": "Have a guardian watch over your sanctuary"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

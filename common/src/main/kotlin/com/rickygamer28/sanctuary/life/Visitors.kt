@@ -175,6 +175,10 @@ object Visitors {
         return Visitor(UUID.randomUUID(), tag, zone, now, need = need, shiny = pk.shiny)
     }
 
+    /** Trust [player] earns: half as much again with the Sanctuary Charm. */
+    private fun charmed(player: net.minecraft.world.entity.player.Player, gain: Int): Int =
+        if (com.rickygamer28.sanctuary.compat.Charm.has(player)) (gain * 3 + 1) / 2 else gain
+
     /** How long [v] stays: a shiny one three times as long, so nobody misses it. */
     fun stayOf(v: Visitor): Long = if (v.shiny) STAY * 3 else STAY
 
@@ -195,6 +199,7 @@ object Visitors {
 
     /** A shiny visitor: every member who's online hears about it, wherever they are. */
     private fun announceShiny(level: ServerLevel, s: Sanctuary, v: Visitor, name: String) {
+        s.stat("shiny_visitors")
         val days = stayOf(v) / 24000L
         for (p in level.server.playerList.players) {
             if (!s.isMember(p.uuid)) continue
@@ -226,7 +231,7 @@ object Visitors {
         when {
             !journal && hand.`is`(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon", "berries"))) -> {
                 if (!player.isCreative) hand.shrink(1)
-                v.trust = (v.trust + if (v.need == "hungry") 50 else 25).coerceAtMost(100)
+                v.trust = (v.trust + charmed(player, if (v.need == "hungry") 50 else 25)).coerceAtMost(100)
                 if (v.need == "hungry") v.need = ""
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER, e.x, e.y + e.bbHeight, e.z, 6, 0.3, 0.3, 0.3, 0.0)
                 player.displayClientMessage(Component.literal("$n eats the berry happily. Trust: ${v.trust}/$TRUST_TO_STAY").withStyle(ChatFormatting.GREEN), true)
@@ -240,11 +245,12 @@ object Visitors {
                 out.remove(v.id)
                 e.discard()
                 s.logEvent("The visiting $n decided to stay! It now lives in ${player.gameProfile.name}'s PC.")
+                s.stat("stayed")
                 player.sendSystemMessage(Component.literal("✦ $n decided to stay with you! It's in your PC and lives in the sanctuary now.").withStyle(ChatFormatting.AQUA))
                 Residents.runtime(s).rosterDirty = true
             }
             journal -> {
-                if (now - v.lastPet > 600) { v.trust = (v.trust + 15).coerceAtMost(100); v.lastPet = now }
+                if (now - v.lastPet > 600) { v.trust = (v.trust + charmed(player, 15)).coerceAtMost(100); v.lastPet = now }
                 level.sendParticles(ParticleTypes.HEART, e.x, e.y + e.bbHeight, e.z, 3, 0.3, 0.2, 0.3, 0.0)
                 val hint = if (v.trust >= TRUST_TO_STAY) " It trusts you: use the Journal again to ask it to stay!" else " (feed it a berry too)"
                 player.displayClientMessage(Component.literal("$n lets you pet it. Trust: ${v.trust}/$TRUST_TO_STAY.$hint").withStyle(ChatFormatting.GREEN), true)

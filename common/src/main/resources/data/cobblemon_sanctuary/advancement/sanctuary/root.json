@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon_sanctuary:sanctuary_core"
+    },
+    "title": {
+      "text": "Cobblemon: Sanctuary"
+    },
+    "description": {
+      "text": "Open a sanctuary for your Pok\u00e9mon (or join one)"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "minecraft:textures/block/moss_block.png"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

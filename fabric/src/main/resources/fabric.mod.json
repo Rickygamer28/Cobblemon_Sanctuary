@@ -11,7 +11,9 @@
     "main": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabric" }],
     "client": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabricClient" }],
     "jei_mod_plugin": ["com.rickygamer28.sanctuary.compat.jei.SanctuaryJeiPlugin"],
-    "jade": ["com.rickygamer28.sanctuary.compat.jade.SanctuaryJadePlugin"]
+    "jade": ["com.rickygamer28.sanctuary.compat.jade.SanctuaryJadePlugin"],
+    "rei_client": ["com.rickygamer28.sanctuary.compat.rei.SanctuaryReiPlugin"],
+    "emi": ["com.rickygamer28.sanctuary.compat.emi.SanctuaryEmiPlugin"]
   },
   "mixins": ["cobblemon_sanctuary.mixins.json", "cobblemon_sanctuary.common.mixins.json", "cobblemon_sanctuary.compat.mixins.json"],
   "depends": {

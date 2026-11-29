@@ -61,6 +61,8 @@ object CobblemonSanctuary {
     fun serverTick(server: MinecraftServer) {
         if (SelfTest.active) SelfTest.tick(server)
         com.rickygamer28.sanctuary.compat.TrainerVisits.serverTick()
+        com.rickygamer28.sanctuary.compat.Peaceful.tick(server)
+        com.rickygamer28.sanctuary.life.Advancements.tick(server)
         // where each player's residents live, for Cobblemon Expeditions' board
         if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
         val level = SanctuaryDimension.level(server) ?: return
@@ -105,6 +107,8 @@ object CobblemonSanctuary {
 
     /** Nothing hurts Pokémon in the Sanctuary: no cactus, magma, falls, drowning or attacks. Only /kill still works. */
     fun allowDamage(entity: LivingEntity, source: DamageSource): Boolean {
+        // residents and visitors never hurt anyone (Fight or Flight and the like)
+        if (!entity.level().isClientSide && com.rickygamer28.sanctuary.compat.Peaceful.fromCalm(source)) return false
         if (entity !is PokemonEntity) return true
         if (entity.level().isClientSide || !SanctuaryDimension.isSanctuary(entity.level())) return true
         if (source.`is`(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD) || source.`is`(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) return true
