@@ -55,7 +55,9 @@ jobs:
           # Cobblemon Expeditions (optional compatibility), one build per loader
           EXP_N=$(curl -fsSL 'https://api.modrinth.com/v2/project/HtRy1shF/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].id')
           EXP_F=$(curl -fsSL 'https://api.modrinth.com/v2/project/HtRy1shF/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].id')
-          for v in LOOM FAPI FLK FLOADER FINSTALLER COBBLE_F COBBLE_F_URL FCAP EXP_N EXP_F; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
+          # JEI (optional compatibility): the newest 1.21.1 API
+          JEI=$(curl -fsSL https://maven.blamejared.com/mezz/jei/jei-1.21.1-common-api/maven-metadata.xml | latest '19\.\d+\.\d+\.\d+')
+          for v in LOOM FAPI FLK FLOADER FINSTALLER COBBLE_F COBBLE_F_URL FCAP EXP_N EXP_F JEI; do echo "$v=${!v}" >> "$GITHUB_ENV"; done
           mkdir -p ci-out
           {
             echo "neoforge=$NEO"
@@ -81,7 +83,7 @@ jobs:
           timeout 35m ./gradlew build --continue --stacktrace --console=plain --no-daemon -Pneo_version="$NEO" -Pmoddev_version="$MDG" -Pcobblemon_version="$COBBLE" \
             -Ploom_version="$LOOM" -Pfabric_api_version="$FAPI" -Pfabric_kotlin_version="$FLK" -Pfabric_loader_version="$FLOADER" \
             -Pcobblemon_fabric_version="$COBBLE_F" -Pfcap_version="$FCAP" \
-            -Pexpeditions_neoforge_version="$EXP_N" -Pexpeditions_fabric_version="$EXP_F" > ci-out/build.log 2>&1
+            -Pexpeditions_neoforge_version="$EXP_N" -Pexpeditions_fabric_version="$EXP_F" -Pjei_version="$JEI" > ci-out/build.log 2>&1
           STATUS=$?
           echo "$STATUS" > ci-out/status.txt
           tail -80 ci-out/build.log

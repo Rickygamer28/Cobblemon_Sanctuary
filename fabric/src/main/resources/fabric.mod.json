@@ -9,7 +9,8 @@
   "environment": "*",
   "entrypoints": {
     "main": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabric" }],
-    "client": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabricClient" }]
+    "client": [{ "adapter": "kotlin", "value": "com.rickygamer28.sanctuary.fabric.SanctuaryFabricClient" }],
+    "jei_mod_plugin": ["com.rickygamer28.sanctuary.compat.jei.SanctuaryJeiPlugin"]
   },
   "mixins": ["cobblemon_sanctuary.mixins.json", "cobblemon_sanctuary.compat.mixins.json"],
   "depends": {
