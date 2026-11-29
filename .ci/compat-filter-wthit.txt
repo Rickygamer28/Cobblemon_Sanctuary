@@ -1,1 +1,1 @@
-mcp/mobius/waila/api|PluginLoader|PluginInfo
+mcp/mobius/waila/api|PluginLoader|PluginInfo|network|Registrar

@@ -49,7 +49,7 @@ class SanctuaryJeiPlugin : IModPlugin {
         ),
         { ModContent.GATHERING_BASKET_ITEM.get() } to listOf(
             "Not crafted: it stands in your sanctuary's town, and residents fill it with what they find.",
-            "It grows with the Valley Heart: 27 slots, then 54 at level 4, 81 at level 6 and 108 at level 8.",
+            "It grows with the Valley Heart: 27 slots to start, 54 at level 1, 81 at level 4 and 108 at level 6.",
             "See the Sanctuary finds tab for what residents bring.",
         ),
         { ModContent.BASKET_LINK_ITEM.get() } to listOf(

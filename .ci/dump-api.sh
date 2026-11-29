@@ -78,6 +78,10 @@ mkdir -p "$OUT/raw/clusters"
 unzip -o -q "$JAR" 'assets/cobblemon/blockstates/*tumblestone*' 'assets/cobblemon/blockstates/*gem_cluster*' -d "$OUT/raw/clusters" 2>/dev/null || true
 grep -E 'block/[A-Za-z]*(Tumblestone|Cluster|Gem)' "$OUT/jar-classes.txt" > "$OUT/raw/clusters/classes.txt" || true
 
+# maven metadata of APIs we compile against
+mkdir -p "$OUT/maven"
+for a in journeymap-api-neoforge journeymap-api-fabric; do curl -fsSL "https://jm.gserv.me/repository/maven-public/info/journeymap/$a/maven-metadata.xml" > "$OUT/maven/$a.xml" 2>&1 || echo fail >> "$OUT/maven/$a.xml"; done
+
 # other mods to look at for compatibility (Modrinth slugs, NeoForge 1.21.1 builds): their classes decompiled whole
 if [ -f .ci/compat-mods.txt ]; then
   while IFS= read -r slug; do
@@ -100,6 +104,12 @@ if [ -f .ci/compat-mods.txt ]; then
     fi
     unzip -o -q "$D/mod.jar" '*.json' '*.toml' -x 'assets/*' 'data/*/loot_table/*' -d "$OUT/compat/$slug/meta" 2>/dev/null
     timeout 300 java -jar "$WORK/vineflower.jar" -dgs=1 -log=ERROR "$D/classes" "$OUT/compat/$slug/src" >> "$OUT/compat.log" 2>&1 || echo "$slug: vineflower exit $?" >> "$OUT/compat.log"
+    # API jars shipped inside the mod (JourneyMap's): decompiled whole
+    for nested in $(unzip -Z1 "$D/mod.jar" | grep -E '^META-INF/(jarjar|jars)/[^/]*api[^/]*\.jar$'); do
+      mkdir -p "$D/nested" && unzip -o -q "$D/mod.jar" "$nested" -d "$D/nested"
+      timeout 200 java -jar "$WORK/vineflower.jar" -dgs=1 -log=ERROR "$D/nested/$nested" "$OUT/compat/$slug/api-src" >> "$OUT/compat.log" 2>&1 || true
+      echo "$slug: nested $nested" >> "$OUT/compat.log"
+    done
     echo "$slug: $URL" >> "$OUT/compat.log"
   done < .ci/compat-mods.txt
 fi

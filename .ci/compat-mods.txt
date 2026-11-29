@@ -1,7 +1,3 @@
 # searches on Modrinth for mods to check compatibility with (one per line; empty = none)
-jade
 wthit
-xaeros minimap
 journeymap
-cobblemon pasture loot
-radical cobblemon trainers
