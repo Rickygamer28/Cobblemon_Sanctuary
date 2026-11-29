@@ -151,7 +151,7 @@ object SelfTest {
     /** The other mods the sanctuary works with: loaded, and doing what they should. */
     private fun compatChecks(level: ServerLevel, s: Sanctuary) {
         log("== compatibility")
-        val ids = listOf("jade", "wthit", "pastureloot", "cobbreeding", "rctmod", "cobblemon_expeditions")
+        val ids = listOf("jade", "wthit", "pastureloot", "cobbreeding", "fightorflight", "accessories", "curios", "rctmod", "cobblemon_expeditions")
         log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
         // structures: none in the valley, and the guard did its job
         var starts = 0
@@ -196,6 +196,16 @@ object SelfTest {
             com.rickygamer28.sanctuary.compat.CobbreedingBridge.warm(egg, 40)
             log("cobbreeding egg: is its egg ${com.rickygamer28.sanctuary.compat.CobbreedingBridge.isEgg(egg)}, timer $before -> ${com.rickygamer28.sanctuary.compat.CobbreedingBridge.ticksLeft(egg)} after one second in the Incubator")
         }
+        // the sanctuary's advancements (quest mods use them as tasks): all of them load
+        val advIds = listOf("root", "heart_1", "heart_5", "heart_10", "golden_heart", "guardian", "residents_50", "residents_200", "residents_600",
+            "first_egg", "hatched_25", "visitor_stayed", "shiny_visitor", "requests_25", "all_awake")
+        val missing = advIds.filter { level.server.advancements.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "sanctuary/$it")) == null }
+        log("advancements: ${advIds.size - missing.size}/${advIds.size} loaded" + if (missing.isEmpty()) "" else ", MISSING: $missing")
+        // the Sanctuary Charm: its recipe, and the charm slot tags of Accessories and Curios
+        val charm = net.minecraft.world.item.ItemStack(com.rickygamer28.sanctuary.registry.ModContent.SANCTUARY_CHARM.get())
+        fun inTag(ns: String) = charm.`is`(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ns, "charm")))
+        val recipe = level.server.recipeManager.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "sanctuary_charm")).isPresent
+        log("sanctuary charm: recipe $recipe, accessories:charm ${inTag("accessories")}, curios:charm ${inTag("curios")}, worn in a slot here ${com.rickygamer28.sanctuary.compat.Charm.wearable}")
         if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) log("radical cobblemon trainers: " + com.rickygamer28.sanctuary.compat.TrainerVisits.selfCheck())
         try { File("selftest-report.txt").writeText(report.toString()) } catch (_: Exception) {}
     }
