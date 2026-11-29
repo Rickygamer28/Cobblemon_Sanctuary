@@ -18,13 +18,15 @@ import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
 /** A wild Pokémon staying in the sanctuary for a day. */
-class Visitor(val id: UUID, val pokemon: CompoundTag, val zone: String, val arrived: Long, var trust: Int = 0, var lastPet: Long = 0L, var need: String = "") {
+class Visitor(val id: UUID, val pokemon: CompoundTag, val zone: String, val arrived: Long, var trust: Int = 0, var lastPet: Long = 0L, var need: String = "", val shiny: Boolean = false) {
     fun save(): CompoundTag = CompoundTag().also {
         it.putUUID("Id", id); it.put("Mon", pokemon); it.putString("Zone", zone); it.putLong("At", arrived); it.putInt("Trust", trust); it.putString("Need", need)
+        it.putBoolean("Shiny", shiny)
     }
 
     companion object {
-        fun load(t: CompoundTag) = Visitor(t.getUUID("Id"), t.getCompound("Mon"), t.getString("Zone"), t.getLong("At"), t.getInt("Trust"), need = t.getString("Need"))
+        fun load(t: CompoundTag) = Visitor(t.getUUID("Id"), t.getCompound("Mon"), t.getString("Zone"), t.getLong("At"), t.getInt("Trust"), need = t.getString("Need"),
+            shiny = if (t.contains("Shiny")) t.getBoolean("Shiny") else t.getCompound("Mon").getBoolean("Shiny"))
     }
 }
 
@@ -63,7 +65,7 @@ object Visitors {
                 out.remove(v.id)
                 if (e.pokemon.isPlayerOwned()) { s.visitors.remove(v); s.logEvent("The visiting ${e.pokemon.species.translatedName.string} was caught."); continue }
             }
-            if (now - v.arrived > STAY) {
+            if (now - v.arrived > stayOf(v)) {
                 s.visitors.remove(v)
                 out.remove(v.id)?.discard()
                 s.logEvent("The visiting ${name(level, v)} left the valley.")
@@ -80,7 +82,8 @@ object Visitors {
                 s.visitors += v
                 val n = name(level, v)
                 s.logEvent("A wild $n is visiting the ${Residents.zoneName(v.zone)}!")
-                for (p in level.players()) if (s.isMember(p.uuid)) (p as? ServerPlayer)?.sendSystemMessage(
+                if (v.shiny) announceShiny(level, s, v, n)
+                else for (p in level.players()) if (s.isMember(p.uuid)) (p as? ServerPlayer)?.sendSystemMessage(
                     Component.literal("✦ A wild $n is visiting the ${Residents.zoneName(v.zone)}!" + when (v.need) {
                         "hungry" -> " It looks hungry: a berry would win it over."
                         "tired" -> " It looks tired: a bed in its habitat would help."
@@ -96,6 +99,8 @@ object Visitors {
             val e = out[v.id]
             if (!near) { if (e != null) { e.discard(); out.remove(v.id) }; continue }
             if (e == null || e.isRemoved) { spawn(level, s, v, anchor)?.let { out[v.id] = it }; continue }
+            // a shiny one sparkles, so it's easy to find
+            if (v.shiny) level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, e.x, e.y + e.bbHeight * 0.6, e.z, 8, e.bbWidth * 0.6, e.bbHeight * 0.4, e.bbWidth * 0.6, 0.02)
             if (e.distanceToSqr(anchor.first + 0.5, e.y, anchor.second + 0.5) > 28.0 * 28.0)
                 Residents.walkTo(e, Residents.surface(level, anchor.first, anchor.second), 0.5f, 3)
             if (level.random.nextInt(3) == 0) level.sendParticles(ParticleTypes.END_ROD, e.x, e.y + e.bbHeight + 0.3, e.z, 2, 0.2, 0.1, 0.2, 0.0)
@@ -125,7 +130,7 @@ object Visitors {
                 c.putString("zone", v.zone)
                 c.putInt("trust", v.trust)
                 c.putString("need", v.need)
-                c.putLong("left", ((STAY - (level.gameTime - v.arrived)) / 1200L).coerceAtLeast(0))
+                c.putLong("left", ((stayOf(v) - (level.gameTime - v.arrived)) / 1200L).coerceAtLeast(0))
             })
         }
     }
@@ -139,6 +144,7 @@ object Visitors {
         val v = arrive(level, s, rt, now, zone) ?: return false
         s.visitors += v
         s.logEvent("A wild ${name(level, v)} appeared out of a mirage in the ${Residents.zoneName(zone)}!")
+        if (v.shiny) announceShiny(level, s, v, name(level, v))
         Sanctuaries.data(level).setDirty()
         return true
     }
@@ -161,12 +167,40 @@ object Visitors {
         val levels = rt.roster.map { it.pokemon.level }.sorted()
         val level0 = (levels[levels.size / 2] + r.nextInt(11) - 5).coerceIn(1, 100)
         val pk = runCatching { sp.create(level0) }.getOrNull() ?: return null
-        if (r.nextInt(if (lv >= Requests.GOLDEN_LEVEL) 64 else 512) == 0) pk.shiny = true
+        if (rollShiny(level, s, pk, if (lv >= Requests.GOLDEN_LEVEL) 64f else 512f)) pk.shiny = true
         val zone = sp.types.mapNotNull { ZoneLayout.habitatOf(it.name.lowercase()) }.firstOrNull { it in awake } ?: return null
         val tag = runCatching { pk.saveToNBT(level.registryAccess(), CompoundTag()) }.getOrNull() ?: return null
         // some arrive hungry (a berry wins them over faster) or tired (a bed in their habitat helps)
         val need = when (r.nextInt(10)) { 0, 1, 2, 3 -> "hungry"; 4, 5 -> "tired"; else -> "" }
-        return Visitor(UUID.randomUUID(), tag, zone, now, need = need)
+        return Visitor(UUID.randomUUID(), tag, zone, now, need = need, shiny = pk.shiny)
+    }
+
+    /** How long [v] stays: a shiny one three times as long, so nobody misses it. */
+    fun stayOf(v: Visitor): Long = if (v.shiny) STAY * 3 else STAY
+
+    /**
+     * Whether a visitor is shiny: 1 in [odds], with whatever shiny-boosting mods (shiny charms and the like) add
+     * through Cobblemon's shiny chance event, for the owner (or a member who's online).
+     */
+    private fun rollShiny(level: ServerLevel, s: Sanctuary, pk: Pokemon, odds: Float): Boolean {
+        val player = level.server.playerList.getPlayer(s.owner) ?: level.server.playerList.players.firstOrNull { s.isMember(it.uuid) }
+        if (player != null) runCatching {
+            val event = com.cobblemon.mod.common.api.events.pokemon.ShinyChanceCalculationEvent(odds, pk)
+            com.cobblemon.mod.common.api.events.CobblemonEvents.SHINY_CHANCE_CALCULATION.post(event)
+            // the event's result is the new "1 in N"; a mod can also just make it shiny
+            return event.isShiny || level.random.nextFloat() < 1f / event.calculate(player).coerceAtLeast(1f)
+        }
+        return level.random.nextFloat() < 1f / odds
+    }
+
+    /** A shiny visitor: every member who's online hears about it, wherever they are. */
+    private fun announceShiny(level: ServerLevel, s: Sanctuary, v: Visitor, name: String) {
+        val days = stayOf(v) / 24000L
+        for (p in level.server.playerList.players) {
+            if (!s.isMember(p.uuid)) continue
+            p.sendSystemMessage(Component.literal("✨ A SHINY $name is visiting the ${Residents.zoneName(v.zone)} of ${s.ownerName}'s sanctuary! It stays $days days, so go and say hello.").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+            p.playNotifySound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.6f)
+        }
     }
 
     private fun spawn(level: ServerLevel, s: Sanctuary, v: Visitor, anchor: Pair<Int, Int>): PokemonEntity? {

@@ -99,7 +99,7 @@ object LookInfo {
         val s = Sanctuaries.at(level, e.blockPosition()) ?: return null
         val v = Visitors.find(s, e) ?: return null
         val l = Lines()
-        l.add("✦ A wild visitor in the ${Residents.zoneName(v.zone)}", AQUA)
+        l.add(if (v.shiny) "✨ A shiny wild visitor in the ${Residents.zoneName(v.zone)}" else "✦ A wild visitor in the ${Residents.zoneName(v.zone)}", if (v.shiny) GOLD else AQUA)
         l.add("Trust: ${v.trust}/${Visitors.TRUST_TO_STAY}" + if (v.trust >= Visitors.TRUST_TO_STAY) " · ask it to stay with the Journal" else "", if (v.trust >= Visitors.TRUST_TO_STAY) GREEN else GRAY)
         when (v.need) {
             "hungry" -> l.add("Hungry: a berry would win it over", GOLD)
