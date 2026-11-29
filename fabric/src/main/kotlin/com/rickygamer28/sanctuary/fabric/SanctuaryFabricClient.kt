@@ -18,6 +18,8 @@ import net.minecraft.world.entity.player.Inventory
 
 object SanctuaryFabricClient : ClientModInitializer {
     override fun onInitializeClient() {
+        // the Sanctuary Charm on the player (Accessories)
+        com.rickygamer28.sanctuary.client.CharmRender.register()
         ClientPlayNetworking.registerGlobalReceiver(ViewPayload.TYPE) { payload, ctx -> ctx.client().execute { ClientHooks.onView(payload.tag) } }
         ClientPlayNetworking.registerGlobalReceiver(com.rickygamer28.sanctuary.net.HomesPayload.TYPE) { payload, ctx ->
             ctx.client().execute { com.rickygamer28.sanctuary.client.ClientHomes.onHomes(payload.tag) }

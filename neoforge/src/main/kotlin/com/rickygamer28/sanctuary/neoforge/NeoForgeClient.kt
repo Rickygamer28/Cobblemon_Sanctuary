@@ -20,6 +20,10 @@ object NeoForgeClient {
         modBus.addListener(RegisterMenuScreensEvent::class.java) { e ->
             e.register(ModContent.BASKET_MENU.get()) { menu: BasketMenu, inv: Inventory, title: Component -> BasketScreen(menu, inv, title) }
         }
+        // the Sanctuary Charm on the player (Accessories / Curios), once the items exist
+        modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent::class.java) { e ->
+            e.enqueueWork { com.rickygamer28.sanctuary.client.CharmRender.register() }
+        }
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick() }
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post::class.java) { PhotoMode.frame() }
     }
