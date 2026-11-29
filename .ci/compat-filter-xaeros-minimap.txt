@@ -1,0 +1,1 @@
+xaero/hud/minimap/(waypoint|world|BuiltInHudModules|module/MinimapSession)|xaero/common/minimap/waypoints|xaero/hud/minimap/Minimap[A-Z]|xaero/common/HudMod|xaero/hud/HudSession|xaero/hud/module/HudModule|xaero/hud/minimap/MinimapSession

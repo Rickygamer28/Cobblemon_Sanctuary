@@ -1,0 +1,1 @@
+journeymap/api|journeymap/client/api|journeymap/common/api|PluginHelper|ClientAPI

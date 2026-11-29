@@ -1,0 +1,1 @@
+snownee/jade/api|snownee/jade/impl/(WailaClientRegistration|WailaCommonRegistration)|snownee/jade/util/(CommonProxy|ClientProxy)|snownee/jade/Jade[A-Z]?
