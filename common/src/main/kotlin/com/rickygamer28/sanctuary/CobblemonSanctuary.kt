@@ -40,7 +40,17 @@ object CobblemonSanctuary {
 
     fun serverStarting(s: MinecraftServer) { server = s }
     // types can change when the game loads its data (Gravelmon retypes some Pokémon) or on /reload: read them again
-    fun serverStarted() = com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
+    fun serverStarted() {
+        com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
+        // 1.28: families start at 55 (was 70); worlds still on the old default get the new one, once
+        runCatching {
+            if (!SanctuaryConfig.bondsDefaults.get()) {
+                if (SanctuaryConfig.familyFriendship.get() == 70) SanctuaryConfig.familyFriendship.set(55)
+                SanctuaryConfig.bondsDefaults.set(true)
+                SanctuaryConfig.bondsDefaults.save()
+            }
+        }
+    }
     fun dataReloaded() = com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
     /** Before Cobblemon saves the PCs, so no Pokémon is saved still linked to the sanctuary. */
     fun serverStopping() = Residents.shutdownAll()

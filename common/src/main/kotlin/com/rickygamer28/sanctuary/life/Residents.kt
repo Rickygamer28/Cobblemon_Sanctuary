@@ -41,6 +41,10 @@ class LiveResident(
      * it appears (alphas); residents appear often, so the trainer's choice is kept while it lives here.
      */
     var mark: com.cobblemon.mod.common.api.mark.Mark? = null
+    /** A friend it's spending time with (Bonds), whether it leads (the other follows), and until when. */
+    var companion: UUID? = null
+    var leads = false
+    var companionUntil = 0L
     /** When it was first seen boxed in by blocks (0: it isn't). */
     var stuckSince: Long = 0L
     var flyer = false
@@ -176,6 +180,7 @@ object Residents {
         Contests.tick(level, s, rt, now, players)
         Activities.tick(level, s, rt, now, players)
         Expeditions.tick(level, s, rt, now, players)
+        Bonds.tick(level, s, rt, now)
         Evolving.tick(level, s, rt, now)
         if (players.isEmpty()) {
             despawnAll(rt)

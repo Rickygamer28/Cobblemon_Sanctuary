@@ -124,6 +124,16 @@ object Interactions {
                 data.noEvolve = !data.noEvolve
                 say(player, if (data.noEvolve) "$name will stay as it is." else "$name can evolve in the sanctuary again.", net.minecraft.ChatFormatting.GREEN)
             }
+            "introduce" -> {
+                if (live == null) return say(player, "$name isn't out right now.", net.minecraft.ChatFormatting.GRAY)
+                val otherId = runCatching { UUID.fromString(arg ?: "") }.getOrNull() ?: return
+                val rt = Residents.runtime(f.s)
+                val other = rt.live[otherId] ?: return say(player, "That Pokémon isn't out any more.", net.minecraft.ChatFormatting.GRAY)
+                val why = com.rickygamer28.sanctuary.life.Bonds.introduce(f.level, f.s, rt, live, other, now)
+                if (why != null) return say(player, why, net.minecraft.ChatFormatting.GRAY)
+                say(player, "$name and ${other.name} are going to meet!", net.minecraft.ChatFormatting.LIGHT_PURPLE)
+                return
+            }
             "take" -> {
                 if (!owner) return say(player, "Only its trainer can take it.", net.minecraft.ChatFormatting.RED)
                 val party = Cobblemon.storage.getParty(player)

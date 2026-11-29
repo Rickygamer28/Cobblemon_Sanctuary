@@ -116,11 +116,21 @@ object Families {
     fun afterNuzzle(level: ServerLevel, s: Sanctuary, a: LiveResident, b: LiveResident) {
         if (a.entity.isRemoved || b.entity.isRemoved) return
         if (a.followUntil > level.gameTime || b.followUntil > level.gameTime) return // babies are too young
-        tryEgg(level, s, Mate.of(a, s), Mate.of(b, s))
+        // a date's nuzzle has a better chance
+        val bonus = if (Bonds.dateBonus(s, a.pokemonId, b.pokemonId, level.gameTime)) 1.75 else 1.0
+        tryEgg(level, s, Mate.of(a, s), Mate.of(b, s), bonus)
+    }
+
+    /** The Hatchery (Valley Heart 11) makes eggs come more often, and the warm hatchery (14) more again. */
+    fun hatcheryBoost(s: Sanctuary): Double {
+        var f = 1.0
+        if (com.rickygamer28.sanctuary.world.TownBuildings.built(s, "hatchery")) f += 0.5
+        if (Requests.level(s) >= Requests.WARM_LEVEL) f += 0.5
+        return f
     }
 
     /** Two close friends nuzzled: maybe they start a family. Returns true if an egg was laid. */
-    fun tryEgg(level: ServerLevel, s: Sanctuary, a: Mate, b: Mate): Boolean {
+    fun tryEgg(level: ServerLevel, s: Sanctuary, a: Mate, b: Mate, bonus: Double = 1.0): Boolean {
         if (!SanctuaryConfig.eggsEnabled.get()) return false
         if (s.relation(a.id, b.id) < SanctuaryConfig.familyFriendship.get()) return false
         if (s.eggs.size >= SanctuaryConfig.maxEggs.get()) return false
@@ -129,7 +139,7 @@ object Families {
         val last = s.mates[key]
         if (last != null && now - last < SanctuaryConfig.eggCooldownMinutes.get() * 1200L) return false
         if (!runCatching { canBreed(a.pokemon, b.pokemon) }.getOrDefault(false)) return false
-        if (level.random.nextDouble() >= SanctuaryConfig.eggChance.get()) return false
+        if (level.random.nextDouble() >= (SanctuaryConfig.eggChance.get() * bonus * hatcheryBoost(s)).coerceAtMost(0.95)) return false
         s.mates[key] = now
         return runCatching { layEgg(level, s, a, b); true }.onFailure { CobblemonSanctuary.LOGGER.warn("Couldn't lay an egg", it) }.getOrDefault(false)
     }

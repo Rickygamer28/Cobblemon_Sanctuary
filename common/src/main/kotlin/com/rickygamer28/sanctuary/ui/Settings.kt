@@ -25,6 +25,7 @@ object Settings {
         Setting("Mega & forms", "Chance in a play-fight", C.megaChance, 0.0, 1.0, 0.05),
         Setting("Families", "Eggs", C.eggsEnabled),
         Setting("Families", "Egg chance", C.eggChance, 0.0, 1.0, 0.05),
+        Setting("Families", "Closeness for a family", C.familyFriendship, 0.0, 100.0, 5.0),
         Setting("Families", "Most eggs in the Nest", C.maxEggs, 0.0, 200.0, 5.0),
         Setting("Valley Heart", "Requests", C.requestsEnabled),
         Setting("Valley Heart", "Requests open at once", C.requestMax, 1.0, 10.0, 1.0),

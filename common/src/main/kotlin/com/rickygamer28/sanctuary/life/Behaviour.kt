@@ -118,6 +118,8 @@ object Behaviour {
             if (wander(level, s, r, now)) continue
 
             // explore the whole biome now and then, not just the area around the spawn point (often towards its edges)
+            // a companion that follows its friend doesn't wander off on its own
+            if (Bonds.follows(r)) continue
             if (random.nextInt((45 / r.personality.explore).toInt().coerceAtLeast(12)) == 0 && !e.brain.hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
                 val visit = r.visitZone
                 when {

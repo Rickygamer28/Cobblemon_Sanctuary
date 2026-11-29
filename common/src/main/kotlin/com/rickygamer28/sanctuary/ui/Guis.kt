@@ -459,6 +459,31 @@ object SanctuaryGuis {
         }
         t.put("friends", people(rels.filter { it.second >= 40 }.sortedByDescending { it.second }.take(5)))
         t.put("rivals", people(rels.filter { it.second <= -30 }.sortedBy { it.second }.take(5)))
+        // getting close: who it's becoming friends with, and who it could start a family with (and how far along)
+        run {
+            val fam = com.rickygamer28.sanctuary.SanctuaryConfig.familyFriendship.get()
+            fun plain(u: UUID) = Residents.findRoster(rt, u)?.pokemon?.getDisplayName(false)?.string
+            val close = ListTag()
+            for ((u, v) in rels.filter { it.second in 10 until 40 }.sortedByDescending { it.second }.take(3)) {
+                val n = plain(u) ?: continue
+                close.add(CompoundTag().also { it.putString("n", n); it.putInt("v", v); it.putInt("goal", 40); it.putString("k", "friends") })
+            }
+            if (com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get()) {
+                val mates = rels.filter { it.second >= 40 }.sortedByDescending { it.second }.mapNotNull { (u, v) ->
+                    val other = Residents.findRoster(rt, u)?.pokemon ?: return@mapNotNull null
+                    if (!runCatching { com.rickygamer28.sanctuary.life.Families.canBreed(pk, other) }.getOrDefault(false)) return@mapNotNull null
+                    Triple(other.getDisplayName(false).string, v, u)
+                }.take(2)
+                for ((n, v, _) in mates) close.add(CompoundTag().also { it.putString("n", n); it.putInt("v", v); it.putInt("goal", fam); it.putString("k", "family") })
+            }
+            t.put("close", close)
+            // who it could be introduced to (residents out near it)
+            val intro = ListTag()
+            for ((r, breed) in com.rickygamer28.sanctuary.life.Bonds.candidates(s, rt, id)) intro.add(CompoundTag().also {
+                it.putUUID("u", r.pokemonId); it.putString("n", r.name); it.putInt("v", s.relation(id, r.pokemonId)); it.putBoolean("h", breed)
+            })
+            t.put("intro", intro)
+        }
         fun nameOf(u: UUID): String = Residents.findRoster(rt, u)?.pokemon?.let { json(player, it.getDisplayName(false)) }
             ?: s.eggs.values.firstNotNullOfOrNull { e -> listOf(e.mother, e.father).firstOrNull { it.id == u }?.name }?.let { json(player, Component.literal(it)) }
             ?: json(player, Component.literal("someone who left"))

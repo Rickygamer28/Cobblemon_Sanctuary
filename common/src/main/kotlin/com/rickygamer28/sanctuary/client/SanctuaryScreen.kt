@@ -129,6 +129,10 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
     private var homeType: String? = null
     /** A resident whose home is being chosen (its id, name, the habitats it can live in, and where it lives now). */
     private var homeFor: UUID? = null
+    /** A resident being introduced to another (its id, name, and the residents out near it). */
+    private var introFor: UUID? = null
+    private var introName = ""
+    private var introOptions: List<CompoundTag> = emptyList()
     private var homeForName = ""
     private var homeForOptions: List<String> = emptyList()
     private var homeForNow = ""
@@ -346,6 +350,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (typePicker && tab == "residents") typeFilterPicker(g, mouseX, mouseY)
         if (homeType != null) homePicker(g, mouseX, mouseY)
         if (homeFor != null) residentHomePicker(g, mouseX, mouseY)
+        if (introFor != null) introPicker(g, mouseX, mouseY)
         tooltip?.let { g.renderComponentTooltip(font, it, mouseX, mouseY) }
     }
 
@@ -476,6 +481,47 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             if (!now) hit(rx, ry, colW, rowH) { send("act", "home", id, o, page = "resident"); homeFor = null }
         }
         button(g, bx + (bw - 120) / 2, by + bh - 28, 120, 20, "Cancel", ACCENT, mx, my, filled = false) { homeFor = null }
+        g.pose().popPose()
+    }
+
+    /** Introducing a resident: the residents out near it (♥ = they could start a family), a click sends them to meet. */
+    private fun introPicker(g: GuiGraphics, mx: Int, my: Int) {
+        val id = introFor ?: return
+        tooltip = null
+        g.pose().pushPose()
+        g.pose().translate(0f, 0f, 400f)
+        g.fill(px, py, px + pw, py + ph, 0xC0000000.toInt())
+        hit(0, 0, width, height) { }
+        val options = introOptions
+        val accent = 0xFFE06C9F.toInt()
+        val bw = min(380, pw - 30)
+        val rowH = 18
+        val colW = (bw - 30) / 2
+        val rows = (options.size + 1) / 2
+        val bh = (48 + rows * (rowH + 3) + 36).coerceAtMost(ph - 20)
+        val bx = px + (pw - bw) / 2
+        val by = py + (ph - bh) / 2
+        box(g, bx - 1, by - 1, bw + 2, bh + 2, accent)
+        box(g, bx, by, bw, bh, PANEL)
+        g.fill(bx, by, bx + bw, by + 3, accent)
+        text(g, fit("Who should $introName meet?", bw - 20), bx + 10, by + 12, TEXT, true)
+        text(g, fit("Residents out nearby. ♥ = they could start a family.", bw - 20), bx + 10, by + 26, SUB)
+        val maxRows = (bh - 48 - 36) / (rowH + 3)
+        options.forEachIndexed { i, o ->
+            if (i / 2 >= maxRows) return@forEachIndexed
+            val rx = bx + 10 + (i % 2) * (colW + 10)
+            val ry = by + 42 + (i / 2) * (rowH + 3)
+            val hover = over(mx, my, rx, ry, colW, rowH)
+            val v = o.getInt("v")
+            val heart = o.getBoolean("h")
+            box(g, rx, ry, colW, rowH, if (hover) CARD_HOVER else CARD)
+            g.fill(rx + 1, ry + 1, rx + 4, ry + rowH - 1, if (v >= 40) 0xFFF07CB4.toInt() else if (v < 0) BAD else ACCENT)
+            val tail = (if (heart) " ♥" else "") + "  $v"
+            text(g, fit(o.getString("n"), colW - 14 - font.width(tail)), rx + 8, ry + 5, TEXT)
+            text(g, tail, rx + colW - 6 - font.width(tail), ry + 5, if (heart) GOLD else SUB)
+            hit(rx, ry, colW, rowH) { send("act", "introduce", id, o.getUUID("u").toString(), page = "resident"); introFor = null }
+        }
+        button(g, bx + (bw - 120) / 2, by + bh - 28, 120, 20, "Cancel", accent, mx, my, filled = false) { introFor = null }
         g.pose().popPose()
     }
 
@@ -1250,11 +1296,23 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val ay = y + h - (if (mine) 48 else 24)
         val actions = listOf("pet" to ("Pet" to 0xFFD05C8A.toInt()), "play" to ("Play" to 0xFFD9A23B.toInt()), "feed" to ("Feed" to 0xFF4FA35E.toInt()), "call" to ("Call" to 0xFF3F8FCF.toInt()))
         val whistle = data.getBoolean("hasWhistle")
-        val count = actions.size + if (mine) 1 else 0
+        val count = actions.size + 1 + if (mine) 1 else 0
         val aw = (rw - (count - 1) * 4) / count
         actions.forEachIndexed { i, (act, lc) ->
             val ok = act != "call" || whistle
             button(g, rx + i * (aw + 4), ay, aw, 20, lc.first, lc.second, mx, my, enabled = ok, why = "You need a Whistle in your inventory") { send("act", act, id, page = "resident") }
+        }
+        // introduce it to another resident out near it
+        run {
+            val cands = d.getList("intro", Tag.TAG_COMPOUND.toInt()).let { l -> (0 until l.size).map { l.getCompound(it) } }
+            val bx = rx + (count - 1) * (aw + 4)
+            button(g, bx, ay, aw, 20, "Meet…", 0xFFE06C9F.toInt(), mx, my, enabled = cands.isNotEmpty(),
+                why = "It needs to be out in the valley, with other residents near it") {
+                introFor = id
+                introName = d.getString("n").ifEmpty { "this Pokémon" }
+                introOptions = cands
+            }
+            if (over(mx, my, bx, ay, aw, 20) && cands.isNotEmpty()) tooltip = listOf(Component.literal("Introduce it to another resident"))
         }
         if (mine) {
             button(g, rx + actions.size * (aw + 4), ay, aw, 20, "Take", 0xFF8A6AD8.toInt(), mx, my) { send("act", "take", id, page = "resident") }
@@ -1366,6 +1424,28 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         family("children", "Children")
         if (ly < y + h - 20) people("friends", "Friends", 0xFFF07CB4.toInt())
         if (ly < y + h - 10) people("rivals", "Rivals", BAD)
+        // getting close: how far along it is with the residents it's bonding with
+        val close = d.getList("close", Tag.TAG_COMPOUND.toInt()).let { l -> (0 until l.size).map { l.getCompound(it) } }
+        if (close.isNotEmpty() && ly < y + h - 10) {
+            text(g, "Bonding", x, ly, SUB)
+            var bx = x + 70
+            var by = ly
+            for (c in close) {
+                val v = c.getInt("v")
+                val goal = c.getInt("goal")
+                val family = c.getString("k") == "family"
+                val label = c.getString("n") + if (family && v >= goal) " ♥ ready for a family" else " $v/$goal" + if (family) " ♥" else ""
+                val col = when { family && v >= goal -> GOOD; family -> GOLD; else -> 0xFFF07CB4.toInt() }
+                val lw = font.width(label)
+                if (bx + lw > x + w && bx > x + 70) { bx = x + 70; by += 10 }
+                text(g, label, bx, by, col)
+                if (over(mx, my, bx, by - 1, lw, 10)) tooltip = listOf(
+                    Component.literal(if (family) "Close enough for a family at $goal (now $v)" else "Friends at 40 (now $v)"),
+                    Component.literal(if (family) "Close friends who could have an egg go on dates." else "Residents go and find the Pokémon they like.").withColor(DIM))
+                bx += lw + 10
+            }
+            ly = by + 12
+        }
     }
 
     private fun statsTab(g: GuiGraphics, d: CompoundTag, x: Int, y: Int, w: Int) {
@@ -1635,8 +1715,14 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val reqs = data.getList("requests", Tag.TAG_COMPOUND.toInt()).let { l -> (0 until l.size).map { l.getCompound(it) } }
         val heartH = 62
         val reqH = 34
+        // a request's words wrap onto as many lines as they need (they used to be cut off with "…")
+        val reqTextW = w - 110
+        val reqLines = reqs.map { r ->
+            font.split(Component.literal(r.getString("text")), reqTextW) to font.split(Component.literal(r.getString("how")), reqTextW)
+        }
+        val reqHs = reqLines.map { (t, hw) -> max(reqH, 6 + (t.size + hw.size) * 11 + 5) }
         val visitorsN = data.getList("visitorsBoard", Tag.TAG_COMPOUND.toInt()).size
-        val top = heartH + gap + 14 + (if (reqs.isEmpty()) 16 else reqs.size * (reqH + 4)) + 18 + (if (visitorsN > 0) 14 + visitorsN * (reqH + 4) else 0)
+        val top = heartH + gap + 14 + (if (reqs.isEmpty()) 16 else reqHs.sumOf { it + 4 }) + 18 + (if (visitorsN > 0) 14 + visitorsN * (reqH + 4) else 0)
         maxScroll = max(0.0, top + list.size * (cardH + gap) - gap - gh.toDouble())
         scroll = scroll.coerceIn(0.0, maxScroll)
         g.enableScissor(x - 2, gy, x + w + 2, gy + gh)
@@ -1694,26 +1780,28 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             text(g, "Nobody is asking for anything right now. Check back in a while!", x + 8, cy + 2, DIM)
             cy += 16
         }
-        for (r in reqs) {
-            if (cy + reqH >= gy && cy <= gy + gh) {
-                val hover = over(mx, my, x, cy, w, reqH) && my in gy until gy + gh
-                box(g, x, cy, w, reqH, if (hover) CARD_HOVER else CARD)
-                g.fill(x, cy, x + 2, cy + reqH, opaque(color(r.getString("zone"))))
+        for ((ri, r) in reqs.withIndex()) {
+            val rh = reqHs[ri]
+            if (cy + rh >= gy && cy <= gy + gh) {
+                val hover = over(mx, my, x, cy, w, rh) && my in gy until gy + gh
+                box(g, x, cy, w, rh, if (hover) CARD_HOVER else CARD)
+                g.fill(x, cy, x + 2, cy + rh, opaque(color(r.getString("zone"))))
                 ResourceLocation.tryParse(r.getString("sp"))?.let { sp ->
                     val aspects = r.getList("as", Tag.TAG_STRING.toInt()).let { l -> (0 until l.size).map { l.getString(it) }.toSet() }
-                    item(g, monStack(sp, aspects), x + 7, cy + 9)
+                    item(g, monStack(sp, aspects), x + 7, cy + (rh - 16) / 2)
                 }
-                text(g, fit(r.getString("text"), w - 110), x + 30, cy + 6, TEXT)
-                text(g, fit(r.getString("how"), w - 110), x + 30, cy + 19, SUB)
+                var ly = cy + 6
+                for (line in reqLines[ri].first) { g.drawString(font, line, x + 30, ly, TEXT, false); ly += 11 }
+                for (line in reqLines[ri].second) { g.drawString(font, line, x + 30, ly, SUB, false); ly += 11 }
                 val pts = "+${r.getInt("pts")} ♥"
                 text(g, pts, x + w - 8 - font.width(pts), cy + 6, 0xFFF07CB4.toInt())
                 val mins = r.getLong("left")
                 val left = if (mins >= 60) "${mins / 60}h left" else "${mins}m left"
                 text(g, left, x + w - 8 - font.width(left), cy + 19, DIM)
                 if (hover) tooltip = listOf(Component.literal("Open its page"))
-                if (cy >= gy && cy + reqH <= gy + gh) hit(x, cy, w, reqH) { openResident(r.getUUID("u")) }
+                if (cy >= gy && cy + rh <= gy + gh) hit(x, cy, w, rh) { openResident(r.getUUID("u")) }
             }
-            cy += reqH + 4
+            cy += rh + 4
         }
         // the visitor board
         val board = data.getList("visitorsBoard", Tag.TAG_COMPOUND.toInt())

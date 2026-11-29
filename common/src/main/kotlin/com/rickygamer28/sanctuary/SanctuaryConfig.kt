@@ -218,9 +218,13 @@ object SanctuaryConfig {
     val eggsEnabled: ModConfigSpec.BooleanValue = builder
         .comment("Close friends can start a family and lay eggs in the sanctuary. Eggs never hatch on their own.")
         .define("eggsEnabled", true)
+    val bondsDefaults: ModConfigSpec.BooleanValue = builder
+        .comment("Internal: the 1.28 family threshold (55, was 70) has been applied to this world's settings.")
+        .define("bondsDefaults", false)
+
     val familyFriendship: ModConfigSpec.IntValue = builder
         .comment("How close two residents must be (relationship, 0..100) before they can have an egg.")
-        .defineInRange("familyFriendship", 70, 0, 100)
+        .defineInRange("familyFriendship", 55, 0, 100)
     val eggChance: ModConfigSpec.DoubleValue = builder
         .comment("Chance that a nuzzle between two close friends ends with an egg.")
         .defineInRange("eggChance", 0.2, 0.0, 1.0)
