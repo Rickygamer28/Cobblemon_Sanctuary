@@ -23,6 +23,7 @@ object Charm {
      * Whether [result] is the charm and [player] can't craft it yet: it unlocks when one of their sanctuaries reaches
      * Valley Heart level [com.rickygamer28.sanctuary.life.Requests.CHARM_LEVEL] (always in creative). Tells them so.
      */
+    @JvmStatic
     fun lockedFor(player: net.minecraft.server.level.ServerPlayer, result: net.minecraft.world.item.ItemStack): Boolean {
         if (!result.`is`(ModContent.SANCTUARY_CHARM.get()) || player.isCreative) return false
         val level = com.rickygamer28.sanctuary.life.Requests.CHARM_LEVEL
