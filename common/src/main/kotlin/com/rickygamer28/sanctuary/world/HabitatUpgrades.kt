@@ -121,18 +121,24 @@ object HabitatUpgrades {
     private fun block(id: String): Block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id))
 
     /** Blocks and columns of every piece, worked out again whenever a piece comes or goes. */
-    private class Cover(val blocks: HashSet<Long>, val cols: HashSet<Long>, val flow: HashSet<Long>)
+    private class Cover(val blocks: HashSet<Long>, val cols: HashSet<Long>, val flow: HashSet<Long>, val above: HashSet<Long>)
 
     private fun cover(s: Sanctuary): Cover {
         (s.habitatCache as? Cover)?.let { return it }
         val blocks = HashSet<Long>()
         val cols = HashSet<Long>()
         val flow = HashSet<Long>()
+        val above = HashSet<Long>()
         for (p in s.habitatPieces.values) {
-            for (b in p.blocks) { blocks += b; val q = BlockPos.of(b); cols += pack(q.x, q.z) }
+            for ((i, b) in p.blocks.withIndex()) {
+                blocks += b
+                val q = BlockPos.of(b)
+                cols += pack(q.x, q.z)
+                if (p.placed[i] != AIR_ID && (p.orig[i] == AIR_ID || p.orig[i] == WATER_ID)) above += b
+            }
             for (f in p.flow) { flow += f; cols += f }
         }
-        return Cover(blocks, cols, flow).also { s.habitatCache = it }
+        return Cover(blocks, cols, flow, above).also { s.habitatCache = it }
     }
 
     private fun changed(s: Sanctuary) { s.habitatCache = null }
@@ -142,6 +148,12 @@ object HabitatUpgrades {
 
     /** Is [p] a block of one of the pieces? */
     fun isPiece(s: Sanctuary, p: BlockPos): Boolean = s.habitatPieces.isNotEmpty() && p.asLong() in cover(s).blocks
+
+    /**
+     * Is [p] a block a piece stood up on the land or in the water (a stepping stone, a bone, a pier post…, not
+     * ground it was set into)? When the column is wiped it goes too, even if it's natural rock.
+     */
+    fun standsOnLand(s: Sanctuary, p: BlockPos): Boolean = s.habitatPieces.isNotEmpty() && p.asLong() in cover(s).above
 
     /** Does a piece's water fall through (x, z) on purpose (the waterfall)? */
     fun flowColumn(s: Sanctuary, x: Int, z: Int): Boolean = s.habitatPieces.isNotEmpty() && pack(x, z) in cover(s).flow
@@ -251,6 +263,8 @@ object HabitatUpgrades {
     private val tries = HashMap<Pair<java.util.UUID, String>, Int>()
     /** How often each piece was mended since the server started (one that keeps breaking is left be). */
     private val mended = HashMap<Pair<java.util.UUID, String>, Int>()
+    /** Why a feature found no spot, last time it looked (for the self-test). */
+    private val whyNot = HashMap<Pair<java.util.UUID, String>, String>()
     /** Pylon bulbs an Electric type lit, and until when. */
     private val litUntil = HashMap<Long, Long>()
     private var healFrom = 0
@@ -349,10 +363,14 @@ object HabitatUpgrades {
                     return commit(ctx, key, b, base.info, "f:$zone:$kind") != null
                 }
                 val sites = sites(ctx, zone, feature, key, t) ?: return null
+                val reasons = HashMap<String, Int>()
                 for (site in sites) {
                     val b = Build(ctx, zone, allowLandmark = feature.where == Where.GREAT_TREE)
                     if (feature.build(b, site, false) && b.ok) return commit(ctx, key, b, intArrayOf(site.x, site.z, site.dir.get2DDataValue(), 0), null) != null
+                    val why = b.why.ifEmpty { "no room" }
+                    reasons[why] = (reasons[why] ?: 0) + 1
                 }
+                whyNot[s.id to key] = "${sites.size} spots: " + reasons.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key} ×${it.value}" }
                 return false
             }
         }
@@ -369,8 +387,9 @@ object HabitatUpgrades {
         val dirs = Direction.Plane.HORIZONTAL.toList()
         return when (f.where) {
             Where.GREAT_TREE -> {
-                val packed = s.landmarks[zone] ?: return emptyList()
-                if (packed == Landmarks.NONE || zone in s.staleLandmarks) return emptyList()
+                // (until the Great Tree has gone up, it isn't a try)
+                val packed = s.landmarks[zone] ?: return null
+                if (packed == Landmarks.NONE || zone in s.staleLandmarks) return null
                 val p = BlockPos.of(packed)
                 if (!level.hasChunk((p.x - 8) shr 4, (p.z - 8) shr 4) || !level.hasChunk((p.x + 8) shr 4, (p.z + 8) shr 4)) return null
                 listOf(Site(p.x, p.z, Direction.NORTH))
@@ -378,7 +397,7 @@ object HabitatUpgrades {
             Where.LAND -> {
                 val out = ArrayList<Site>()
                 var loaded = 0
-                repeat(40) {
+                repeat(60) {
                     val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
                     if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
                     loaded++
@@ -392,7 +411,7 @@ object HabitatUpgrades {
                 // from a spot out on the lake, walk towards the land to find the shore (the feature faces the water)
                 val out = ArrayList<Site>()
                 var loaded = 0
-                repeat(50) {
+                repeat(80) {
                     val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
                     if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
                     loaded++
@@ -652,7 +671,7 @@ object HabitatUpgrades {
         val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { it.startsWith("f:") && it !in pieces } }
         return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
-            "features $features; not placed: $missing; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+            "features $features; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
     }
 
     // ================================================================== building
@@ -685,12 +704,14 @@ object HabitatUpgrades {
         val flow = LinkedHashSet<Long>()
         val after = ArrayList<(ServerLevel) -> Unit>()
         var ok = true
+        var why = ""
         var cave = false
         /** How far from the routes its blocks keep. */
         var minRoute = 2.5
         private val cols = HashMap<Long, Boolean>()
 
         fun no(): Boolean { ok = false; return false }
+        fun no(reason: String): Boolean { if (why.isEmpty()) why = reason; ok = false; return false }
 
         fun look(): Int = BiomeDresser.lookOf(s, zone)
 
@@ -725,9 +746,9 @@ object HabitatUpgrades {
             if (!ok) return false
             val k = p.asLong()
             if (plan.containsKey(k)) { plan[k] = st; return true }
-            if (!column(p.x, p.z)) return if (optional) false else no()
+            if (!column(p.x, p.z)) return if (optional) false else no("column")
             val cur = level.getBlockState(p)
-            if (!isFree(cur)) return if (optional) false else no()
+            if (!isFree(cur)) return if (optional) false else no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
             if (cur.block is DoublePlantBlock) {
                 val other = if (cur.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) p.above() else p.below()
                 if (!plan.containsKey(other.asLong())) clears += other.asLong()
@@ -741,7 +762,7 @@ object HabitatUpgrades {
             if (!ok) return false
             if (!column(p.x, p.z)) return no()
             val cur = level.getBlockState(p)
-            if (!cur.`is`(Blocks.WATER) || !cur.fluidState.isSource) return no()
+            if (!cur.`is`(Blocks.WATER) || !cur.fluidState.isSource) return no("not water")
             plan[p.asLong()] = st
             return true
         }
@@ -751,7 +772,7 @@ object HabitatUpgrades {
             if (!ok) return false
             if (!column(p.x, p.z)) return no()
             val cur = level.getBlockState(p)
-            if (!BiomeDresser.isNatural(cur) || !cur.fluidState.isEmpty) return no()
+            if (!BiomeDresser.isNatural(cur) || !cur.fluidState.isEmpty) return no("not ground")
             plan[p.asLong()] = st
             return true
         }
@@ -1407,7 +1428,7 @@ object HabitatUpgrades {
         b.minRoute = 0.0
         val base = BlockPos(site.x, b.s.landmarks["grass"]?.let { BlockPos.of(it).y } ?: return false, site.z)
         // the trunk is 2×2 from the base up
-        for (dx in 0..1) for (dz in 0..1) for (dy in 1..7) if (!level.getBlockState(base.offset(dx, dy, dz)).`is`(BlockTags.LOGS)) return false
+        for (dx in 0..1) for (dz in 0..1) for (dy in 1..7) if (!level.getBlockState(base.offset(dx, dy, dz)).`is`(BlockTags.LOGS)) return b.no("no trunk")
         val y = 6
         val w = wood(b)
         val railing = ArrayList<BlockPos>()
@@ -1428,12 +1449,12 @@ object HabitatUpgrades {
             }
             return b.plan.isNotEmpty() && b.ok
         }
-        if (b.plan.size < 16) return false
+        if (b.plan.size < 16) return b.no("platform ${b.plan.size}")
         for (p in railing) if (b.plan.containsKey(p.below().asLong()) && b.canPut(p)) b.put(p, bs(w.fence))
         // the ladder, up the trunk's north side
         for (dy in 1..y) {
             val p = base.offset(1, dy, -1)
-            if (!b.canPut(p)) return false
+            if (!b.canPut(p)) return b.no("ladder")
             b.put(p, facing(Blocks.LADDER, Direction.NORTH))
         }
         // beehives on the trunk, and one on a stump below for residents to visit
@@ -1450,7 +1471,8 @@ object HabitatUpgrades {
             b.spot(p.above(), "beehive")
             break
         }
-        return b.spots.isNotEmpty() && b.ok
+        if (b.spots.isEmpty()) return b.no("no stump spot")
+        return b.ok
     }
 
     /** A wooden pier out over the lake (lights: sea lanterns in the lake bed under it, lanterns at its end). */
@@ -1520,23 +1542,28 @@ object HabitatUpgrades {
         // the rock: three wide, two deep, on the shore; the water falls in front of it
         var top = Int.MIN_VALUE
         val cells = ArrayList<Triple<Int, Int, Int>>()
+        // (where the shore runs at a slant, the rock rises out of the shallows)
+        val wet = HashSet<Pair<Int, Int>>()
         for (a in -1..0) for (wi in -1..1) {
             val x = f.x(a, wi)
             val z = f.z(a, wi)
-            val g = b.shore(x, z) ?: b.dry(x, z) ?: return false
-            if (g > W + 3) return false
+            val g = b.shore(x, z) ?: b.dry(x, z) ?: b.floor(x, z)?.takeIf { W - it <= 2 }?.also { wet += x to z } ?: return b.no("no shore")
+            if (g > W + 3) return b.no("too high")
             cells += Triple(x, z, g)
             top = maxOf(top, g)
         }
-        val peak = top + 4
-        for ((x, z, g) in cells) for (y in g + 1..peak) b.put(BlockPos(x, y, z), lakeStone(b, r))
+        if (wet.size > 3) return b.no("in the lake")
+        val peak = maxOf(top, W) + 4
+        for ((x, z, g) in cells) for (y in g + 1..peak) {
+            val p = BlockPos(x, y, z)
+            if ((x to z) in wet && y <= W) b.inWater(p, lakeStone(b, r)) else b.put(p, lakeStone(b, r))
+        }
         // in front: open water, clear of anything up to the spring
         val fx = f.x(1, 0)
         val fz = f.z(1, 0)
-        val fl = b.floor(fx, fz) ?: return false
+        val fl = b.floor(fx, fz) ?: return b.no("no water in front")
         if (W - fl < 1) return false
-        for (y in W + 1..peak) if (!b.canPut(BlockPos(fx, y, fz))) return false
-        for (wi in listOf(-1, 1)) b.floor(f.x(1, wi), f.z(1, wi)) ?: return false
+        for (y in W + 1..peak) if (!b.canPut(BlockPos(fx, y, fz))) return b.no("no room to fall")
         // the spring, set into the front of the rock's top (rock behind, beside and under it)
         val spring = BlockPos(f.x(0, 0), peak, f.z(0, 0))
         b.put(spring, bs(Blocks.WATER))
@@ -1568,19 +1595,19 @@ object HabitatUpgrades {
             return b.plan.isNotEmpty() && b.ok
         }
         val r = Random(site.x * 17L + site.z)
-        for (a in 0..9) for (wi in -1..1) if (b.dry(f.x(a, wi), f.z(a, wi)) != g) return false
+        for (a in 0..7) for (wi in -1..1) if (b.dry(f.x(a, wi), f.z(a, wi)) != g) return b.no("not level")
         val shape = if (site.dir.axis == Direction.Axis.X) RailShape.EAST_WEST else RailShape.NORTH_SOUTH
-        for (a in 0..8) b.put(BlockPos(f.x(a, 0), g + 1, f.z(a, 0)), bs(Blocks.RAIL).setValue(BlockStateProperties.RAIL_SHAPE, shape))
+        for (a in 0..6) b.put(BlockPos(f.x(a, 0), g + 1, f.z(a, 0)), bs(Blocks.RAIL).setValue(BlockStateProperties.RAIL_SHAPE, shape))
         // the frame over its start
         for (wi in listOf(-1, 1)) for (y in 1..3) b.put(BlockPos(f.x(0, wi), g + y, f.z(0, wi)), bs(w.fence))
         for (wi in -1..1) b.put(BlockPos(f.x(0, wi), g + 4, f.z(0, wi)), bs(w.planks))
         // ore piles: at the end of the track, and one beside it
         val ores = listOf(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.COBBLESTONE)
         fun ore() = bs(if (b.look() == 2) listOf(Blocks.DEEPSLATE_COAL_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.COBBLED_DEEPSLATE)[r.nextInt(3)] else ores[r.nextInt(ores.size)])
-        for (wi in -1..1) b.put(BlockPos(f.x(9, wi), g + 1, f.z(9, wi)), ore())
-        b.put(BlockPos(f.x(9, 0), g + 2, f.z(9, 0)), ore())
-        b.put(BlockPos(f.x(5, -1), g + 1, f.z(5, -1)), ore(), optional = true)
-        b.spot(BlockPos(f.x(9, 0), g + 1, f.z(9, 0)), "ore_pile")
+        for (wi in -1..1) b.put(BlockPos(f.x(7, wi), g + 1, f.z(7, wi)), ore())
+        b.put(BlockPos(f.x(7, 0), g + 2, f.z(7, 0)), ore())
+        b.put(BlockPos(f.x(4, -1), g + 1, f.z(4, -1)), ore(), optional = true)
+        b.spot(BlockPos(f.x(7, 0), g + 1, f.z(7, 0)), "ore_pile")
         return b.ok
     }
 
@@ -1924,7 +1951,7 @@ object HabitatUpgrades {
             val h = 5
             for (y in 1..h) b.put(BlockPos(x, g + y, z), bs(Blocks.MUSHROOM_STEM))
             if (cap == Blocks.RED_MUSHROOM_BLOCK) {
-                for (dx in -1..1) for (dz in -1..1) b.put(BlockPos(x + dx, g + h + 1, z + dz), bs(cap))
+                for (dx in -2..2) for (dz in -2..2) if (abs(dx) != 2 || abs(dz) != 2) b.put(BlockPos(x + dx, g + h + 1, z + dz), bs(cap))
                 for (dx in -2..2) for (dz in -2..2) {
                     if (maxOf(abs(dx), abs(dz)) != 2 || abs(dx) == 2 && abs(dz) == 2) continue
                     b.put(BlockPos(x + dx, g + h, z + dz), bs(cap)); b.put(BlockPos(x + dx, g + h - 1, z + dz), bs(cap))

@@ -216,7 +216,9 @@ object SelfTest {
 
     private val DECOR_ROCK = setOf(Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.PACKED_ICE, Blocks.BASALT, Blocks.POLISHED_ANDESITE,
         Blocks.SMOOTH_STONE, Blocks.BONE_BLOCK, Blocks.CALCITE, Blocks.AMETHYST_BLOCK, Blocks.STONE, Blocks.ANDESITE, Blocks.WEATHERED_COPPER,
-        Blocks.EXPOSED_COPPER, Blocks.RAW_IRON_BLOCK, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SNOW_BLOCK) +
+        Blocks.EXPOSED_COPPER, Blocks.RAW_IRON_BLOCK, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SNOW_BLOCK,
+        // (the ruined plateaus' broken pillars)
+        Blocks.STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS) +
         // (the custom types' outcrops and spires)
         com.rickygamer28.sanctuary.world.CustomTypes.DECOR
 
@@ -427,7 +429,8 @@ object SelfTest {
                 if (st.isAir || BiomeDresser.isNatural(st) || st.`is`(Blocks.KELP) || st.`is`(Blocks.KELP_PLANT) || st.`is`(Blocks.SEAGRASS) ||
                     st.`is`(Blocks.TALL_SEAGRASS) || st.`is`(Blocks.SEA_PICKLE) || st.`is`(Blocks.LILY_PAD) || st.`is`(BlockTags.CORALS) ||
                     st.`is`(BlockTags.CORAL_BLOCKS) || st.`is`(BlockTags.WALL_CORALS) || st.`is`(Blocks.ICE) || !st.fluidState.isEmpty && st.block == Blocks.WATER) continue
-                if (st.`is`(BlockTags.LEAVES) || st.`is`(BlockTags.LOGS) && hit.zone != "water") continue
+                // (and the swamp's vines hanging down to the water from its trees, as the cleanup leaves them)
+                if (st.`is`(BlockTags.LEAVES) || st.`is`(Blocks.VINE) || st.`is`(BlockTags.LOGS) && hit.zone != "water") continue
                 find("thing standing in the lake").add(s, x, yy, z, st.block.name.string); break
             }
             // a route that climbs in steps (more than a block from one route column to the next)
