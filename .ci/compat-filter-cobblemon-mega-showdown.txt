@@ -1,1 +1,1 @@
-(?i)(event|handler|revert|mega|form|aspect|gimmick|battle|tick|util|mixin).*\.java$|battle_form/.*\.json$|mega/charizard.*\.json$
+mega_showdown/(event/(CobbleEvents|MinecraftEvents|EventRegister)|gimmick/(MegaGimmick|PrimalGimmick|GimmickTurnCheck)|utils/[A-Za-z]+|api/event/MSDFormChanging|mixin/packet/MovePartyPokemonToPCHandlerMixin|handler/MegaEvoHandler)\.class$
