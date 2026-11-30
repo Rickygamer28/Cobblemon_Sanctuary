@@ -1,0 +1,1 @@
+(?i)(event|handler|revert|mega|form|aspect|gimmick|battle|tick|util|mixin).*\.java$|battle_form/.*\.json$|mega/charizard.*\.json$
