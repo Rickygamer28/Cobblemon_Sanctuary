@@ -1,6 +1,8 @@
 package com.rickygamer28.sanctuary.life
 
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties
+import com.cobblemon.mod.common.api.pokemon.feature.FlagSpeciesFeature
+import com.cobblemon.mod.common.api.pokemon.feature.StringSpeciesFeature
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.cobblemon.mod.common.pokemon.Pokemon
 import com.google.gson.JsonArray
@@ -43,6 +45,12 @@ object MegaCompat {
     /** Mega Showdown's folders of form changes, and whether the item has to be held for the form (then it's Mega Showdown's to keep). */
     private val FOLDERS = listOf("mega" to false, "held_form_change" to true, "form_change_interact" to false, "battle_form" to false)
     private const val SAVED_REVERT = "sanctuary_form_revert"
+    /** When it goes back (game time), the form it was in before, and the data files' own way back (if restoring falls short). */
+    private const val SAVED_UNTIL = "sanctuary_form_until"
+    private const val SAVED_FORM = "sanctuary_form_before"
+    private const val SAVED_FALLBACK = "sanctuary_form_fallback"
+    /** "Put the forced aspects back as they were": the list follows, comma-separated. */
+    private const val FORCED = "sanctuary=forced:"
     /** "Add this aspect" / "take this aspect away": how a species' own Mega or Primal form is taken and left. */
     private const val ADD = "sanctuary+aspect:"
     private const val REMOVE = "sanctuary-aspect:"
@@ -181,12 +189,47 @@ object MegaCompat {
         return true
     }
 
-    private fun applyAll(entity: PokemonEntity, props: List<String>) {
+    private fun applyAll(entity: PokemonEntity, props: List<String>) = applyTo(entity.pokemon, entity, props)
+
+    /** Applies form properties to the Pokémon (through its entity while it's out, so everyone sees it). */
+    private fun applyTo(pokemon: Pokemon, entity: PokemonEntity?, props: List<String>) {
         for (p in props) {
-            if (ownAspect(entity.pokemon, p)) continue
-            runCatching { PokemonProperties.parse(p).apply(entity) }
-                .onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't apply {}", p, it) }
+            if (p.isBlank() || ownAspect(pokemon, p)) continue
+            if (p.startsWith(FORCED)) {
+                runCatching {
+                    pokemon.forcedAspects = p.removePrefix(FORCED).split(',').filter { it.isNotBlank() }.toSet()
+                    pokemon.updateAspects()
+                    pokemon.updateForm()
+                }.onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't restore forced aspects", it) }
+                continue
+            }
+            runCatching {
+                val props = PokemonProperties.parse(p)
+                if (entity != null && !entity.isRemoved && entity.pokemon === pokemon) props.apply(entity) else props.apply(pokemon)
+            }.onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't apply {}", p, it) }
         }
+    }
+
+    /**
+     * How to put this Pokémon back exactly as it is now: the value each feature the change touches has now (an Arceus
+     * goes back to its own type, a Castform to the weather it was in, not to the data file's default), and its forced
+     * aspects. Features it doesn't have yet go back the data file's way.
+     */
+    private fun wayBack(pokemon: Pokemon, stone: Stone): List<String> {
+        val restored = ArrayList<String>()
+        val keys = HashSet<String>()
+        for (p in stone.apply) {
+            if (p.startsWith(ADD) || p.startsWith(REMOVE)) continue
+            val key = p.substringBefore('=', "").trim()
+            if (key.isEmpty() || key.contains(' ')) continue
+            when (val f = pokemon.features.firstOrNull { it.name.equals(key, true) }) {
+                is StringSpeciesFeature -> { restored += "$key=${f.value}"; keys += key.lowercase() }
+                is FlagSpeciesFeature -> { restored += "$key=${f.enabled}"; keys += key.lowercase() }
+                else -> {}
+            }
+        }
+        val fromFile = stone.revert.filter { it.substringBefore('=', "").trim().lowercase() !in keys }
+        return fromFile + restored + (FORCED + pokemon.forcedAspects.joinToString(","))
     }
 
     /** Called when a resident attacks during a play-fight. */
@@ -209,12 +252,20 @@ object MegaCompat {
         val seconds = min + level.random.nextInt(max - min + 1)
         val before = pokemon.aspects.toSet()
         val formBefore = pokemon.form.name
+        val back = wayBack(pokemon, stone)
         applyAll(entity, stone.apply)
         // nothing changed (it was in that form already): no show
         if (pokemon.aspects.toSet() == before && pokemon.form.name == formBefore) return
-        active[pokemon.uuid] = Active(now + seconds * 20L, stone.revert, entity)
-        // remembered on the Pokémon too, so it goes back even after a crash
-        runCatching { pokemon.persistentData.putString(SAVED_REVERT, stone.revert.joinToString("\n")) }
+        val until = now + seconds * 20L
+        active[pokemon.uuid] = Active(until, back, entity)
+        // remembered on the Pokémon too (with when it ends), so it goes back even if it's sent away, comes out
+        // again as a new entity, or the server stops or crashes in between
+        runCatching {
+            pokemon.persistentData.putString(SAVED_REVERT, back.joinToString("\n"))
+            pokemon.persistentData.putLong(SAVED_UNTIL, until)
+            pokemon.persistentData.putString(SAVED_FORM, formBefore)
+            pokemon.persistentData.putString(SAVED_FALLBACK, stone.revert.joinToString("\n"))
+        }
         level.playSound(null, entity.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.NEUTRAL, 1f, 1.4f)
         level.sendParticles(ParticleTypes.END_ROD, entity.x, entity.y + entity.bbHeight * 0.6, entity.z, 40, 0.6, 0.8, 0.6, 0.08)
         level.sendParticles(ParticleTypes.FLASH, entity.x, entity.y + entity.bbHeight * 0.6, entity.z, 1, 0.0, 0.0, 0.0, 0.0)
@@ -236,37 +287,89 @@ object MegaCompat {
         val done = active.filter { (_, a) -> now >= a.revertAt || a.entity.isRemoved }
         for ((id, a) in done) {
             active.remove(id)
-            if (a.entity.isRemoved) { revertPokemon(a.entity.pokemon, a.revert); continue }
-            applyAll(a.entity, a.revert)
-            runCatching { a.entity.pokemon.persistentData.remove(SAVED_REVERT) }
-            (a.entity.level() as? ServerLevel)?.sendParticles(ParticleTypes.END_ROD, a.entity.x, a.entity.y + a.entity.bbHeight * 0.6, a.entity.z, 20, 0.5, 0.6, 0.5, 0.05)
+            val out = !a.entity.isRemoved
+            putBack(a.entity.pokemon, if (out) a.entity else null, a.revert)
+            if (out) (a.entity.level() as? ServerLevel)?.sendParticles(ParticleTypes.END_ROD, a.entity.x, a.entity.y + a.entity.bbHeight * 0.6, a.entity.z, 20, 0.5, 0.6, 0.5, 0.05)
         }
         if (lastRoll.size > 5000) lastRoll.clear()
     }
 
-    private fun revertPokemon(pokemon: Pokemon, revert: List<String>) {
-        for (p in revert) if (!ownAspect(pokemon, p)) runCatching { PokemonProperties.parse(p).apply(pokemon) }
-        runCatching { pokemon.persistentData.remove(SAVED_REVERT) }
+    /**
+     * Every second, over the residents that are out: one in a changed form that isn't being timed (it came out
+     * again as a new entity, or the server restarted) is timed again from what it remembers, or goes back now if its
+     * time is up; one timed through an old entity is timed through the new one.
+     */
+    fun sweep(entities: Collection<PokemonEntity>, now: Long) {
+        for (e in entities) {
+            if (e.isRemoved) continue
+            val pokemon = e.pokemon
+            val a = active[pokemon.uuid]
+            if (a != null) {
+                if (a.entity !== e) active[pokemon.uuid] = Active(a.revertAt, a.revert, e)
+                continue
+            }
+            val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
+            if (saved.isEmpty()) continue
+            val until = runCatching { pokemon.persistentData.getLong(SAVED_UNTIL) }.getOrDefault(0L)
+            if (until in (now + 1)..(now + 20L * 3600)) active[pokemon.uuid] = Active(until, saved.split('\n'), e)
+            else putBack(pokemon, e, saved.split('\n'))
+        }
     }
 
-    /** Before a resident goes back to its PC (despawn, server stop): it shouldn't stay Mega. */
+    /**
+     * Puts the Pokémon back the way it was before its change, and makes sure of it: if it isn't in its old form
+     * afterwards, the data files' own way back is tried, and a Mega or Primal that's still one is taken out of it.
+     */
+    private fun putBack(pokemon: Pokemon, entity: PokemonEntity?, revert: List<String>) {
+        val data = runCatching { pokemon.persistentData }.getOrNull()
+        val saved = data?.getString(SAVED_REVERT).orEmpty()
+        applyTo(pokemon, entity, if (saved.isNotEmpty()) saved.split('\n') else revert)
+        val formBefore = data?.getString(SAVED_FORM).orEmpty()
+        if (formBefore.isNotEmpty() && !pokemon.form.name.equals(formBefore, true)) {
+            val fallback = data?.getString(SAVED_FALLBACK).orEmpty()
+            if (fallback.isNotEmpty()) applyTo(pokemon, entity, fallback.split('\n'))
+        }
+        if (formBefore.isNotEmpty() && !pokemon.form.name.equals(formBefore, true) && isMega(pokemon)) unMega(pokemon, entity)
+        if (!pokemon.form.name.equals(formBefore, true) && formBefore.isNotEmpty())
+            CobblemonSanctuary.LOGGER.warn("Sanctuary: {} didn't go back to its {} form (it's {})", pokemon.species.name, formBefore, pokemon.form.name)
+        runCatching { for (k in listOf(SAVED_REVERT, SAVED_UNTIL, SAVED_FORM, SAVED_FALLBACK)) data?.remove(k) }
+    }
+
+    /** Takes a Mega or Primal out of it, whichever way it was made (Mega Showdown's features, or an aspect added by hand). */
+    private fun unMega(pokemon: Pokemon, entity: PokemonEntity?) {
+        val forced = pokemon.forcedAspects.filter { it.lowercase() !in MEGA_ASPECTS }.toSet()
+        val props = ArrayList<String>()
+        if (megaShowdownLoaded) {
+            if (pokemon.features.any { it.name == "mega_evolution" }) props += "mega_evolution=none"
+            if (pokemon.features.any { it.name == "reversion_state" }) props += "reversion_state=standard"
+        }
+        props += FORCED + forced.joinToString(",")
+        applyTo(pokemon, entity, props)
+    }
+
+    /** Before a resident goes back to its PC (despawn, server stop): it shouldn't stay changed. */
     fun onDespawn(entity: PokemonEntity) {
-        val a = active.remove(entity.pokemon.uuid) ?: return
-        revertPokemon(entity.pokemon, a.revert)
+        val a = active.remove(entity.pokemon.uuid)
+        val saved = runCatching { entity.pokemon.persistentData.contains(SAVED_REVERT) }.getOrDefault(false)
+        if (a != null || saved) putBack(entity.pokemon, null, a?.revert ?: emptyList())
     }
 
-    /** A resident that is still Mega from before a crash goes back to normal when it comes out. */
+    /**
+     * A resident coming out: if it's still changed from before (it was sent away, or the server stopped or crashed
+     * while it was), it comes out normal.
+     */
     fun cleanStale(pokemon: Pokemon) {
-        if (pokemon.uuid in active) return
         val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
+        val a = active.remove(pokemon.uuid)
         when {
-            saved.isNotEmpty() -> revertPokemon(pokemon, saved.split('\n'))
-            megaShowdownLoaded && isMega(pokemon) -> revertPokemon(pokemon, listOf("mega_evolution=none"))
+            saved.isNotEmpty() || a != null -> putBack(pokemon, null, a?.revert ?: saved.split('\n'))
+            // a Mega from before these were remembered (but not one its trainer made with Mega Showdown's own toggle)
+            megaShowdownLoaded && isMega(pokemon) && !runCatching { pokemon.persistentData.getBoolean("is_mega") }.getOrDefault(false) -> unMega(pokemon, null)
         }
     }
 
     fun revertAll() {
-        for ((_, a) in active) revertPokemon(a.entity.pokemon, a.revert)
+        for ((_, a) in active) putBack(a.entity.pokemon, null, a.revert)
         active.clear()
     }
 }

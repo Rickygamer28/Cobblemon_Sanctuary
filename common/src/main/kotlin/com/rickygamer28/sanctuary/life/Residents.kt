@@ -197,6 +197,7 @@ object Residents {
         Greeting.tick(level, s, rt, players, now)
         Behaviour.tickSecond(level, s, rt, now)
         MegaCompat.tick(now)
+        MegaCompat.sweep(rt.live.values.map { it.entity }, now)
         Families.tickSecond(level, s, rt, now)
     }
 
