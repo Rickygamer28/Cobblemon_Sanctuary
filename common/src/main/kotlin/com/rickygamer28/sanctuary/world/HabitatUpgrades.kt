@@ -443,34 +443,39 @@ object HabitatUpgrades {
 
     // ================================================================== checking and mending
 
+    /** Why each piece was last found broken (for the self-test). */
+    private val brokeWhy = HashMap<Pair<java.util.UUID, String>, String>()
+
+    private fun broke(s: Sanctuary, key: String, why: String): Boolean { brokeWhy[s.id to key] = why; return false }
+
     /** Is the piece as it was built? null when its land isn't loaded (it can't be told). */
     private fun intact(level: ServerLevel, s: Sanctuary, key: String, p: Piece, lv: Int): Boolean? {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
-        if (p.parent != null && p.parent !in s.habitatPieces) return false
+        if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
         val need = when (key[0]) { 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
-        if (lv < need) return false
+        if (lv < need) return broke(s, key, "heart level")
         val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
         val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
         // the habitat moved, fell asleep or got another look
-        if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return false
-        if (BiomeDresser.lookOf(s, p.zone) != p.look) return false
+        if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return broke(s, key, "habitat moved")
+        if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
         for (i in p.blocks.indices) {
             val q = BlockPos.of(p.blocks[i])
             val st = level.getBlockState(q)
-            if (!same(st, p.placed[i])) return false
+            if (!same(st, p.placed[i])) return broke(s, key, "${p.placed[i].removePrefix("minecraft:")} now ${id(st).removePrefix("minecraft:")} at y${q.y}")
             if (p.cave) continue
             // the land under it changed height
             val target = BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS)
             when (p.orig[i]) {
-                AIR_ID -> if (p.placed[i] != AIR_ID && q.y <= target) return false
-                WATER_ID -> if (q.y > W || q.y <= target) return false
-                else -> if (q.y > target) return false
+                AIR_ID -> if (p.placed[i] != AIR_ID && q.y <= target) return broke(s, key, "land rose to $target")
+                WATER_ID -> if (q.y > W || q.y <= target) return broke(s, key, "lake bed now $target")
+                else -> if (q.y > target) return broke(s, key, "land fell to $target")
             }
         }
         for (r in p.rests) {
             val st = level.getBlockState(BlockPos.of(r))
-            if (st.isAir || !st.fluidState.isEmpty) return false
+            if (st.isAir || !st.fluidState.isEmpty) return broke(s, key, "ground under it gone")
         }
         return true
     }
@@ -535,6 +540,16 @@ object HabitatUpgrades {
             } ?: continue
             if (back.isAir) (level.getBlockEntity(q) as? net.minecraft.world.Container)?.let { net.minecraft.world.Containers.dropContents(level, q, it) }
             level.setBlock(q, back, FLAGS)
+        }
+        // the water still falling from the spring goes at once (not left to drain over the next seconds)
+        for (f in p.flow) {
+            val fx = (f shr 32).toInt()
+            val fz = f.toInt()
+            if (!level.hasChunk(fx shr 4, fz shr 4)) continue
+            for (y in W + 1..W + 12) {
+                val q = BlockPos(fx, y, fz)
+                if (level.getBlockState(q).`is`(Blocks.WATER)) level.setBlock(q, Blocks.AIR.defaultBlockState(), FLAGS)
+            }
         }
         for (i in p.spots.indices) if (s.props[p.spots[i]] == p.spotKinds[i]) s.props.remove(p.spots[i])
         s.habitatPieces.remove(key)
@@ -656,7 +671,8 @@ object HabitatUpgrades {
                     }
                     burnable?.let { find("habitat lava by something that burns", q.x, q.y, q.z, "$key $it") }
                 }
-                if (!p.cave && p.placed[i] != AIR_ID && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3) find("habitat piece on a route", q.x, q.y, q.z, key)
+                if (!p.cave && p.placed[i] != AIR_ID && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
+                    q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS) + 3) find("habitat piece on a route", q.x, q.y, q.z, key)
             }
             for (i in p.spots.indices) if (s.props[p.spots[i]] != p.spotKinds[i]) { val q = BlockPos.of(p.spots[i]); find("habitat spot missing", q.x, q.y, q.z, "$key ${p.spotKinds[i]}") }
             // the waterfall really falls
@@ -667,11 +683,12 @@ object HabitatUpgrades {
             }
         }
         val byWave = pieces.keys.groupingBy { it[0] }.eachCount()
-        val features = pieces.keys.filter { it.startsWith("f:") }.map { it.removePrefix("f:") }
+        val features = pieces.entries.filter { it.key.startsWith("f:") }.map { "${it.key.removePrefix("f:")}@(${it.value.info[0] - s.center.x}, ${it.value.info[1] - s.center.z})" }
+        val mends = mended.entries.filter { it.key.first == s.id }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
         val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { it.startsWith("f:") && it !in pieces } }
         return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
-            "features $features; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+            "features $features; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
     }
 
     // ================================================================== building
@@ -1431,12 +1448,16 @@ object HabitatUpgrades {
         for (dx in 0..1) for (dz in 0..1) for (dy in 1..7) if (!level.getBlockState(base.offset(dx, dy, dz)).`is`(BlockTags.LOGS)) return b.no("no trunk")
         val y = 6
         val w = wood(b)
+        // the ladder: up a side of the trunk with no roots, off the path that leads to the tree
+        val (lx, lz, ld) = listOf(Triple(1, -1, Direction.NORTH), Triple(0, 2, Direction.SOUTH), Triple(-1, 1, Direction.WEST), Triple(2, 0, Direction.EAST))
+            .firstOrNull { (dx, dz, _) -> b.ctx.route(site.x + dx, site.z + dz) >= 1.5 && (1..y).all { b.canPut(base.offset(dx, it, dz)) } }
+            ?: return b.no("ladder")
         val railing = ArrayList<BlockPos>()
         for (dx in -2..3) for (dz in -2..3) {
             if (dx in 0..1 && dz in 0..1) continue
             val p = base.offset(dx, y, dz)
             val edge = dx == -2 || dx == 3 || dz == -2 || dz == 3
-            if (dx == 1 && dz == -1) continue // the ladder comes up here
+            if (dx == lx && dz == lz) continue // the ladder comes up here
             if (edge) railing += p.above()
             if (!lights && !b.canPut(p)) continue
             if (!lights) b.put(p, bs(w.planks))
@@ -1451,16 +1472,12 @@ object HabitatUpgrades {
         }
         if (b.plan.size < 16) return b.no("platform ${b.plan.size}")
         for (p in railing) if (b.plan.containsKey(p.below().asLong()) && b.canPut(p)) b.put(p, bs(w.fence))
-        // the ladder, up the trunk's north side
-        for (dy in 1..y) {
-            val p = base.offset(1, dy, -1)
-            if (!b.canPut(p)) return b.no("ladder")
-            b.put(p, facing(Blocks.LADDER, Direction.NORTH))
-        }
-        // beehives on the trunk, and one on a stump below for residents to visit
+        for (dy in 1..y) b.put(base.offset(lx, dy, lz), facing(Blocks.LADDER, ld))
+        // beehives on the trunk, and one on a stump below for residents to visit (off the path)
         b.put(base.offset(2, 4, 1), facing(Blocks.BEEHIVE, Direction.EAST), optional = true)
         b.put(base.offset(-1, 4, 0), facing(Blocks.BEEHIVE, Direction.WEST), optional = true)
-        for ((dx, dz) in listOf(5 to 1, -4 to 1, 1 to 5, 1 to -4)) {
+        b.minRoute = 2.5
+        for ((dx, dz) in listOf(5 to 1, -4 to 1, 1 to 5, 1 to -4, 5 to -3, -4 to 4, 4 to 5, -3 to -4)) {
             val x = site.x + dx
             val z = site.z + dz
             val g = b.dry(x, z) ?: continue
@@ -1571,7 +1588,7 @@ object HabitatUpgrades {
         // moss and ferns on the other top blocks
         for ((x, z, _) in cells) {
             if (x == spring.x && z == spring.z) continue
-            if (r.nextInt(3) == 0) b.put(BlockPos(x, peak + 1, z), bs(if (r.nextBoolean()) Blocks.MOSS_CARPET else Blocks.FERN), optional = true)
+            if (r.nextInt(3) == 0) b.put(BlockPos(x, peak + 1, z), bs(Blocks.MOSS_CARPET), optional = true)
         }
         // residents come to the shore beside it
         for (wi in listOf(-2, 2)) {
