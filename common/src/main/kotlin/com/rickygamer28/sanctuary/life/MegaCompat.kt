@@ -151,14 +151,22 @@ object MegaCompat {
         }
         if (options.isEmpty()) {
             if (!megas) return null
+            // an addon's own Mega or Primal forms have no stone to hold: "needs the stone held" doesn't stop them
             val own = ownForms(pokemon)
-            if (own.isEmpty() || SanctuaryConfig.megaNeedsStone.get()) return null
+            if (own.isEmpty()) return null
             return own[random.nextInt(own.size)]
         }
         options.firstOrNull { holds(it) }?.let { return it }
-        if (SanctuaryConfig.megaNeedsStone.get()) return null
-        return options[random.nextInt(options.size)]
+        // "needs the stone held" only stops the Megas that have a Mega Stone: Mega Rayquaza (Dragon Ascent), Primal
+        // Reversions and other form changes (Aegislash, Shaymin…) have none, so they still happen
+        val pool = if (SanctuaryConfig.megaNeedsStone.get()) options.filter { !hasStone(it) } else options
+        if (pool.isEmpty()) return null
+        return pool[random.nextInt(pool.size)]
     }
+
+    /** A Mega Evolution with a Mega Stone that exists as an item (it could be held). */
+    private fun hasStone(st: Stone): Boolean =
+        st.kind == Kind.MEGA && st.items.any { id -> net.minecraft.resources.ResourceLocation.tryParse(id)?.let { BuiltInRegistries.ITEM.containsKey(it) } == true }
 
     /** An aspect added or taken away by hand (a species' own form), true if [p] was one. */
     private fun ownAspect(pokemon: Pokemon, p: String): Boolean {

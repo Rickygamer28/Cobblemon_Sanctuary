@@ -223,7 +223,7 @@ object SanctuaryConfig {
         .comment("Let residents that have a Mega Evolution Mega Evolve during play-fights (needs Mega Showdown).")
         .define("megaEnabled", true)
     val megaNeedsStone: ModConfigSpec.BooleanValue = builder
-        .comment("Only residents holding their Mega Stone (or Red / Blue Orb, Gracidea…) can change in the sanctuary.")
+        .comment("Only residents holding their Mega Stone can Mega Evolve in the sanctuary. Megas without a stone (Rayquaza), Primal Reversions and other form changes still happen.")
         .define("megaNeedsStone", false)
     val hiddenSpecies: ModConfigSpec.ConfigValue<List<String>> = builder
         .comment("Pokémon that never come out in the sanctuary (they stay in the PC): for ones whose model crashes the game",

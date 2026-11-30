@@ -21,7 +21,7 @@ object Settings {
         Setting("Residents", "Life while you're away", C.awayLife),
         Setting("Mega & forms", "Mega Evolution", C.megaEnabled),
         Setting("Mega & forms", "Other form changes", C.formsEnabled),
-        Setting("Mega & forms", "Needs the stone held", C.megaNeedsStone),
+        Setting("Mega & forms", "Megas need their stone held", C.megaNeedsStone),
         Setting("Mega & forms", "Chance in a play-fight", C.megaChance, 0.0, 1.0, 0.05),
         Setting("Mega & forms", "Shortest time in a form (s)", C.megaMinSeconds, 5.0, 600.0, 5.0),
         Setting("Mega & forms", "Longest time in a form (s)", C.megaMaxSeconds, 5.0, 600.0, 5.0),
