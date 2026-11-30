@@ -180,7 +180,7 @@ object HabitatUpgrades {
         Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.DEEPSLATE_COAL_ORE, Blocks.DEEPSLATE_IRON_ORE,
         Blocks.SUSPICIOUS_GRAVEL, Blocks.SUSPICIOUS_SAND, Blocks.HAY_BLOCK, Blocks.CAMPFIRE,
         Blocks.CANDLE, Blocks.WHITE_CANDLE, Blocks.PINK_CANDLE, Blocks.MAGENTA_CANDLE, Blocks.LIGHT_BLUE_CANDLE, Blocks.WHITE_CARPET,
-        Blocks.CAVE_VINES, Blocks.WAXED_COPPER_BULB, Blocks.LIGHTNING_ROD, Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SKELETON_SKULL,
+        Blocks.CAVE_VINES, Blocks.END_ROD, Blocks.WAXED_COPPER_BULB, Blocks.LIGHTNING_ROD, Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SKELETON_SKULL,
         Blocks.COBWEB, Blocks.BONE_BLOCK, Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.ICE, Blocks.SNOW, Blocks.SNOW_BLOCK, Blocks.SUGAR_CANE,
         Blocks.LILY_PAD, Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.BROWN_MUSHROOM_BLOCK,
         Blocks.MUSHROOM_STEM, Blocks.SHROOMLIGHT, Blocks.MOSS_CARPET, Blocks.FERN, Blocks.LARGE_FERN, Blocks.DEAD_BUSH, Blocks.PODZOL,
@@ -295,7 +295,17 @@ object HabitatUpgrades {
         try { pass(level, s, lv) } finally { BiomeDresser.endHeights() }
     }
 
+    /** When the valley last settled (this is only called while it's built and checked, every two seconds). */
+    private val settledAt = HashMap<java.util.UUID, Long>()
+    private val lastCall = HashMap<java.util.UUID, Long>()
+
     private fun pass(level: ServerLevel, s: Sanctuary, lv: Int) {
+        // a gap since the last call: the valley was being built in between. Wait half a minute after it settles
+        // (a change of looks or a rebuild comes in several passes: nothing goes up between two of them)
+        val now = level.gameTime
+        if (now - (lastCall[s.id] ?: Long.MIN_VALUE / 2) > 80L) settledAt[s.id] = now
+        lastCall[s.id] = now
+        if (now - (settledAt[s.id] ?: now) < 600L) return
         if (heal(level, s, lv)) Sanctuaries.data(level).setDirty()
         bulbs(level, s, lv)
         sparks(level, s)
@@ -507,9 +517,13 @@ object HabitatUpgrades {
             }
             takeDown(level, s, key, p)
             any = true
-            val m = (mended[s.id to key] ?: 0) + 1
+            // one that keeps breaking by itself (something keeps undoing it) is left be until the next start; the
+            // land changing under it, a new look or the habitat moving just has it built again
+            val why = brokeWhy[s.id to key].orEmpty()
+            val changedLand = why.startsWith("habitat moved") || why.startsWith("new look") || why.startsWith("land ") ||
+                why.startsWith("lake bed") || why.startsWith("ground under") || why.startsWith("feature gone") || why.startsWith("heart level")
+            val m = (mended[s.id to key] ?: 0) + (if (changedLand) 0 else 1)
             mended[s.id to key] = m
-            // one that keeps breaking (something keeps undoing it) is left be until the next start
             if (m > 3) given.getOrPut(s.id) { HashSet() } += key
         }
         // lights whose feature went
@@ -684,7 +698,7 @@ object HabitatUpgrades {
         }
         val byWave = pieces.keys.groupingBy { it[0] }.eachCount()
         val features = pieces.entries.filter { it.key.startsWith("f:") }.map { "${it.key.removePrefix("f:")}@(${it.value.info[0] - s.center.x}, ${it.value.info[1] - s.center.z})" }
-        val mends = mended.entries.filter { it.key.first == s.id }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
+        val mends = mended.entries.filter { it.key.first == s.id && it.value > 0 }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
         val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { it.startsWith("f:") && it !in pieces } }
         return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
@@ -1668,18 +1682,15 @@ object HabitatUpgrades {
         val level = b.level
         val palms = listOf(4 to 0, -2 to 4, -3 to -3)
         if (lights) {
+            // a lantern at the foot of each palm (leaves can't hold one up)
             for ((dx, dz) in palms) {
                 val x = site.x + dx
                 val z = site.z + dz
-                var top = -1
-                for (y in 0..12) {
-                    val g = BlockPos(x, (b.ctx.target(x, z)) + y, z)
-                    if (level.getBlockState(g).`is`(Blocks.JUNGLE_LOG)) top = g.y
+                if (!level.getBlockState(BlockPos(x, b.ctx.target(x, z) + 1, z)).`is`(Blocks.JUNGLE_LOG)) continue
+                for (d in HORIZONTAL) {
+                    val g = b.dry(x + d.stepX, z + d.stepZ) ?: continue
+                    if (b.put(BlockPos(x + d.stepX, g + 1, z + d.stepZ), lantern(), optional = true)) break
                 }
-                if (top < 0) continue
-                // under the drooping tip of a frond
-                val tip = BlockPos(x + 2, top, z)
-                if (level.getBlockState(tip.above()).`is`(BlockTags.LEAVES) && level.getBlockState(tip).`is`(BlockTags.LEAVES)) b.put(tip.below(), lantern(hanging = true), optional = true)
             }
             return b.plan.isNotEmpty() && b.ok
         }
@@ -1984,7 +1995,7 @@ object HabitatUpgrades {
         return b.ok
     }
 
-    /** A hedge garden with a tea table and four chairs (lights: candles on the hedge, glow berries over the way in). */
+    /** A hedge garden with a tea table and four chairs (lights: rods of light along the hedge and over the way in). */
     private fun teaParty(b: Build, site: Site, lights: Boolean): Boolean {
         val f = Frame(site.x, site.z, site.dir)
         val ground = HashMap<Pair<Int, Int>, Int>()
@@ -2004,10 +2015,11 @@ object HabitatUpgrades {
             for ((i, c) in ring.withIndex()) {
                 if (i % 3 != 0 || c.first == -3 && abs(c.second) <= 1) continue
                 val p = BlockPos(f.x(c.first, c.second), ground[c]!! + 3, f.z(c.first, c.second))
-                if (b.state(p.below()).`is`(BlockTags.LEAVES)) b.put(p, candle(r.pick(Blocks.PINK_CANDLE, Blocks.MAGENTA_CANDLE, Blocks.WHITE_CANDLE), 1 + r.nextInt(3)), optional = true)
+                // little rods of light along the hedge (candles and lanterns can't stand on leaves)
+                if (b.state(p.below()).`is`(BlockTags.LEAVES)) b.put(p, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.UP), optional = true)
             }
             val arch = BlockPos(f.x(-3, 0), ground[-3 to 0]!! + 2, f.z(-3, 0))
-            if (b.state(arch.above()).`is`(BlockTags.LEAVES)) b.put(arch, bs(Blocks.CAVE_VINES).setValue(BlockStateProperties.AGE_25, 25).setValue(BlockStateProperties.BERRIES, true), optional = true)
+            if (b.state(arch.above()).`is`(BlockTags.LEAVES)) b.put(arch, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.DOWN), optional = true)
             return b.plan.isNotEmpty() && b.ok
         }
         for (c in ring) {
