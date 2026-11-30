@@ -125,7 +125,7 @@ object CobblemonSanctuary {
         val now = sp.serverLevel().gameTime
         if (now - (lastPage[sp.uuid] ?: -100L) < 5) return InteractionResult.SUCCESS
         lastPage[sp.uuid] = now
-        com.rickygamer28.sanctuary.ui.Guis.openResident(sp, found.second, target.pokemon.uuid)
+        com.rickygamer28.sanctuary.ui.SanctuaryGuis.openResident(sp, found.second, target.pokemon.uuid)
         return InteractionResult.SUCCESS
     }
 
