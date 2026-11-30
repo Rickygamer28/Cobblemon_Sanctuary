@@ -1638,8 +1638,11 @@ object BiomeDresser {
         if (Landmarks.near(s, x, z)) return true
         val found = findGround(level, s, x, z) ?: return false
         if (!isNatural(level.getBlockState(found))) return true
-        val surface = reshape(level, found, G, placed[s.id])
-        val c = Ctx(level, s, surface, randomFor(s, x, z), 0, hit, exposure(s, x, z, G, ring))
+        // flat at the ground's level, but along a border with an awake habitat it blends into its neighbour's land
+        // (as the leftover check expects: flat there, it left a step it kept trying to fix)
+        val h = targetHeight(s, x, z, ring).coerceAtLeast(G)
+        val surface = reshape(level, found, h, placed[s.id])
+        val c = Ctx(level, s, surface, randomFor(s, x, z), 0, hit, exposure(s, x, z, h, ring))
         c.ground(b(Blocks.GRASS_BLOCK), b(Blocks.DIRT))
         // a tunnel joining two mountains' caves can pass deep under a meadow
         Caves.at(s, x, z)?.takeIf { it.link && it.ceil < G - 5 && hit.dist < s.size.radius - 2 }?.let { withPhase(Phase.ALL) { carveCave(level, s, x, z, it, G, ring) } }
