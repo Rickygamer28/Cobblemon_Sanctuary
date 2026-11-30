@@ -62,7 +62,7 @@ object Requests {
 
     val LEVELS = listOf(
         Level(3, "A Bigger Basket", "The Gathering Basket doubles to 54 slots, holds half as much again of each thing, and residents bring a little more."),
-        Level(8, "Decorated Routes", "Benches, flower posts and signposts appear along the routes."),
+        Level(8, "Decorated Routes", "Benches, flower posts and signposts appear along the routes, and every habitat gets little details of its own: reeds and stepping stones by the lake, mushroom rings in the forest, snow drifts and icicles on the peak, graves and cobwebs by the haunted tower, bones in the dragons' den, sparking cables at the power plant…"),
         Level(15, "Lit Landmarks", "Lantern posts go up around every landmark."),
         Level(25, "An Even Bigger Basket", "The basket grows to 81 slots, with twice the room for each thing, and residents gather more often."),
         Level(40, "Grateful Gifts", "Residents you've helped bring you gifts twice as often, and you can craft the Sanctuary Charm (wild visitors trust you faster)."),
@@ -73,9 +73,9 @@ object Requests {
         Level(150, "Berry Market", "A covered berry market opens, and residents bring more berries to the basket."),
         Level(200, "Hatchery", "A hatchery opens: eggs in the Nest hatch on their own after a while."),
         Level(260, "Rest House", "A rest house opens, with a healing machine for your party and beds for residents."),
-        Level(330, "Blooming Valley", "Flowers spread along every route."),
+        Level(330, "Blooming Valley", "Flowers spread along every route, and every habitat gets a feature residents love: a treehouse in the Great Tree, a pier and a waterfall, a mine track and a fossil wall, an oasis, lava pools and steam vents, a frozen pond and an ice slide, a bone arch over nests, a graveyard, a boardwalk among giant mushrooms, a tea party in a hedge garden, and pylons Electric types power up."),
         Level(420, "Warm Hatchery", "Eggs in the hatchery hatch twice as fast."),
-        Level(520, "Lanterns Everywhere", "Lantern posts line every route, so the valley glows at night."),
+        Level(520, "Lanterns Everywhere", "Lantern posts line every route, and every habitat lights up its own way (glowing toadstools, sea lanterns under the pier, crystals in the caves, lava vents, soul lanterns, shroomlights, fairy candles, lamps on the pylons…), so the valley glows at night."),
         Level(650, "Golden Heart", "The Heart Shrine turns golden, residents' gifts can be rare candies (or a raw Mega Stone, with Mega Showdown), and you can name a legendary of yours the valley's guardian: its Rise goes up in its own habitat."),
     )
 

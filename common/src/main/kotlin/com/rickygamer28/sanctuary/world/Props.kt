@@ -97,6 +97,21 @@ object Props {
     // ------------------------------------------------------------------ the kinds
 
     val KINDS: Map<String, Kind> = listOf(
+        // (the Valley Heart's habitat features: built by HabitatUpgrades, not here)
+        Kind("beehive", "a beehive", Action.SNIFF, false, setOf("bug", "grass", "fairy")),
+        Kind("pier", "the pier", Action.SIT, true, setOf("water", "normal", "flying")),
+        Kind("waterfall", "the waterfall", Action.SPLASH, false, setOf("water")),
+        Kind("ore_pile", "a pile of ore", Action.DIG, false, setOf("rock", "steel", "ground", "fighting")),
+        Kind("fossil_wall", "the fossil wall", Action.DIG, false, setOf("rock", "ground", "dragon")),
+        Kind("oasis", "the oasis", Action.SPLASH, false, setOf("water", "ground", "grass")),
+        Kind("lava_pool", "a lava pool", Action.WARM, false, setOf("fire")),
+        Kind("steam_vent", "a steam vent", Action.WARM, false, setOf("fire", "water")),
+        Kind("ice_slide", "the ice slide", Action.PLAY, true, setOf("ice", "water", "normal")),
+        Kind("dragon_nest", "a dragon's nest", Action.NAP, true, setOf("dragon", "flying"), bed = true, size = 3),
+        Kind("graveyard", "the old graveyard", Action.HAUNT, false, setOf("ghost", "dark")),
+        Kind("boardwalk", "the boardwalk", Action.SIT, true, setOf("poison", "bug", "water")),
+        Kind("tea_party", "the tea party table", Action.PICNIC, false, setOf("fairy", "normal", "psychic"), gathering = true),
+        Kind("pylon", "a pylon", Action.CHARGE, false, setOf("electric", "steel")),
         Kind("mossy_log", "a mossy log", Action.SIT, true, setOf("grass", "bug", "normal", "fairy")) { c ->
             c.log(Blocks.OAK_LOG) { if (c.random.nextInt(2) == 0) c.at(it, b(Blocks.MOSS_CARPET)) }
         },
@@ -312,6 +327,7 @@ object Props {
             val z = c.z + dz
             if (BiomeDresser.targetHeight(s, x, z, ring) != c.y) return
             if ((abs(dx) == 3 || abs(dz) == 3 || (dx == 0 && dz == 0)) && (isRoute(x, z) || Landmarks.near(s, x, z))) return
+            if (HabitatUpgrades.covers(s, x, z)) return
         }
         val soil = c.level.getBlockState(c.surface).`is`(BlockTags.DIRT)
         val options = kinds.mapNotNull { KINDS[it] }.filter { it.build != null && (soil || !it.soil) }

@@ -324,13 +324,15 @@ object SanctuaryGenerator {
             }
             val atLandmark = Landmarks.near(s, x, z)
             val inDen = Dens.covers(s, x, z)
-            if (!atLandmark && !inDen && spillingPool(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); s.wipe.set(idx); Trace.rebuild("pool that would spill", x, z); s.generationDirty = true }
+            // the Valley Heart's pieces in the habitats (a pier, a pond, a waterfall…): left be like landmarks
+            val upgraded = HabitatUpgrades.covers(s, x, z)
+            if (!atLandmark && !inDen && !upgraded && spillingPool(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); s.wipe.set(idx); Trace.rebuild("pool that would spill", x, z); s.generationDirty = true }
             if (!atLandmark && !inDen && tooLow(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); Trace.rebuild("ground too low", x, z); s.generationDirty = true }
             if (!atLandmark && !inDen && dryCoral(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); Trace.rebuild("dry coral removed", x, z); s.generationDirty = true }
             // anything a player built (they can't build here): taken away, top down; if that leaves a hole in the
             // ground, the column is built again
             if (playerBlocks(level, s, x, z) && !atLandmark && !inDen && mayCut(s, idx)) { s.dressed.clear(idx); Trace.rebuild("player blocks removed", x, z); s.generationDirty = true }
-            if (atLandmark) continue
+            if (atLandmark || upgraded) continue
             looseBlocks(level, x, z)
             floatingBits(level, s, x, z)
             orphanLeaves(level, x, z)
@@ -808,6 +810,8 @@ object SanctuaryGenerator {
             if (now % 40L == 10L) TownBuildings.tick(level, s)
             // the valley is built: check for leftovers, then put up the landmarks of awake biomes
             if (repair(level, s)) return
+            // what the Valley Heart adds to the habitats: once the valley is built and checked
+            if (now % 40L == 35L) HabitatUpgrades.tick(level, s)
             repairAgainAt[s.id]?.let { at ->
                 if (now >= at && level.players().isNotEmpty()) { repairAgainAt.remove(s.id); scheduleCheck(s.id) }
             }

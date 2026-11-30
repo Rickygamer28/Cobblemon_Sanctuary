@@ -1,0 +1,2077 @@
+package com.rickygamer28.sanctuary.world
+
+import com.rickygamer28.sanctuary.Sanctuaries
+import com.rickygamer28.sanctuary.data.Sanctuary
+import com.rickygamer28.sanctuary.life.Requests
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.core.particles.ParticleTypes
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.ListTag
+import net.minecraft.nbt.StringTag
+import net.minecraft.nbt.Tag
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
+import net.minecraft.tags.BlockTags
+import net.minecraft.tags.FluidTags
+import net.minecraft.util.RandomSource
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.BushBlock
+import net.minecraft.world.level.block.DoublePlantBlock
+import net.minecraft.world.level.block.FenceBlock
+import net.minecraft.world.level.block.IronBarsBlock
+import net.minecraft.world.level.block.LiquidBlock
+import net.minecraft.world.level.block.SnowLayerBlock
+import net.minecraft.world.level.block.entity.BrushableBlockEntity
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.block.state.properties.BlockStateProperties
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf
+import net.minecraft.world.level.block.state.properties.RailShape
+import net.minecraft.world.level.levelgen.Heightmap
+import net.minecraft.world.level.storage.loot.BuiltInLootTables
+import kotlin.math.abs
+import kotlin.random.Random
+
+/**
+ * What the Valley Heart adds to the habitats themselves, in three waves that come with levels it already has:
+ *
+ *  - Decorated Routes: small details of each habitat's own (reeds and stepping stones by the lake, mushroom rings in
+ *    the forest, snow drifts and icicles on the peak, graves and cobwebs by the haunted tower, bones in the dragons'
+ *    den, sparking cables at the power plant…).
+ *  - Blooming Valley: one or two features per habitat that residents visit (a treehouse in the Great Tree, a pier
+ *    and a waterfall on the lake, a mine track and a fossil wall in the mountain, an oasis, a lava field, a frozen
+ *    pond and an ice slide, a bone arch over nests, a graveyard, a boardwalk among giant mushrooms, a tea party in a
+ *    hedge garden, pylons that Electric types power up).
+ *  - Lanterns Everywhere: every habitat lights up its own way, the features too.
+ *
+ * Everything goes up a few pieces at a time, only on finished ground (dressed, at its proper height, off the routes,
+ * away from landmarks, dens, the route decorations and residents' spots), in the materials of the habitat's look.
+ * Every block of a piece is remembered with what it replaced, so a piece can be checked: one that a rebuild, a new
+ * look or a change of the land broke is taken away cleanly (water and ground put back) and built again where it
+ * fits. The leftover check leaves the pieces' columns alone, as it does landmarks and dens.
+ */
+object HabitatUpgrades {
+    private const val FLAGS = Block.UPDATE_CLIENTS
+    private const val W = BiomeDresser.WATER_Y
+    private const val AIR_ID = "minecraft:air"
+    private const val WATER_ID = "minecraft:water"
+
+    /** The habitats that get them (custom types' habitats keep their own looks). */
+    private val ZONES = listOf("water", "grass", "rock", "ground", "fire", "ice", "dragon", "ghost", "poison", "fairy", "electric")
+
+    // ================================================================== what's remembered
+
+    /** One piece: every block it put down (with what was there before), the ground it rests on and its spots. */
+    class Piece(
+        val zone: String,
+        val look: Int,
+        val blocks: LongArray,
+        val placed: List<String>,
+        val orig: List<String>,
+        val rests: LongArray,
+        val spots: LongArray,
+        val spotKinds: List<String>,
+        /** Columns water falls through (the waterfall). */
+        val flow: LongArray,
+        /** Where it was built from: x, z, direction, and 1 for a piece down in the caves. */
+        val info: IntArray,
+        /** The feature this piece lights up (it goes when that goes). */
+        val parent: String?,
+    ) {
+        val cave get() = info.size > 3 && info[3] == 1
+
+        fun save(): CompoundTag = CompoundTag().also { t ->
+            t.putString("Z", zone)
+            t.putInt("L", look)
+            t.putLongArray("B", blocks)
+            t.put("P", strings(placed))
+            t.put("O", strings(orig))
+            t.putLongArray("R", rests)
+            t.putLongArray("S", spots)
+            t.put("K", strings(spotKinds))
+            t.putLongArray("F", flow)
+            t.putIntArray("I", info)
+            parent?.let { t.putString("Up", it) }
+        }
+
+        companion object {
+            private fun strings(l: List<String>) = ListTag().also { tag -> l.forEach { tag.add(StringTag.valueOf(it)) } }
+            private fun list(t: CompoundTag, k: String): List<String> = t.getList(k, Tag.TAG_STRING.toInt()).map { it.asString }
+
+            fun load(t: CompoundTag): Piece? {
+                val blocks = t.getLongArray("B")
+                val placed = list(t, "P")
+                val orig = list(t, "O")
+                if (blocks.isEmpty() || placed.size != blocks.size || orig.size != blocks.size) return null
+                val spots = t.getLongArray("S")
+                val kinds = list(t, "K")
+                if (kinds.size != spots.size) return null
+                return Piece(t.getString("Z"), t.getInt("L"), blocks, placed, orig, t.getLongArray("R"), spots, kinds,
+                    t.getLongArray("F"), t.getIntArray("I"), if (t.contains("Up")) t.getString("Up") else null)
+            }
+        }
+    }
+
+    private fun pack(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
+    private fun id(st: BlockState): String = BuiltInRegistries.BLOCK.getKey(st.block).toString()
+    private fun block(id: String): Block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id))
+
+    /** Blocks and columns of every piece, worked out again whenever a piece comes or goes. */
+    private class Cover(val blocks: HashSet<Long>, val cols: HashSet<Long>, val flow: HashSet<Long>, val above: HashSet<Long>)
+
+    private fun cover(s: Sanctuary): Cover {
+        (s.habitatCache as? Cover)?.let { return it }
+        val blocks = HashSet<Long>()
+        val cols = HashSet<Long>()
+        val flow = HashSet<Long>()
+        val above = HashSet<Long>()
+        for (p in s.habitatPieces.values) {
+            for ((i, b) in p.blocks.withIndex()) {
+                blocks += b
+                val q = BlockPos.of(b)
+                cols += pack(q.x, q.z)
+                if (p.placed[i] != AIR_ID && (p.orig[i] == AIR_ID || p.orig[i] == WATER_ID)) above += b
+            }
+            for (f in p.flow) { flow += f; cols += f }
+        }
+        return Cover(blocks, cols, flow, above).also { s.habitatCache = it }
+    }
+
+    private fun changed(s: Sanctuary) { s.habitatCache = null }
+
+    /** Is (x, z) under one of the pieces? The leftover check and the terrain test leave those columns' pieces be. */
+    fun covers(s: Sanctuary, x: Int, z: Int): Boolean = s.habitatPieces.isNotEmpty() && pack(x, z) in cover(s).cols
+
+    /** Is [p] a block of one of the pieces? */
+    fun isPiece(s: Sanctuary, p: BlockPos): Boolean = s.habitatPieces.isNotEmpty() && p.asLong() in cover(s).blocks
+
+    /**
+     * Is [p] a block a piece stood up on the land or in the water (a stepping stone, a bone, a pier post…, not
+     * ground it was set into)? When the column is wiped it goes too, even if it's natural rock.
+     */
+    fun standsOnLand(s: Sanctuary, p: BlockPos): Boolean = s.habitatPieces.isNotEmpty() && p.asLong() in cover(s).above
+
+    /** Does a piece's water fall through (x, z) on purpose (the waterfall)? */
+    fun flowColumn(s: Sanctuary, x: Int, z: Int): Boolean = s.habitatPieces.isNotEmpty() && pack(x, z) in cover(s).flow
+
+    /** Is there a piece within [r] blocks of (x, z)? (Dens and residents' spots keep away from them.) */
+    fun near(s: Sanctuary, x: Int, z: Int, r: Int): Boolean {
+        if (s.habitatPieces.isEmpty()) return false
+        val cols = cover(s).cols
+        for (dx in -r..r) for (dz in -r..r) if (pack(x + dx, z + dz) in cols) return true
+        return false
+    }
+
+    /** Blocks the pieces are made of (so the cleanup knows they belong). */
+    val BLOCKS: Set<Block> = setOf(
+        Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS, Blocks.JUNGLE_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.MANGROVE_PLANKS,
+        Blocks.CHERRY_PLANKS, Blocks.ACACIA_PLANKS,
+        Blocks.OAK_SLAB, Blocks.SPRUCE_SLAB, Blocks.BIRCH_SLAB, Blocks.JUNGLE_SLAB, Blocks.DARK_OAK_SLAB, Blocks.MANGROVE_SLAB,
+        Blocks.CHERRY_SLAB, Blocks.ACACIA_SLAB,
+        Blocks.OAK_FENCE, Blocks.SPRUCE_FENCE, Blocks.BIRCH_FENCE, Blocks.JUNGLE_FENCE, Blocks.DARK_OAK_FENCE, Blocks.MANGROVE_FENCE,
+        Blocks.CHERRY_FENCE, Blocks.ACACIA_FENCE,
+        Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS, Blocks.BIRCH_STAIRS, Blocks.JUNGLE_STAIRS, Blocks.DARK_OAK_STAIRS, Blocks.MANGROVE_STAIRS,
+        Blocks.CHERRY_STAIRS, Blocks.ACACIA_STAIRS,
+        Blocks.LADDER, Blocks.BEEHIVE, Blocks.LANTERN, Blocks.SOUL_LANTERN, Blocks.CHAIN, Blocks.IRON_BARS, Blocks.RAIL,
+        Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.DEEPSLATE_COAL_ORE, Blocks.DEEPSLATE_IRON_ORE,
+        Blocks.SUSPICIOUS_GRAVEL, Blocks.SUSPICIOUS_SAND, Blocks.HAY_BLOCK, Blocks.CAMPFIRE,
+        Blocks.CANDLE, Blocks.WHITE_CANDLE, Blocks.PINK_CANDLE, Blocks.MAGENTA_CANDLE, Blocks.LIGHT_BLUE_CANDLE, Blocks.WHITE_CARPET,
+        Blocks.CAVE_VINES, Blocks.END_ROD, Blocks.WAXED_COPPER_BULB, Blocks.LIGHTNING_ROD, Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SKELETON_SKULL,
+        Blocks.COBWEB, Blocks.BONE_BLOCK, Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.ICE, Blocks.SNOW, Blocks.SNOW_BLOCK, Blocks.SUGAR_CANE,
+        Blocks.LILY_PAD, Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.BROWN_MUSHROOM_BLOCK,
+        Blocks.MUSHROOM_STEM, Blocks.SHROOMLIGHT, Blocks.MOSS_CARPET, Blocks.FERN, Blocks.LARGE_FERN, Blocks.DEAD_BUSH, Blocks.PODZOL,
+        Blocks.COARSE_DIRT, Blocks.MYCELIUM, Blocks.BASALT, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.POLISHED_BLACKSTONE,
+        Blocks.SANDSTONE_WALL, Blocks.RED_SANDSTONE_WALL, Blocks.COBBLESTONE_WALL, Blocks.SANDSTONE, Blocks.SMOOTH_SANDSTONE,
+        Blocks.RED_SANDSTONE, Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS,
+        Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.ANDESITE, Blocks.DIORITE, Blocks.CALCITE, Blocks.TUFF,
+        Blocks.COBBLED_DEEPSLATE, Blocks.AMETHYST_BLOCK, Blocks.AMETHYST_CLUSTER, Blocks.PEARLESCENT_FROGLIGHT, Blocks.VERDANT_FROGLIGHT,
+        Blocks.POLISHED_ANDESITE, Blocks.AZALEA_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES, Blocks.CHERRY_LEAVES, Blocks.OAK_LEAVES,
+        Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.OAK_LOG, Blocks.JACK_O_LANTERN, Blocks.WATER, Blocks.LAVA,
+    )
+
+    // ================================================================== the waves
+
+    private class Detail(val name: String, val build: (Build, Int, Int, Random) -> Boolean)
+    private class Site(val x: Int, val z: Int, val dir: Direction)
+    private enum class Where { LAND, SHORE, GREAT_TREE }
+    private class Feature(val name: String, val where: Where, val lit: Boolean, val build: (Build, Site, Boolean) -> Boolean)
+
+    private val DETAILS: Map<String, List<Detail>> by lazy {
+        mapOf(
+            "water" to listOf(Detail("reeds", ::reeds), Detail("stepping_stones", ::steppingStones)),
+            "grass" to listOf(Detail("mushroom_ring", ::mushroomRing), Detail("ferns", ::ferns)),
+            "ice" to listOf(Detail("snow_drift", ::snowDrift), Detail("icicles", ::icicles)),
+            "rock" to listOf(Detail("rubble", ::rubble)),
+            "ground" to listOf(Detail("dry_bushes", ::dryBushes)),
+            "fire" to listOf(Detail("scorched_rocks", ::scorched)),
+            "dragon" to listOf(Detail("bones", ::bones)),
+            "ghost" to listOf(Detail("grave", ::grave), Detail("cobwebs", ::cobwebs)),
+            "poison" to listOf(Detail("mushroom_clump", ::mushroomClump)),
+            "fairy" to listOf(Detail("flower_ring", ::flowerRing)),
+            "electric" to listOf(Detail("cable", ::cable)),
+        )
+    }
+
+    private val FEATURES: Map<String, List<Feature>> by lazy {
+        mapOf(
+            "grass" to listOf(Feature("treehouse", Where.GREAT_TREE, true, ::treehouse)),
+            "water" to listOf(Feature("pier", Where.SHORE, true, ::pier), Feature("waterfall", Where.SHORE, false, ::waterfall)),
+            "rock" to listOf(Feature("mine_track", Where.LAND, true, ::mineTrack), Feature("fossil_wall", Where.LAND, false, ::fossilWall)),
+            "ground" to listOf(Feature("oasis", Where.LAND, true, ::oasis)),
+            "fire" to listOf(Feature("lava_field", Where.LAND, false, ::lavaField)),
+            "ice" to listOf(Feature("frozen_pond", Where.LAND, false, ::frozenPond), Feature("ice_slide", Where.LAND, false, ::iceSlide)),
+            "dragon" to listOf(Feature("bone_arch", Where.LAND, true, ::boneArch)),
+            "ghost" to listOf(Feature("graveyard", Where.LAND, true, ::graveyard)),
+            "poison" to listOf(Feature("boardwalk", Where.LAND, true, ::boardwalk)),
+            "fairy" to listOf(Feature("tea_party", Where.LAND, true, ::teaParty)),
+            "electric" to listOf(Feature("pylons", Where.LAND, true, ::pylons)),
+        )
+    }
+
+    private val LIGHTS: Map<String, Detail> by lazy {
+        mapOf(
+            "grass" to Detail("toadstool", ::toadstool), "water" to Detail("sea_pickles", ::seaPickles),
+            "rock" to Detail("crystals", ::crystals), "ground" to Detail("lamp_post", ::sandLamp),
+            "fire" to Detail("lava_vent", ::lavaVent), "ice" to Detail("ice_lantern", ::iceLantern),
+            "dragon" to Detail("fire_bowl", ::fireBowl), "ghost" to Detail("soul_lantern", ::soulPost),
+            "poison" to Detail("shroom_stalk", ::shroomStalk), "fairy" to Detail("candles", ::candles),
+            "electric" to Detail("bulb_post", ::bulbPost),
+        )
+    }
+
+    private fun awake(s: Sanctuary): List<String> = ZONES.filter { it in s.unlocked && s.habitats.containsKey(it) }
+
+    private fun details(s: Sanctuary, zone: String): Int = ((s.habitats[zone]?.size() ?: 0.0) / 7.0).toInt().coerceIn(4, 10)
+    private fun lights(s: Sanctuary, zone: String): Int = ((s.habitats[zone]?.size() ?: 0.0) / 9.0).toInt().coerceIn(3, 8)
+
+    /** Every piece a habitat gets at this level of the Valley Heart, by key. */
+    private fun keys(s: Sanctuary, zone: String, lv: Int): List<String> = buildList {
+        if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
+        if (lv >= Requests.BLOOM_LEVEL) for (f in FEATURES[zone].orEmpty()) add("f:$zone:${f.name}")
+        if (lv >= Requests.LANTERNS_LEVEL) {
+            for (f in FEATURES[zone].orEmpty()) if (f.lit) add("a:$zone:${f.name}")
+            for (i in 0 until lights(s, zone)) add("l:$zone:$i")
+        }
+    }
+
+    /** Keys that didn't work out after a few tries (until the next server start or rebuild), and the tries so far. */
+    private val given = HashMap<java.util.UUID, HashSet<String>>()
+    private val tries = HashMap<Pair<java.util.UUID, String>, Int>()
+    /** How often each piece was mended since the server started (one that keeps breaking is left be). */
+    private val mended = HashMap<Pair<java.util.UUID, String>, Int>()
+    /** Why a feature found no spot, last time it looked (for the self-test). */
+    private val whyNot = HashMap<Pair<java.util.UUID, String>, String>()
+    /** Pylon bulbs an Electric type lit, and until when. */
+    private val litUntil = HashMap<Long, Long>()
+    private var healFrom = 0
+
+    /** A rebuild starts over: everything may be tried again. */
+    fun forget(id: java.util.UUID) {
+        given.remove(id)
+        tries.keys.removeIf { it.first == id }
+        mended.keys.removeIf { it.first == id }
+    }
+
+    /** Pieces still to come in the awake habitats (that haven't been given up on). */
+    fun pending(s: Sanctuary): Int {
+        val lv = Requests.level(s)
+        val gone = given[s.id].orEmpty()
+        return awake(s).sumOf { z ->
+            keys(s, z, lv).count { it !in s.habitatPieces && it !in gone && (!it.startsWith("a:") || "f:" + it.removePrefix("a:") in s.habitatPieces) }
+        }
+    }
+
+    fun busy(s: Sanctuary): Boolean = Requests.level(s) >= Requests.DECOR_LEVEL && pending(s) > 0
+
+    /** Called every two seconds once the valley is built and checked. */
+    fun tick(level: ServerLevel, s: Sanctuary) {
+        val lv = Requests.level(s)
+        if (lv < Requests.DECOR_LEVEL && s.habitatPieces.isEmpty()) return
+        BiomeDresser.beginHeights(s)
+        try { pass(level, s, lv) } finally { BiomeDresser.endHeights() }
+    }
+
+    /** When the valley last settled (this is only called while it's built and checked, every two seconds). */
+    private val settledAt = HashMap<java.util.UUID, Long>()
+    private val lastCall = HashMap<java.util.UUID, Long>()
+
+    private fun pass(level: ServerLevel, s: Sanctuary, lv: Int) {
+        // a gap since the last call: the valley was being built in between. Wait half a minute after it settles
+        // (a change of looks or a rebuild comes in several passes: nothing goes up between two of them)
+        val now = level.gameTime
+        if (now - (lastCall[s.id] ?: Long.MIN_VALUE / 2) > 80L) settledAt[s.id] = now
+        lastCall[s.id] = now
+        if (now - (settledAt[s.id] ?: now) < 600L) return
+        if (heal(level, s, lv)) Sanctuaries.data(level).setDirty()
+        bulbs(level, s, lv)
+        sparks(level, s)
+        if (lv < Requests.DECOR_LEVEL) return
+        val test = com.rickygamer28.sanctuary.SelfTest.active
+        var budget = if (test) 40 else 3
+        var searches = if (test) 30 else 4
+        val ctx = Ctx(level, s)
+        val gone = given.getOrPut(s.id) { HashSet() }
+        var placed = 0
+        outer@ for (zone in awake(s)) {
+            for (key in keys(s, zone, lv)) {
+                if (key in s.habitatPieces || key in gone) continue
+                if (key.startsWith("a:") && "f:" + key.removePrefix("a:") !in s.habitatPieces) continue
+                if (key.startsWith("f:") || key.startsWith("a:")) { if (searches-- <= 0) break@outer }
+                val t = (tries[s.id to key] ?: 0)
+                val result = runCatching { attempt(ctx, zone, key, t) }.getOrElse {
+                    com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat piece {} failed: {}", key, it.toString())
+                    false
+                }
+                when (result) {
+                    true -> { tries.remove(s.id to key); placed++; if (--budget <= 0) break@outer }
+                    false -> { if (t + 1 >= maxTries(key)) { gone += key; tries.remove(s.id to key) } else tries[s.id to key] = t + 1 }
+                    null -> {} // not loaded around there: not a try
+                }
+            }
+        }
+        if (placed > 0) { changed(s); Sanctuaries.data(level).setDirty() }
+    }
+
+    private fun maxTries(key: String) = if (key.startsWith("f:")) 8 else 5
+
+    /** Tries to build [key]: true if it went up, false if no spot fitted, null if the land there isn't loaded. */
+    private fun attempt(ctx: Ctx, zone: String, key: String, t: Int): Boolean? {
+        val s = ctx.s
+        val kind = key.substringAfterLast(':')
+        when (key[0]) {
+            'd', 'l' -> {
+                val i = kind.toInt()
+                val detail = (if (key[0] == 'd') DETAILS[zone]?.let { it[i % it.size] } else LIGHTS[zone]) ?: return false
+                val rs = RandomSource.create(seed(s, key, t))
+                var loaded = 0
+                repeat(10) { n ->
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!ctx.level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    val b = Build(ctx, zone)
+                    val rnd = Random(seed(s, key, t * 31 + n))
+                    if (detail.build(b, x, z, rnd) && b.ok) {
+                        val cave = b.cave
+                        return commit(ctx, key, b, intArrayOf(x, z, 0, if (cave) 1 else 0), null) != null
+                    }
+                }
+                return if (loaded == 0) null else false
+            }
+            'f', 'a' -> {
+                val feature = FEATURES[zone]?.firstOrNull { it.name == kind } ?: return false
+                if (key[0] == 'a') {
+                    val base = s.habitatPieces["f:$zone:$kind"] ?: return false
+                    if (base.info.size < 3) return false
+                    val site = Site(base.info[0], base.info[1], Direction.from2DDataValue(base.info[2]))
+                    if (!ctx.level.hasChunk(site.x shr 4, site.z shr 4)) return null
+                    val b = Build(ctx, zone, attach = true, allowLandmark = feature.where == Where.GREAT_TREE)
+                    if (!feature.build(b, site, true) || !b.ok) return false
+                    return commit(ctx, key, b, base.info, "f:$zone:$kind") != null
+                }
+                val sites = sites(ctx, zone, feature, key, t) ?: return null
+                val reasons = HashMap<String, Int>()
+                for (site in sites) {
+                    val b = Build(ctx, zone, allowLandmark = feature.where == Where.GREAT_TREE)
+                    if (feature.build(b, site, false) && b.ok) return commit(ctx, key, b, intArrayOf(site.x, site.z, site.dir.get2DDataValue(), 0), null) != null
+                    val why = b.why.ifEmpty { "no room" }
+                    reasons[why] = (reasons[why] ?: 0) + 1
+                }
+                whyNot[s.id to key] = "${sites.size} spots: " + reasons.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key} ×${it.value}" }
+                return false
+            }
+        }
+        return false
+    }
+
+    private fun seed(s: Sanctuary, key: String, t: Int): Long = s.seed * 1_000_003L + key.hashCode() * 7_919L + t * 104_729L
+
+    /** Where a feature could go (null if none of it is loaded). */
+    private fun sites(ctx: Ctx, zone: String, f: Feature, key: String, t: Int): List<Site>? {
+        val s = ctx.s
+        val level = ctx.level
+        val rs = RandomSource.create(seed(s, key, t))
+        val dirs = Direction.Plane.HORIZONTAL.toList()
+        return when (f.where) {
+            Where.GREAT_TREE -> {
+                // (until the Great Tree has gone up, it isn't a try)
+                val packed = s.landmarks[zone] ?: return null
+                if (packed == Landmarks.NONE || zone in s.staleLandmarks) return null
+                val p = BlockPos.of(packed)
+                if (!level.hasChunk((p.x - 8) shr 4, (p.z - 8) shr 4) || !level.hasChunk((p.x + 8) shr 4, (p.z + 8) shr 4)) return null
+                listOf(Site(p.x, p.z, Direction.NORTH))
+            }
+            Where.LAND -> {
+                val out = ArrayList<Site>()
+                var loaded = 0
+                repeat(60) {
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    val d = dirs[rs.nextInt(4)]
+                    out += Site(x, z, d)
+                    out += Site(x, z, d.clockWise)
+                }
+                if (loaded == 0) null else out
+            }
+            Where.SHORE -> {
+                // from a spot out on the lake, walk towards the land to find the shore (the feature faces the water)
+                val out = ArrayList<Site>()
+                var loaded = 0
+                repeat(80) {
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    if (ctx.target(x, z) >= W - 1) return@repeat
+                    for (d in dirs.shuffled(java.util.Random(rs.nextLong()))) {
+                        var cx = x
+                        var cz = z
+                        for (step in 1..16) {
+                            cx += d.stepX; cz += d.stepZ
+                            if (!level.hasChunk(cx shr 4, cz shr 4)) break
+                            val t2 = ctx.target(cx, cz)
+                            if (t2 >= W) { if (t2 <= W + 2) out += Site(cx, cz, d.opposite); break }
+                        }
+                    }
+                }
+                if (loaded == 0) null else out
+            }
+        }
+    }
+
+    private fun commit(ctx: Ctx, key: String, b: Build, info: IntArray, parent: String?): Piece? {
+        val piece = b.commit(info, parent) ?: return null
+        val s = ctx.s
+        s.habitatPieces[key] = piece
+        for (i in piece.spots.indices) if (!s.props.containsKey(piece.spots[i])) s.props[piece.spots[i]] = piece.spotKinds[i]
+        changed(s)
+        return piece
+    }
+
+    // ================================================================== checking and mending
+
+    /** Why each piece was last found broken (for the self-test). */
+    private val brokeWhy = HashMap<Pair<java.util.UUID, String>, String>()
+
+    private fun broke(s: Sanctuary, key: String, why: String): Boolean { brokeWhy[s.id to key] = why; return false }
+
+    /** Is the piece as it was built? null when its land isn't loaded (it can't be told). */
+    private fun intact(level: ServerLevel, s: Sanctuary, key: String, p: Piece, lv: Int): Boolean? {
+        for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
+        if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
+        // what it's for is no longer here (the Heart lost levels: a reset)
+        val need = when (key[0]) { 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        if (lv < need) return broke(s, key, "heart level")
+        val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
+        val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
+        // the habitat moved, fell asleep or got another look
+        if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return broke(s, key, "habitat moved")
+        if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
+        for (i in p.blocks.indices) {
+            val q = BlockPos.of(p.blocks[i])
+            val st = level.getBlockState(q)
+            if (!same(st, p.placed[i])) return broke(s, key, "${p.placed[i].removePrefix("minecraft:")} now ${id(st).removePrefix("minecraft:")} at y${q.y}")
+            if (p.cave) continue
+            // the land under it changed height
+            val target = BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS)
+            when (p.orig[i]) {
+                AIR_ID -> if (p.placed[i] != AIR_ID && q.y <= target) return broke(s, key, "land rose to $target")
+                WATER_ID -> if (q.y > W || q.y <= target) return broke(s, key, "lake bed now $target")
+                else -> if (q.y > target) return broke(s, key, "land fell to $target")
+            }
+        }
+        for (r in p.rests) {
+            val st = level.getBlockState(BlockPos.of(r))
+            if (st.isAir || !st.fluidState.isEmpty) return broke(s, key, "ground under it gone")
+        }
+        return true
+    }
+
+    /** Is [st] (still) the block a piece put there? */
+    private fun same(st: BlockState, placed: String): Boolean {
+        if (placed == AIR_ID) return Build.isFree(st)
+        val now = id(st)
+        if (now == placed) return true
+        // a brushed block of the fossil wall is plain gravel (or sand) now: that's how it should be
+        return placed == "minecraft:suspicious_gravel" && now == "minecraft:gravel" || placed == "minecraft:suspicious_sand" && now == "minecraft:sand"
+    }
+
+    /** Checks some of the pieces; the broken ones are taken away (to be built again). Returns true if anything changed. */
+    private fun heal(level: ServerLevel, s: Sanctuary, lv: Int): Boolean {
+        if (s.habitatPieces.isEmpty()) return false
+        val keys = s.habitatPieces.keys.toList()
+        val n = minOf(keys.size, if (com.rickygamer28.sanctuary.SelfTest.active) keys.size else 60)
+        var any = false
+        // the lights of a feature first go with it: features are checked before their lights
+        val order = (0 until n).map { keys[(healFrom + it) % keys.size] }.sortedBy { if (it.startsWith("f:")) 0 else 1 }
+        healFrom = (healFrom + n) % maxOf(1, keys.size)
+        for (key in order) {
+            val p = s.habitatPieces[key] ?: continue
+            if (intact(level, s, key, p, lv) != false) {
+                // a rebuild forgot the spot (it clears the valley's spots): give it back
+                for (i in p.spots.indices) if (!s.props.containsKey(p.spots[i]) && !level.getBlockState(BlockPos.of(p.spots[i])).isAir) s.props[p.spots[i]] = p.spotKinds[i]
+                continue
+            }
+            takeDown(level, s, key, p)
+            any = true
+            // one that keeps breaking by itself (something keeps undoing it) is left be until the next start; the
+            // land changing under it, a new look or the habitat moving just has it built again
+            val why = brokeWhy[s.id to key].orEmpty()
+            val changedLand = why.startsWith("habitat moved") || why.startsWith("new look") || why.startsWith("land ") ||
+                why.startsWith("lake bed") || why.startsWith("ground under") || why.startsWith("feature gone") || why.startsWith("heart level")
+            val m = (mended[s.id to key] ?: 0) + (if (changedLand) 0 else 1)
+            mended[s.id to key] = m
+            if (m > 3) given.getOrPut(s.id) { HashSet() } += key
+        }
+        // lights whose feature went
+        for ((key, p) in s.habitatPieces.entries.toList()) if (p.parent != null && p.parent !in s.habitatPieces) { takeDown(level, s, key, p); any = true }
+        return any
+    }
+
+    /** Takes a piece away: its blocks that are still there go (water first), and what they replaced comes back. */
+    private fun takeDown(level: ServerLevel, s: Sanctuary, key: String, p: Piece) {
+        val idx = p.blocks.indices.sortedWith(compareBy<Int>({ if (p.placed[it] == WATER_ID || p.placed[it] == "minecraft:lava") 0 else 1 }, { -BlockPos.of(p.blocks[it]).y }))
+        for (i in idx) {
+            val q = BlockPos.of(p.blocks[i])
+            if (!level.hasChunk(q.x shr 4, q.z shr 4)) continue
+            val st = level.getBlockState(q)
+            if (p.placed[i] == AIR_ID) {
+                // dug out: the ground comes back if the land is still meant to be that high
+                if (Build.isFree(st) && p.orig[i] != AIR_ID && p.orig[i] != WATER_ID && q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS))
+                    level.setBlock(q, block(p.orig[i]).defaultBlockState(), FLAGS)
+                continue
+            }
+            if (!same(st, p.placed[i])) continue // something else is there now: not ours to touch
+            val target = BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS)
+            val back = when {
+                p.cave -> if (p.orig[i] == AIR_ID) Blocks.AIR.defaultBlockState() else block(p.orig[i]).defaultBlockState()
+                p.orig[i] == WATER_ID -> if (q.y in (target + 1)..W) Blocks.WATER.defaultBlockState() else if (q.y > target) Blocks.AIR.defaultBlockState() else null
+                p.orig[i] == AIR_ID -> if (q.y > target) Blocks.AIR.defaultBlockState() else null
+                else -> if (q.y <= target) block(p.orig[i]).defaultBlockState() else Blocks.AIR.defaultBlockState()
+            } ?: continue
+            if (back.isAir) (level.getBlockEntity(q) as? net.minecraft.world.Container)?.let { net.minecraft.world.Containers.dropContents(level, q, it) }
+            level.setBlock(q, back, FLAGS)
+        }
+        // the water still falling from the spring goes at once (not left to drain over the next seconds)
+        for (f in p.flow) {
+            val fx = (f shr 32).toInt()
+            val fz = f.toInt()
+            if (!level.hasChunk(fx shr 4, fz shr 4)) continue
+            for (y in W + 1..W + 12) {
+                val q = BlockPos(fx, y, fz)
+                if (level.getBlockState(q).`is`(Blocks.WATER)) level.setBlock(q, Blocks.AIR.defaultBlockState(), FLAGS)
+            }
+        }
+        for (i in p.spots.indices) if (s.props[p.spots[i]] == p.spotKinds[i]) s.props.remove(p.spots[i])
+        s.habitatPieces.remove(key)
+        changed(s)
+    }
+
+    // ================================================================== little effects
+
+    /** Sparks fly off the power plant's cables and pylons when someone is near. */
+    private fun sparks(level: ServerLevel, s: Sanctuary) {
+        if (level.players().isEmpty()) return
+        for ((key, p) in s.habitatPieces) {
+            if (!key.startsWith("d:electric") && key != "f:electric:pylons") continue
+            val chains = p.blocks.indices.filter { p.placed[it] == "minecraft:chain" }
+            if (chains.isEmpty()) continue
+            val q = BlockPos.of(p.blocks[chains[level.random.nextInt(chains.size)]])
+            if (level.players().none { it.blockPosition().distSqr(q) < 40.0 * 40.0 }) continue
+            if (level.random.nextInt(3) != 0) continue
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, q.x + 0.5, q.y + 0.5, q.z + 0.5, 6, 0.3, 0.2, 0.3, 0.05)
+        }
+    }
+
+    /** An Electric type powered up a pylon: its bulbs light (for a minute, until the lanterns come: then for good). */
+    fun powerUp(level: ServerLevel, s: Sanctuary, at: BlockPos) {
+        val p = s.habitatPieces["f:electric:pylons"] ?: return
+        if (at.asLong() !in p.spots) return
+        val until = level.gameTime + 1200L
+        for (i in p.blocks.indices) {
+            if (p.placed[i] != "minecraft:waxed_copper_bulb") continue
+            val q = BlockPos.of(p.blocks[i])
+            val st = level.getBlockState(q)
+            if (!st.`is`(Blocks.WAXED_COPPER_BULB)) continue
+            if (!st.getValue(BlockStateProperties.LIT)) {
+                level.setBlock(q, st.setValue(BlockStateProperties.LIT, true), FLAGS)
+                level.playSound(null, q, SoundEvents.COPPER_BULB_TURN_ON, SoundSource.BLOCKS, 1f, 1f)
+            }
+            litUntil[q.asLong()] = until
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, q.x + 0.5, q.y + 0.5, q.z + 0.5, 12, 0.4, 0.4, 0.4, 0.1)
+        }
+    }
+
+    /** With Lanterns Everywhere the pylons' bulbs stay lit; before it, the ones an Electric type lit go out again. */
+    private fun bulbs(level: ServerLevel, s: Sanctuary, lv: Int) {
+        val p = s.habitatPieces["f:electric:pylons"] ?: return
+        val now = level.gameTime
+        for (i in p.blocks.indices) {
+            if (p.placed[i] != "minecraft:waxed_copper_bulb") continue
+            val q = BlockPos.of(p.blocks[i])
+            if (!level.hasChunk(q.x shr 4, q.z shr 4)) continue
+            val st = level.getBlockState(q)
+            if (!st.`is`(Blocks.WAXED_COPPER_BULB)) continue
+            val on = lv >= Requests.LANTERNS_LEVEL || (litUntil[q.asLong()] ?: 0L) > now
+            if (st.getValue(BlockStateProperties.LIT) != on) level.setBlock(q, st.setValue(BlockStateProperties.LIT, on), FLAGS)
+            if (!on) litUntil.remove(q.asLong())
+        }
+    }
+
+    // ================================================================== the self-test
+
+    /**
+     * For the self-test: every piece whole, standing on something, its water and lava kept in, off the routes,
+     * in its own habitat, and its spots known. Returns a summary line.
+     */
+    fun check(level: ServerLevel, s: Sanctuary, find: (String, Int, Int, Int, String) -> Unit): String {
+        val lv = Requests.level(s)
+        val pieces = s.habitatPieces
+        val own = HashSet<Long>()
+        for (p in pieces.values) for (b in p.blocks) own += b
+        var blocks = 0
+        for ((key, p) in pieces) {
+            blocks += p.blocks.size
+            val first = BlockPos.of(p.blocks[0])
+            when (intact(level, s, key, p, lv)) {
+                false -> find("habitat piece broken", first.x, first.y, first.z, key)
+                null -> find("habitat piece not loaded", first.x, first.y, first.z, key)
+                true -> {}
+            }
+            // standing: every block joined (through the piece) to something that isn't the piece
+            val set = p.blocks.indices.filter { p.placed[it] != AIR_ID }.map { p.blocks[it] }.toHashSet()
+            val held = HashSet<Long>()
+            val queue = ArrayDeque<Long>()
+            for (b in set) {
+                val q = BlockPos.of(b)
+                val st = level.getBlockState(q)
+                if (Direction.entries.any { d ->
+                        val n = q.relative(d)
+                        if (n.asLong() in set) return@any false
+                        val ns = level.getBlockState(n)
+                        !ns.isAir && (ns.fluidState.isEmpty || st.`is`(Blocks.LILY_PAD) && d == Direction.DOWN || !st.fluidState.isEmpty || st.hasProperty(BlockStateProperties.WATERLOGGED))
+                    }) { held += b; queue += b }
+            }
+            while (queue.isNotEmpty()) {
+                val q = BlockPos.of(queue.removeFirst())
+                for (d in Direction.entries) {
+                    val n = q.relative(d).asLong()
+                    if (n in set && held.add(n)) queue += n
+                }
+            }
+            for (b in set) if (b !in held) { val q = BlockPos.of(b); find("habitat piece floating", q.x, q.y, q.z, "$key ${id(level.getBlockState(q))}"); break }
+            for (i in p.blocks.indices) {
+                val q = BlockPos.of(p.blocks[i])
+                // water and lava it put down stay where they are
+                if (p.placed[i] == WATER_ID || p.placed[i] == "minecraft:lava") {
+                    val open = (Direction.Plane.HORIZONTAL.toList() + Direction.DOWN).any { d ->
+                        val n = q.relative(d)
+                        if (p.flow.isNotEmpty() && d != Direction.DOWN && pack(n.x, n.z) in p.flow.toHashSet()) return@any false
+                        val ns = level.getBlockState(n)
+                        ns.isAir || ns.canBeReplaced() && ns.fluidState.isEmpty
+                    }
+                    if (open) find("habitat ${if (p.placed[i] == WATER_ID) "water" else "lava"} not held in", q.x, q.y, q.z, key)
+                }
+                if (p.placed[i] == "minecraft:lava") {
+                    var burnable: String? = null
+                    for (dx in -3..3) for (dz in -3..3) for (dy in 0..4) {
+                        val n = q.offset(dx, dy, dz)
+                        if (n.asLong() in own) continue
+                        val ns = level.getBlockState(n)
+                        if (ns.ignitedByLava()) burnable = id(ns)
+                    }
+                    burnable?.let { find("habitat lava by something that burns", q.x, q.y, q.z, "$key $it") }
+                }
+                if (!p.cave && p.placed[i] != AIR_ID && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
+                    q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS) + 3) find("habitat piece on a route", q.x, q.y, q.z, key)
+            }
+            for (i in p.spots.indices) if (s.props[p.spots[i]] != p.spotKinds[i]) { val q = BlockPos.of(p.spots[i]); find("habitat spot missing", q.x, q.y, q.z, "$key ${p.spotKinds[i]}") }
+            // the waterfall really falls
+            for (f in p.flow) {
+                val fx = (f shr 32).toInt()
+                val fz = f.toInt()
+                if (!level.getBlockState(BlockPos(fx, W + 1, fz)).`is`(Blocks.WATER)) find("waterfall not falling", fx, W + 1, fz, key)
+            }
+        }
+        val byWave = pieces.keys.groupingBy { it[0] }.eachCount()
+        val features = pieces.entries.filter { it.key.startsWith("f:") }.map { "${it.key.removePrefix("f:")}@(${it.value.info[0] - s.center.x}, ${it.value.info[1] - s.center.z})" }
+        val mends = mended.entries.filter { it.key.first == s.id && it.value > 0 }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
+        val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { it.startsWith("f:") && it !in pieces } }
+        return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
+            "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
+            "features $features; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+    }
+
+    // ================================================================== building
+
+    /** What a pass knows about the valley (worked out once per pass). */
+    private class Ctx(val level: ServerLevel, val s: Sanctuary) {
+        val decorCols: HashSet<Long> = s.decor.keys.mapTo(HashSet()) { BlockPos.of(it).let { p -> pack(p.x, p.z) } }
+        val propCols: HashSet<Long> = s.props.keys.mapTo(HashSet()) { BlockPos.of(it).let { p -> pack(p.x, p.z) } }
+        val berryCols: HashSet<Long> = s.berrySpots.mapTo(HashSet()) { BlockPos.of(it).let { p -> pack(p.x, p.z) } }
+        val pieceCols: HashSet<Long> get() = cover(s).cols
+        private val routes = HashMap<Long, Double>()
+        private val targets = HashMap<Long, Int>()
+        fun route(x: Int, z: Int): Double = routes.getOrPut(pack(x, z)) { BiomeDresser.routeDistance(s, x, z) }
+        fun target(x: Int, z: Int): Int = targets.getOrPut(pack(x, z)) { BiomeDresser.targetHeight(s, x, z, ZoneLayout.HABITATS) }
+        /** Far enough from the route lamps and landmark lanterns that snow and ice never melt. */
+        fun cold(x: Int, z: Int): Boolean = route(x, z) >= 7.0 && s.landmarks.values.none {
+            it != Landmarks.NONE && BlockPos.of(it).let { p -> (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 14 * 14 }
+        }
+    }
+
+    /**
+     * A piece being planned: nothing changes in the world until [commit], so a plan that doesn't fit is just dropped.
+     */
+    private class Build(val ctx: Ctx, val zone: String, val attach: Boolean = false, val allowLandmark: Boolean = false) {
+        val level get() = ctx.level
+        val s get() = ctx.s
+        val plan = LinkedHashMap<Long, BlockState>()
+        private val clears = LinkedHashSet<Long>()
+        val spots = LinkedHashMap<Long, String>()
+        val flow = LinkedHashSet<Long>()
+        val after = ArrayList<(ServerLevel) -> Unit>()
+        var ok = true
+        var why = ""
+        var cave = false
+        /** How far from the routes its blocks keep. */
+        var minRoute = 2.5
+        private val cols = HashMap<Long, Boolean>()
+
+        fun no(): Boolean { ok = false; return false }
+        fun no(reason: String): Boolean { if (why.isEmpty()) why = reason; ok = false; return false }
+
+        fun look(): Int = BiomeDresser.lookOf(s, zone)
+
+        /** Can this piece have blocks in column (x, z)? */
+        fun column(x: Int, z: Int): Boolean {
+            val base = cols.getOrPut(pack(x, z)) { baseColumn(x, z) }
+            return base && ctx.route(x, z) >= minRoute
+        }
+
+        private fun baseColumn(x: Int, z: Int): Boolean {
+            if (!level.hasChunk(x shr 4, z shr 4)) return false
+            val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+            if (idx < 0 || !s.dressed.get(idx) || s.meadow.get(idx)) return false
+            val hit = ZoneLayout.locate(s, x, z) ?: return false
+            if (hit.zone != zone || hit.edgeDistance < 3) return false
+            if (!allowLandmark && Landmarks.near(s, x, z)) return false
+            if (Dens.covers(s, x, z)) return false
+            val k = pack(x, z)
+            if (k in ctx.decorCols || k in ctx.propCols || k in ctx.berryCols) return false
+            // other pieces: a column's gap between them (a feature's lights go on the feature itself)
+            if (!attach) for (dx in -1..1) for (dz in -1..1) if (pack(x + dx, z + dz) in ctx.pieceCols) return false
+            return true
+        }
+
+        fun state(p: BlockPos): BlockState = plan[p.asLong()] ?: level.getBlockState(p)
+
+        /** Could a block go at [p] (the spot is open, or only has a plant or snow in it)? */
+        fun canPut(p: BlockPos): Boolean = column(p.x, p.z) && !plan.containsKey(p.asLong()) && isFree(level.getBlockState(p))
+
+        /** A block standing in the open. [optional]: if it doesn't fit, the rest of the piece still goes. */
+        fun put(p: BlockPos, st: BlockState, optional: Boolean = false): Boolean {
+            if (!ok) return false
+            val k = p.asLong()
+            if (plan.containsKey(k)) { plan[k] = st; return true }
+            if (!column(p.x, p.z)) return if (optional) false else no("column")
+            val cur = level.getBlockState(p)
+            if (!isFree(cur)) return if (optional) false else no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
+            if (cur.block is DoublePlantBlock) {
+                val other = if (cur.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) p.above() else p.below()
+                if (!plan.containsKey(other.asLong())) clears += other.asLong()
+            }
+            plan[k] = st
+            return true
+        }
+
+        /** A block put into the lake's water (a stone, a post). */
+        fun inWater(p: BlockPos, st: BlockState): Boolean {
+            if (!ok) return false
+            if (!column(p.x, p.z)) return no()
+            val cur = level.getBlockState(p)
+            if (!cur.`is`(Blocks.WATER) || !cur.fluidState.isSource) return no("not water")
+            plan[p.asLong()] = st
+            return true
+        }
+
+        /** A block put into the ground itself (air to dig it out). */
+        fun ground(p: BlockPos, st: BlockState): Boolean {
+            if (!ok) return false
+            if (!column(p.x, p.z)) return no()
+            val cur = level.getBlockState(p)
+            if (!BiomeDresser.isNatural(cur) || !cur.fluidState.isEmpty) return no("not ground")
+            plan[p.asLong()] = st
+            return true
+        }
+
+        /** The top of the finished, dry ground at (x, z), or null (not finished, under water, a tree or a rock there…). */
+        fun dry(x: Int, z: Int): Int? {
+            if (!column(x, z)) return null
+            val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            val st = level.getBlockState(BlockPos(x, top, z))
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return null
+            if (top != ctx.target(x, z) || top < W + 1) return null
+            return top
+        }
+
+        /** The top of the ground at the water's edge (level with the water, or a block or two over it). */
+        fun shore(x: Int, z: Int): Int? {
+            if (!column(x, z)) return null
+            val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            val st = level.getBlockState(BlockPos(x, top, z))
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return null
+            if (top != ctx.target(x, z) || top < W || top > W + 2) return null
+            return top
+        }
+
+        /** The lake's floor at (x, z) with clear water over it up to the surface, or null. */
+        fun floor(x: Int, z: Int): Int? {
+            if (!column(x, z)) return null
+            val t = ctx.target(x, z)
+            if (t >= W) return null
+            if (!BiomeDresser.isNatural(level.getBlockState(BlockPos(x, t, z))) || !level.getBlockState(BlockPos(x, t, z)).fluidState.isEmpty) return null
+            for (y in t + 1..W) { val st = level.getBlockState(BlockPos(x, y, z)); if (!st.`is`(Blocks.WATER) || !st.fluidState.isSource) return null }
+            if (!level.getBlockState(BlockPos(x, W + 1, z)).isAir) return null
+            return t
+        }
+
+        fun spot(p: BlockPos, kind: String) { spots[p.asLong()] = kind }
+
+        /** Fences and bars joined to their neighbours in the plan (they're set without block updates). */
+        private fun connect() {
+            for ((k, st) in plan.entries.toList()) {
+                val fence = st.block is FenceBlock
+                if (!fence && st.block !is IronBarsBlock) continue
+                val p = BlockPos.of(k)
+                var out = st
+                for ((d, prop) in listOf(Direction.NORTH to BlockStateProperties.NORTH, Direction.EAST to BlockStateProperties.EAST,
+                    Direction.SOUTH to BlockStateProperties.SOUTH, Direction.WEST to BlockStateProperties.WEST)) {
+                    val n = plan[p.relative(d).asLong()] ?: continue
+                    val joins = if (fence) n.block is FenceBlock else n.block is IronBarsBlock
+                    if (joins && out.hasProperty(prop)) out = out.setValue(prop, true)
+                }
+                plan[k] = out
+            }
+        }
+
+        fun commit(info: IntArray, parent: String?): Piece? {
+            if (!ok || plan.isEmpty()) return null
+            connect()
+            for (c in clears) {
+                val p = BlockPos.of(c)
+                if (level.getBlockState(p).block is DoublePlantBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS)
+            }
+            // solid blocks first, from the bottom up; water and lava last, once what holds them is there
+            val order = plan.entries.sortedWith(compareBy<Map.Entry<Long, BlockState>>({ if (it.value.block is LiquidBlock) 1 else 0 }, { BlockPos.of(it.key).y }))
+            val pos = ArrayList<Long>(order.size)
+            val placed = ArrayList<String>(order.size)
+            val orig = ArrayList<String>(order.size)
+            for ((k, st) in order) {
+                val p = BlockPos.of(k)
+                val cur = level.getBlockState(p)
+                orig += when {
+                    isFree(cur) -> AIR_ID
+                    cur.`is`(Blocks.WATER) -> WATER_ID
+                    else -> id(cur)
+                }
+                level.setBlock(p, st, FLAGS)
+                pos += k
+                placed += if (st.isAir) AIR_ID else id(st)
+            }
+            for (a in after) runCatching { a(level) }
+            val rests = LinkedHashSet<Long>()
+            for (k in plan.keys) {
+                if (plan[k]!!.isAir) continue
+                val below = BlockPos.of(k).below()
+                if (plan.containsKey(below.asLong())) continue
+                val st = level.getBlockState(below)
+                if (!st.isAir && st.fluidState.isEmpty && !isFree(st)) rests += below.asLong()
+            }
+            return Piece(zone, look(), pos.toLongArray(), placed, orig, rests.toLongArray(), spots.keys.toLongArray(), spots.values.toList(),
+                flow.toLongArray(), info, parent)
+        }
+
+        companion object {
+            /** Open air, or something a piece may take the place of (a plant, a flower, snow). */
+            fun isFree(st: BlockState): Boolean {
+                if (st.isAir) return true
+                if (!st.fluidState.isEmpty) return false
+                if (BiomeDresser.isCobblemonDecor(st) || st.`is`(Blocks.SWEET_BERRY_BUSH)) return false
+                return st.canBeReplaced() || st.block is SnowLayerBlock || st.block is BushBlock || st.`is`(BlockTags.FLOWERS) ||
+                    st.`is`(Blocks.MOSS_CARPET) || st.`is`(Blocks.PINK_PETALS)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ block helpers
+
+    private fun bs(block: Block): BlockState = block.defaultBlockState()
+    private fun axis(block: Block, a: Direction.Axis): BlockState = bs(block).setValue(BlockStateProperties.AXIS, a)
+    private fun leaves(block: Block): BlockState = bs(block).setValue(BlockStateProperties.PERSISTENT, true)
+    private fun facing(block: Block, d: Direction): BlockState = bs(block).setValue(BlockStateProperties.HORIZONTAL_FACING, d)
+    private fun lantern(soul: Boolean = false, hanging: Boolean = false): BlockState =
+        bs(if (soul) Blocks.SOUL_LANTERN else Blocks.LANTERN).setValue(BlockStateProperties.HANGING, hanging)
+    private fun candle(block: Block, n: Int): BlockState = bs(block).setValue(BlockStateProperties.CANDLES, n.coerceIn(1, 4)).setValue(BlockStateProperties.LIT, true)
+    private fun <T> Random.pick(vararg l: T): T = l[nextInt(l.size)]
+
+    private val HORIZONTAL = Direction.Plane.HORIZONTAL.toList()
+
+    /** Positions along a direction: [a] blocks ahead, [w] to the right. */
+    private class Frame(val x: Int, val z: Int, val d: Direction) {
+        private val side = d.clockWise
+        fun x(a: Int, w: Int) = x + d.stepX * a + side.stepX * w
+        fun z(a: Int, w: Int) = z + d.stepZ * a + side.stepZ * w
+    }
+
+    /** A habitat's wood: planks, slab, fence, stairs, log. */
+    private class Wood(val planks: Block, val slab: Block, val fence: Block, val stairs: Block)
+
+    private val OAK = Wood(Blocks.OAK_PLANKS, Blocks.OAK_SLAB, Blocks.OAK_FENCE, Blocks.OAK_STAIRS)
+    private val SPRUCE = Wood(Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_FENCE, Blocks.SPRUCE_STAIRS)
+    private val BIRCH = Wood(Blocks.BIRCH_PLANKS, Blocks.BIRCH_SLAB, Blocks.BIRCH_FENCE, Blocks.BIRCH_STAIRS)
+    private val JUNGLE = Wood(Blocks.JUNGLE_PLANKS, Blocks.JUNGLE_SLAB, Blocks.JUNGLE_FENCE, Blocks.JUNGLE_STAIRS)
+    private val DARK_OAK = Wood(Blocks.DARK_OAK_PLANKS, Blocks.DARK_OAK_SLAB, Blocks.DARK_OAK_FENCE, Blocks.DARK_OAK_STAIRS)
+    private val MANGROVE = Wood(Blocks.MANGROVE_PLANKS, Blocks.MANGROVE_SLAB, Blocks.MANGROVE_FENCE, Blocks.MANGROVE_STAIRS)
+    private val CHERRY = Wood(Blocks.CHERRY_PLANKS, Blocks.CHERRY_SLAB, Blocks.CHERRY_FENCE, Blocks.CHERRY_STAIRS)
+    private val ACACIA = Wood(Blocks.ACACIA_PLANKS, Blocks.ACACIA_SLAB, Blocks.ACACIA_FENCE, Blocks.ACACIA_STAIRS)
+
+    /** The wood that goes with each habitat's look (the fourth look last). */
+    private fun wood(b: Build): Wood {
+        val l = b.look().coerceIn(0, 3)
+        return when (b.zone) {
+            "water" -> listOf(OAK, JUNGLE, SPRUCE, BIRCH)[l]
+            "grass" -> listOf(JUNGLE, OAK, OAK, BIRCH)[l]
+            "poison" -> listOf(OAK, DARK_OAK, SPRUCE, MANGROVE)[l]
+            "fairy" -> listOf(CHERRY, OAK, BIRCH, OAK)[l]
+            "ghost" -> listOf(DARK_OAK, SPRUCE, DARK_OAK, DARK_OAK)[l]
+            "ground" -> listOf(OAK, ACACIA, JUNGLE, ACACIA)[l]
+            else -> SPRUCE
+        }
+    }
+
+    /** The lake's rocks, by its look (clear lake, lagoon, rocky coast, chalk coast). */
+    private fun lakeStone(b: Build, r: Random): BlockState = when (b.look().coerceIn(0, 3)) {
+        0 -> bs(r.pick(Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.COBBLESTONE))
+        1 -> bs(r.pick(Blocks.SMOOTH_SANDSTONE, Blocks.SANDSTONE))
+        2 -> bs(r.pick(Blocks.STONE, Blocks.ANDESITE, Blocks.COBBLESTONE))
+        else -> bs(r.pick(Blocks.CALCITE, Blocks.DIORITE))
+    }
+
+    /** The mountain's rock, by its look (rugged, mossy, tuff, amethyst ridge). */
+    private fun mountainStone(b: Build, r: Random): BlockState = when (b.look().coerceIn(0, 3)) {
+        0 -> bs(r.pick(Blocks.STONE, Blocks.ANDESITE, Blocks.COBBLESTONE))
+        1 -> bs(r.pick(Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.MOSSY_COBBLESTONE))
+        2 -> bs(r.pick(Blocks.TUFF, Blocks.COBBLED_DEEPSLATE))
+        else -> bs(r.pick(Blocks.CALCITE, Blocks.CALCITE, Blocks.DIORITE))
+    }
+
+    private val RING12 = listOf(2 to 0, 2 to 1, 1 to 2, 0 to 2, -1 to 2, -2 to 1, -2 to 0, -2 to -1, -1 to -2, 0 to -2, 1 to -2, 2 to -1)
+
+    // ================================================================== wave 1: details
+
+    private fun reeds(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val cells = ArrayList<Pair<BlockPos, Int>>()
+        for (dx in -2..2) for (dz in -2..2) {
+            if (dx * dx + dz * dz > 5) continue
+            val cx = x + dx
+            val cz = z + dz
+            val g = b.shore(cx, cz) ?: continue
+            val ground = level.getBlockState(BlockPos(cx, g, cz))
+            if (!ground.`is`(BlockTags.DIRT) && !ground.`is`(BlockTags.SAND)) continue
+            if (HORIZONTAL.none { d -> level.getFluidState(BlockPos(cx + d.stepX, g, cz + d.stepZ)).`is`(FluidTags.WATER) }) continue
+            val p = BlockPos(cx, g, cz)
+            if ((1..3).all { b.canPut(p.above(it)) }) cells += p to g
+        }
+        if (cells.size < 2) return false
+        // full-grown reeds (three high) don't grow any more
+        for ((p, _) in cells.shuffled(r).take(2 + r.nextInt(2))) for (h in 1..3) b.put(p.above(h), bs(Blocks.SUGAR_CANE))
+        var pads = 0
+        for (dx in -3..3) for (dz in -3..3) {
+            if (pads >= 2 || r.nextInt(4) != 0) continue
+            b.floor(x + dx, z + dz) ?: continue
+            if (b.put(BlockPos(x + dx, W + 1, z + dz), bs(Blocks.LILY_PAD), optional = true)) pads++
+        }
+        return b.ok
+    }
+
+    private fun steppingStones(b: Build, x: Int, z: Int, r: Random): Boolean {
+        b.shore(x, z) ?: return false
+        for (d in HORIZONTAL.shuffled(r)) {
+            val stones = ArrayList<Pair<Int, Int>>()
+            var k = 1
+            while (k <= 9 && stones.size < 5) {
+                val cx = x + d.stepX * k
+                val cz = z + d.stepZ * k
+                val f = b.floor(cx, cz) ?: break
+                if (W - f > 2) break
+                if (k % 2 == 1) stones += cx to cz
+                k++
+            }
+            if (stones.size < 3) continue
+            for ((cx, cz) in stones) {
+                val f = b.floor(cx, cz) ?: return false
+                for (y in f + 1..W) b.inWater(BlockPos(cx, y, cz), lakeStone(b, r))
+            }
+            return b.ok
+        }
+        return false
+    }
+
+    private fun mushroomRing(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g0 = b.dry(x, z) ?: return false
+        var n = 0
+        for ((i, o) in RING12.withIndex()) {
+            if (i % 2 == 1 && r.nextInt(3) != 0) continue
+            val cx = x + o.first
+            val cz = z + o.second
+            val g = b.dry(cx, cz) ?: continue
+            if (abs(g - g0) > 1) continue
+            val top = BlockPos(cx, g, cz)
+            if (!b.canPut(top.above())) continue
+            val gst = level.getBlockState(top)
+            // on podzol mushrooms grow in daylight too
+            if (!gst.`is`(Blocks.PODZOL) && !gst.`is`(Blocks.MYCELIUM)) { if (!gst.`is`(BlockTags.DIRT)) continue; b.ground(top, bs(Blocks.PODZOL)) }
+            b.put(top.above(), bs(if (r.nextInt(3) == 0) Blocks.RED_MUSHROOM else Blocks.BROWN_MUSHROOM))
+            n++
+        }
+        return n >= 5 && b.ok
+    }
+
+    private fun ferns(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        b.dry(x, z) ?: return false
+        var n = 0
+        for (dx in -2..2) for (dz in -2..2) {
+            if (dx * dx + dz * dz > 5 || r.nextInt(5) < 2) continue
+            val g = b.dry(x + dx, z + dz) ?: continue
+            val top = BlockPos(x + dx, g, z + dz)
+            if (!level.getBlockState(top).`is`(BlockTags.DIRT)) continue
+            when (r.nextInt(4)) {
+                0 -> if (b.canPut(top.above()) && b.canPut(top.above(2))) {
+                    b.put(top.above(), bs(Blocks.LARGE_FERN).setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER))
+                    b.put(top.above(2), bs(Blocks.LARGE_FERN).setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)); n++
+                }
+                1 -> if (b.put(top.above(), bs(Blocks.MOSS_CARPET), optional = true)) n++
+                else -> if (b.put(top.above(), bs(Blocks.FERN), optional = true)) n++
+            }
+        }
+        return n >= 4 && b.ok
+    }
+
+    private fun snowDrift(b: Build, x: Int, z: Int, @Suppress("UNUSED_PARAMETER") r: Random): Boolean {
+        val level = b.level
+        b.dry(x, z) ?: return false
+        if (!b.ctx.cold(x, z)) return false
+        var n = 0
+        for (dx in -2..2) for (dz in -2..2) {
+            val d2 = dx * dx + dz * dz
+            if (d2 > 6) continue
+            val g = b.dry(x + dx, z + dz) ?: continue
+            val top = BlockPos(x + dx, g, z + dz)
+            val gst = level.getBlockState(top)
+            if (!gst.isFaceSturdy(level, top, Direction.UP) || gst.`is`(Blocks.ICE) || gst.`is`(Blocks.PACKED_ICE) || gst.`is`(Blocks.BLUE_ICE)) continue
+            val layers = when { d2 == 0 -> 6; d2 <= 2 -> 4; d2 <= 4 -> 3; else -> 2 }
+            if (b.put(top.above(), bs(Blocks.SNOW).setValue(BlockStateProperties.LAYERS, layers), optional = true)) n++
+        }
+        return n >= 6 && b.ok
+    }
+
+    private fun icicles(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val h = 2 + r.nextInt(2)
+        val base = BlockPos(x, g, z)
+        if (!(1..h).all { b.canPut(base.above(it)) }) return false
+        for (y in 1 until h) b.put(base.above(y), bs(Blocks.PACKED_ICE))
+        b.put(base.above(h), bs(Blocks.BLUE_ICE))
+        var sides = 0
+        for (d in HORIZONTAL.shuffled(r)) {
+            if (sides >= 2) break
+            val cg = b.dry(x + d.stepX, z + d.stepZ) ?: continue
+            if (cg != g) continue
+            val p = BlockPos(x + d.stepX, g + 1, z + d.stepZ)
+            if (!b.canPut(p)) continue
+            b.put(p, bs(Blocks.PACKED_ICE))
+            if (r.nextBoolean() && b.canPut(p.above())) b.put(p.above(), bs(Blocks.PACKED_ICE))
+            sides++
+        }
+        return sides >= 1 && b.ok
+    }
+
+    private fun rubble(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (!b.canPut(base.above()) || !b.canPut(base.above(2))) return false
+        b.put(base.above(), mountainStone(b, r))
+        b.put(base.above(2), mountainStone(b, r))
+        var n = 0
+        for (d in HORIZONTAL.shuffled(r)) {
+            if (n >= 3) break
+            val cg = b.dry(x + d.stepX, z + d.stepZ) ?: continue
+            if (abs(cg - g) > 1) continue
+            if (b.put(BlockPos(x + d.stepX, cg + 1, z + d.stepZ), mountainStone(b, r), optional = true)) n++
+        }
+        return n >= 2 && b.ok
+    }
+
+    private fun dryBushes(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        b.dry(x, z) ?: return false
+        var bushes = 0
+        var rock = false
+        for (dx in -2..2) for (dz in -2..2) {
+            if (dx * dx + dz * dz > 5 || r.nextInt(3) != 0) continue
+            val g = b.dry(x + dx, z + dz) ?: continue
+            val top = BlockPos(x + dx, g, z + dz)
+            val gst = level.getBlockState(top)
+            if (!rock && r.nextInt(3) == 0) {
+                val stone = when (b.look()) { 1 -> Blocks.RED_SANDSTONE; 3 -> Blocks.COBBLESTONE; else -> Blocks.SMOOTH_SANDSTONE }
+                if (b.put(top.above(), bs(stone), optional = true)) { rock = true; continue }
+            }
+            if (!gst.`is`(BlockTags.SAND) && !gst.`is`(BlockTags.TERRACOTTA) && !gst.`is`(BlockTags.DIRT)) continue
+            if (b.put(top.above(), bs(Blocks.DEAD_BUSH), optional = true)) bushes++
+        }
+        return bushes >= 2 && b.ok
+    }
+
+    private fun scorched(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        var n = 0
+        for ((dx, dz) in listOf(0 to 0) + HORIZONTAL.shuffled(r).take(3).map { it.stepX to it.stepZ }) {
+            val cg = b.dry(x + dx, z + dz) ?: continue
+            if (abs(cg - g) > 1) continue
+            val h = if (dx == 0 && dz == 0) 2 else 1
+            val p = BlockPos(x + dx, cg, z + dz)
+            if (!(1..h).all { b.canPut(p.above(it)) }) continue
+            for (y in 1..h) b.put(p.above(y), when (r.nextInt(3)) { 0 -> bs(Blocks.BLACKSTONE); 1 -> bs(Blocks.SMOOTH_BASALT); else -> axis(Blocks.BASALT, Direction.Axis.Y) })
+            n++
+        }
+        return n >= 2 && b.ok
+    }
+
+    private fun bones(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val d = HORIZONTAL[r.nextInt(4)]
+        val g2 = b.dry(x + d.stepX, z + d.stepZ) ?: return false
+        if (g2 != g) return false
+        val a = BlockPos(x, g + 1, z)
+        val c = BlockPos(x + d.stepX, g + 1, z + d.stepZ)
+        if (!b.canPut(a) || !b.canPut(c)) return false
+        // a long bone lying on the ground, and a skull beside it
+        b.put(a, axis(Blocks.BONE_BLOCK, d.axis))
+        b.put(c, axis(Blocks.BONE_BLOCK, d.axis))
+        val side = d.clockWise
+        val sg = b.dry(x + side.stepX, z + side.stepZ)
+        if (sg != null && abs(sg - g) <= 1) b.put(BlockPos(x + side.stepX, sg + 1, z + side.stepZ), bs(Blocks.SKELETON_SKULL).setValue(BlockStateProperties.ROTATION_16, r.nextInt(16)), optional = true)
+        val og = b.dry(x - side.stepX * 2, z - side.stepZ * 2)
+        if (og != null && abs(og - g) <= 1 && r.nextBoolean()) b.put(BlockPos(x - side.stepX * 2, og + 1, z - side.stepZ * 2), axis(Blocks.BONE_BLOCK, Direction.Axis.Y), optional = true)
+        return b.ok
+    }
+
+    private fun grave(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g = b.dry(x, z) ?: return false
+        val d = HORIZONTAL[r.nextInt(4)]
+        val mg = b.dry(x + d.stepX, z + d.stepZ) ?: return false
+        if (mg != g) return false
+        val stone = BlockPos(x, g + 1, z)
+        val mound = BlockPos(x + d.stepX, g, z + d.stepZ)
+        if (!b.canPut(stone) || !b.canPut(mound.above())) return false
+        b.put(stone, bs(r.pick(Blocks.CRACKED_STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.STONE_BRICKS)))
+        if (!level.getBlockState(mound).`is`(Blocks.COARSE_DIRT)) b.ground(mound, bs(if (b.look() == 3) Blocks.SOUL_SOIL else Blocks.COARSE_DIRT))
+        if (r.nextInt(3) == 0) {
+            val side = d.clockWise
+            val wg = b.dry(x + side.stepX, z + side.stepZ)
+            if (wg != null && wg == g) b.put(BlockPos(x + side.stepX, g + 1, z + side.stepZ), bs(Blocks.COBWEB), optional = true)
+        }
+        return b.ok
+    }
+
+    private fun cobwebs(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        b.dry(x, z) ?: return false
+        var n = 0
+        // in the corners of the trees' trunks
+        for (dx in -3..3) for (dz in -3..3) {
+            if (n >= 2) break
+            val g = b.dry(x + dx, z + dz) ?: continue
+            for (dy in 1..3) {
+                val p = BlockPos(x + dx, g + dy, z + dz)
+                if (!b.canPut(p)) continue
+                if (HORIZONTAL.none { level.getBlockState(p.relative(it)).`is`(BlockTags.LOGS) }) continue
+                if (r.nextInt(2) == 0 && b.put(p, bs(Blocks.COBWEB), optional = true)) { n++; break }
+            }
+        }
+        return n >= 1 && b.ok
+    }
+
+    private fun mushroomClump(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g0 = b.dry(x, z) ?: return false
+        var shrooms = 0
+        for (dx in -1..1) for (dz in -1..1) {
+            val g = b.dry(x + dx, z + dz) ?: continue
+            if (abs(g - g0) > 1) continue
+            val top = BlockPos(x + dx, g, z + dz)
+            if (!b.canPut(top.above())) continue
+            val gst = level.getBlockState(top)
+            if (gst.`is`(BlockTags.SAND)) continue
+            if (!gst.`is`(Blocks.MYCELIUM)) b.ground(top, bs(Blocks.MYCELIUM))
+            if (r.nextInt(5) < 3) { b.put(top.above(), bs(if (r.nextBoolean()) Blocks.RED_MUSHROOM else Blocks.BROWN_MUSHROOM)); shrooms++ }
+        }
+        return shrooms >= 3 && b.ok
+    }
+
+    private fun flowerRing(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        b.dry(x, z) ?: return false
+        val kinds = listOf(Blocks.PINK_TULIP, Blocks.ALLIUM, Blocks.AZURE_BLUET, Blocks.LILY_OF_THE_VALLEY, Blocks.OXEYE_DAISY, Blocks.CORNFLOWER).shuffled(r).take(2)
+        var n = 0
+        for ((i, o) in RING12.withIndex()) {
+            val g = b.dry(x + o.first, z + o.second) ?: continue
+            val top = BlockPos(x + o.first, g, z + o.second)
+            if (!level.getBlockState(top).`is`(BlockTags.DIRT)) continue
+            if (b.put(top.above(), bs(kinds[i % 2]), optional = true)) n++
+        }
+        return n >= 7 && b.ok
+    }
+
+    private fun cable(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val d = HORIZONTAL[r.nextInt(4)]
+        val g = b.dry(x, z) ?: return false
+        val cells = (0..3).map { BlockPos(x + d.stepX * it, g + 1, z + d.stepZ * it) }
+        for (c in cells) { if (b.dry(c.x, c.z) != g || !b.canPut(c)) return false }
+        // a loose cable lying across the ground, a plug at each end
+        b.put(cells[0], bs(Blocks.LIGHTNING_ROD).setValue(BlockStateProperties.FACING, d.opposite))
+        b.put(cells[1], axis(Blocks.CHAIN, d.axis))
+        b.put(cells[2], axis(Blocks.CHAIN, d.axis))
+        b.put(cells[3], bs(Blocks.LIGHTNING_ROD).setValue(BlockStateProperties.FACING, d))
+        return b.ok
+    }
+
+    // ================================================================== wave 3: lights here and there
+
+    private fun toadstool(b: Build, x: Int, z: Int, @Suppress("UNUSED_PARAMETER") r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (!(1..4).all { b.canPut(base.above(it)) }) return false
+        b.put(base.above(1), bs(Blocks.MUSHROOM_STEM))
+        b.put(base.above(2), bs(Blocks.MUSHROOM_STEM))
+        b.put(base.above(3), bs(Blocks.SHROOMLIGHT))
+        for (dx in -1..1) for (dz in -1..1) if (dx != 0 || dz != 0) b.put(base.offset(dx, 3, dz), bs(Blocks.BROWN_MUSHROOM_BLOCK))
+        b.put(base.above(4), bs(Blocks.BROWN_MUSHROOM_BLOCK))
+        return b.ok
+    }
+
+    private fun seaPickles(b: Build, x: Int, z: Int, r: Random): Boolean {
+        var n = 0
+        for (dx in -2..2) for (dz in -2..2) {
+            if (n >= 3 || r.nextInt(3) != 0) continue
+            val f = b.floor(x + dx, z + dz) ?: continue
+            if (W - f > 3) continue
+            val p = BlockPos(x + dx, f + 1, z + dz)
+            if (!b.level.getBlockState(p.below()).isFaceSturdy(b.level, p.below(), Direction.UP)) continue
+            b.inWater(p, bs(Blocks.SEA_PICKLE).setValue(BlockStateProperties.PICKLES, if (n == 0) 4 else 2 + r.nextInt(3)).setValue(BlockStateProperties.WATERLOGGED, true))
+            n++
+        }
+        return n >= 2 && b.ok
+    }
+
+    private fun crystals(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        // down in the caves, by the walls (the middle of the passages stays clear)
+        val spot = Caves.at(b.s, x, z)
+        if (spot != null) {
+            val target = b.ctx.target(x, z)
+            if (spot.mouth || target - spot.ceil < 4 || spot.centre < 0.6) return false
+            b.minRoute = 0.0
+            b.cave = true
+            val floor = BlockPos(x, spot.floor - 1, z)
+            if (!level.getBlockState(floor.above()).isAir || !level.getBlockState(floor.above(2)).isAir) return false
+            b.ground(floor, bs(Blocks.PEARLESCENT_FROGLIGHT))
+            b.put(floor.above(), bs(Blocks.AMETHYST_CLUSTER).setValue(BlockStateProperties.FACING, Direction.UP))
+            for (d in HORIZONTAL.shuffled(r)) {
+                val o = Caves.at(b.s, x + d.stepX, z + d.stepZ) ?: continue
+                if (o.floor != spot.floor || o.centre < 0.6) continue
+                val p = BlockPos(x + d.stepX, spot.floor, z + d.stepZ)
+                if (!level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) continue
+                if (b.put(p, bs(Blocks.AMETHYST_CLUSTER).setValue(BlockStateProperties.FACING, Direction.UP), optional = true)) break
+            }
+            return b.ok
+        }
+        // out on the mountain: a glowing stone with crystals round it
+        val g = b.dry(x, z) ?: return false
+        val top = BlockPos(x, g, z)
+        if (!b.canPut(top.above())) return false
+        b.ground(top, bs(Blocks.PEARLESCENT_FROGLIGHT))
+        b.put(top.above(), bs(Blocks.AMETHYST_CLUSTER).setValue(BlockStateProperties.FACING, Direction.UP))
+        var n = 0
+        for (d in HORIZONTAL.shuffled(r)) {
+            if (n >= 2) break
+            val cg = b.dry(x + d.stepX, z + d.stepZ) ?: continue
+            if (cg != g) continue
+            val p = BlockPos(x + d.stepX, g + 1, z + d.stepZ)
+            if (!b.canPut(p)) continue
+            b.put(p, bs(Blocks.AMETHYST_BLOCK))
+            if (b.canPut(p.above())) b.put(p.above(), bs(Blocks.AMETHYST_CLUSTER).setValue(BlockStateProperties.FACING, Direction.UP))
+            n++
+        }
+        return b.ok
+    }
+
+    private fun sandLamp(b: Build, x: Int, z: Int, @Suppress("UNUSED_PARAMETER") r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (!(1..3).all { b.canPut(base.above(it)) }) return false
+        val post = when (b.look()) { 1 -> bs(Blocks.RED_SANDSTONE_WALL); 3 -> bs(Blocks.ACACIA_FENCE); else -> bs(Blocks.SANDSTONE_WALL) }
+        b.put(base.above(1), post)
+        b.put(base.above(2), post)
+        b.put(base.above(3), lantern())
+        return b.ok
+    }
+
+    private fun lavaVent(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val p = BlockPos(x, g, z)
+        if (!lavaHeld(b, listOf(p))) return false
+        b.ground(p, bs(Blocks.LAVA))
+        // a lip of dark rock on two sides
+        for (d in HORIZONTAL.shuffled(r).take(2)) {
+            val q = p.relative(d)
+            if (b.dry(q.x, q.z) == g) b.put(q.above(), bs(if (r.nextBoolean()) Blocks.BLACKSTONE else Blocks.SMOOTH_BASALT), optional = true)
+        }
+        return b.ok && lavaSafe(b, listOf(p))
+    }
+
+    private fun iceLantern(b: Build, x: Int, z: Int, @Suppress("UNUSED_PARAMETER") r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (!(1..3).all { b.canPut(base.above(it)) }) return false
+        // soul lanterns: their light is too soft to melt the snow and ice around
+        b.put(base.above(1), bs(Blocks.PACKED_ICE))
+        b.put(base.above(2), bs(Blocks.PACKED_ICE))
+        b.put(base.above(3), lantern(soul = true))
+        return b.ok
+    }
+
+    private fun fireBowl(b: Build, x: Int, z: Int, @Suppress("UNUSED_PARAMETER") r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (!(1..3).all { b.canPut(base.above(it)) }) return false
+        b.put(base.above(1), bs(Blocks.POLISHED_BLACKSTONE))
+        b.put(base.above(2), bs(Blocks.CAMPFIRE).setValue(BlockStateProperties.LIT, true).setValue(BlockStateProperties.SIGNAL_FIRE, false))
+        return b.ok
+    }
+
+    private fun soulPost(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (b.look() == 1) {
+            // the pumpkin hollow: a glowing jack o'lantern
+            if (!b.canPut(base.above())) return false
+            b.put(base.above(), facing(Blocks.JACK_O_LANTERN, HORIZONTAL[r.nextInt(4)]))
+            return b.ok
+        }
+        if (!(1..3).all { b.canPut(base.above(it)) }) return false
+        b.put(base.above(1), bs(Blocks.DARK_OAK_FENCE))
+        b.put(base.above(2), bs(Blocks.DARK_OAK_FENCE))
+        b.put(base.above(3), lantern(soul = true))
+        return b.ok
+    }
+
+    private fun shroomStalk(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        val h = 1 + r.nextInt(2)
+        if (!(1..h + 1).all { b.canPut(base.above(it)) }) return false
+        for (y in 1..h) b.put(base.above(y), bs(Blocks.MUSHROOM_STEM))
+        b.put(base.above(h + 1), bs(Blocks.SHROOMLIGHT))
+        return b.ok
+    }
+
+    private fun candles(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        b.dry(x, z) ?: return false
+        var n = 0
+        for (dx in -1..1) for (dz in -1..1) {
+            if (n >= 3 || r.nextInt(2) != 0) continue
+            val g = b.dry(x + dx, z + dz) ?: continue
+            val top = BlockPos(x + dx, g, z + dz)
+            if (!level.getBlockState(top).isFaceSturdy(level, top, Direction.UP)) continue
+            if (b.put(top.above(), candle(r.pick(Blocks.PINK_CANDLE, Blocks.MAGENTA_CANDLE, Blocks.WHITE_CANDLE, Blocks.LIGHT_BLUE_CANDLE), 2 + r.nextInt(3)), optional = true)) n++
+        }
+        return n >= 2 && b.ok
+    }
+
+    private fun bulbPost(b: Build, x: Int, z: Int, @Suppress("UNUSED_PARAMETER") r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        val base = BlockPos(x, g, z)
+        if (!(1..3).all { b.canPut(base.above(it)) }) return false
+        b.put(base.above(1), bs(Blocks.IRON_BARS))
+        b.put(base.above(2), bs(Blocks.IRON_BARS))
+        b.put(base.above(3), bs(Blocks.WAXED_COPPER_BULB).setValue(BlockStateProperties.LIT, true))
+        return b.ok
+    }
+
+    // ------------------------------------------------------------------ lava: kept in, and nothing near it that burns
+
+    /** Every lava cell has ground under it and on every side (or more lava). */
+    private fun lavaHeld(b: Build, cells: List<BlockPos>): Boolean {
+        val set = cells.map { it.asLong() }.toHashSet()
+        for (c in cells) {
+            val below = b.level.getBlockState(c.below())
+            if (!BiomeDresser.isNatural(below) || !below.fluidState.isEmpty) return false
+            for (d in HORIZONTAL) {
+                val n = c.relative(d)
+                if (n.asLong() in set) continue
+                val st = b.state(n)
+                if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return false
+            }
+            if (!b.canPut(c.above())) return false
+        }
+        return true
+    }
+
+    /** Nothing that lava could set alight near it (plants right by it are cleared first). */
+    private fun lavaSafe(b: Build, cells: List<BlockPos>): Boolean {
+        // (lava sets fire to the air up to three blocks over and beside it, next to anything that burns)
+        for (c in cells) for (dx in -4..4) for (dz in -4..4) for (dy in 0..4) {
+            val p = c.offset(dx, dy, dz)
+            val st = b.state(p)
+            if (!st.ignitedByLava()) continue
+            // a plant in the open close by: it goes
+            if (dy in 1..2 && Build.isFree(st) && b.put(p, Blocks.AIR.defaultBlockState(), optional = true)) continue
+            return false
+        }
+        return true
+    }
+
+    // ================================================================== wave 2: features (and their lights)
+
+    /** The Great Tree: a plank platform round the trunk with a railing and a ladder, beehives on the trunk. */
+    private fun treehouse(b: Build, site: Site, lights: Boolean): Boolean {
+        val level = b.level
+        b.minRoute = 0.0
+        val base = BlockPos(site.x, b.s.landmarks["grass"]?.let { BlockPos.of(it).y } ?: return false, site.z)
+        // the trunk is 2×2 from the base up
+        for (dx in 0..1) for (dz in 0..1) for (dy in 1..7) if (!level.getBlockState(base.offset(dx, dy, dz)).`is`(BlockTags.LOGS)) return b.no("no trunk")
+        val y = 6
+        val w = wood(b)
+        // the ladder: up a side of the trunk with no roots, off the path that leads to the tree
+        val (lx, lz, ld) = listOf(Triple(1, -1, Direction.NORTH), Triple(0, 2, Direction.SOUTH), Triple(-1, 1, Direction.WEST), Triple(2, 0, Direction.EAST))
+            .firstOrNull { (dx, dz, _) -> b.ctx.route(site.x + dx, site.z + dz) >= 1.5 && (1..y).all { b.canPut(base.offset(dx, it, dz)) } }
+            ?: return b.no("ladder")
+        val railing = ArrayList<BlockPos>()
+        for (dx in -2..3) for (dz in -2..3) {
+            if (dx in 0..1 && dz in 0..1) continue
+            val p = base.offset(dx, y, dz)
+            val edge = dx == -2 || dx == 3 || dz == -2 || dz == 3
+            if (dx == lx && dz == lz) continue // the ladder comes up here
+            if (edge) railing += p.above()
+            if (!lights && !b.canPut(p)) continue
+            if (!lights) b.put(p, bs(w.planks))
+        }
+        if (lights) {
+            // lanterns on the railing's corners
+            for ((dx, dz) in listOf(-2 to -2, 3 to -2, -2 to 3, 3 to 3)) {
+                val p = base.offset(dx, y + 2, dz)
+                if (b.state(p.below()).block is FenceBlock) b.put(p, lantern(), optional = true)
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        if (b.plan.size < 16) return b.no("platform ${b.plan.size}")
+        for (p in railing) if (b.plan.containsKey(p.below().asLong()) && b.canPut(p)) b.put(p, bs(w.fence))
+        for (dy in 1..y) b.put(base.offset(lx, dy, lz), facing(Blocks.LADDER, ld))
+        // beehives on the trunk, and one on a stump below for residents to visit (off the path)
+        b.put(base.offset(2, 4, 1), facing(Blocks.BEEHIVE, Direction.EAST), optional = true)
+        b.put(base.offset(-1, 4, 0), facing(Blocks.BEEHIVE, Direction.WEST), optional = true)
+        b.minRoute = 2.5
+        for ((dx, dz) in listOf(5 to 1, -4 to 1, 1 to 5, 1 to -4, 5 to -3, -4 to 4, 4 to 5, -3 to -4)) {
+            val x = site.x + dx
+            val z = site.z + dz
+            val g = b.dry(x, z) ?: continue
+            val p = BlockPos(x, g + 1, z)
+            if (!b.canPut(p) || !b.canPut(p.above())) continue
+            b.put(p, bs(Blocks.OAK_LOG))
+            b.put(p.above(), facing(Blocks.BEEHIVE, HORIZONTAL[Math.floorMod(dx + dz, 4)]))
+            b.spot(p.above(), "beehive")
+            break
+        }
+        if (b.spots.isEmpty()) return b.no("no stump spot")
+        return b.ok
+    }
+
+    /** A wooden pier out over the lake (lights: sea lanterns in the lake bed under it, lanterns at its end). */
+    private fun pier(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        val w = wood(b)
+        val deck = W + 1
+        if (lights) {
+            // the pier as it was built: its deck runs out to its railing
+            var len = 0
+            for (k in 1..8) {
+                if (!b.state(BlockPos(f.x(k, 0), deck, f.z(k, 0))).`is`(w.planks) || !b.state(BlockPos(f.x(k, 1), deck, f.z(k, 1))).`is`(w.planks)) break
+                len = k
+            }
+            if (len < 4) return false
+            for (k in 1..len step 2) {
+                val x = f.x(k, 0)
+                val z = f.z(k, 0)
+                val t = b.ctx.target(x, z)
+                val bed = b.state(BlockPos(x, t, z))
+                if (t < W && BiomeDresser.isNatural(bed) && bed.fluidState.isEmpty && b.state(BlockPos(x, t + 1, z)).`is`(Blocks.WATER)) b.ground(BlockPos(x, t, z), bs(Blocks.SEA_LANTERN))
+            }
+            for (wi in 0..1) {
+                val p = BlockPos(f.x(len, wi), deck + 2, f.z(len, wi))
+                if (b.state(p.below()).block is FenceBlock) b.put(p, lantern(), optional = true)
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        b.shore(site.x, site.z) ?: return false
+        if (b.shore(f.x(0, 1), f.z(0, 1)) == null) return false
+        // how far out it goes: as long as the water under both rows is clear
+        var len = 0
+        for (k in 1..8) {
+            val a = b.floor(f.x(k, 0), f.z(k, 0))
+            val c = b.floor(f.x(k, 1), f.z(k, 1))
+            if (a == null || c == null) break
+            len = k
+        }
+        if (len < 4) return false
+        for (k in 0..len) for (wi in 0..1) {
+            val x = f.x(k, wi)
+            val z = f.z(k, wi)
+            if (k == 0) {
+                // on the shore: a step of deck where the ground is level with the water
+                val g = b.shore(x, z) ?: return false
+                if (g == W) b.put(BlockPos(x, deck, z), bs(w.planks))
+                continue
+            }
+            b.put(BlockPos(x, deck, z), bs(w.planks))
+            // posts down to the lake bed every few blocks
+            if (k % 3 == 2 || k == len) {
+                val fl = b.floor(x, z) ?: return false
+                for (y in fl + 1..W) b.inWater(BlockPos(x, y, z), bs(w.fence).setValue(BlockStateProperties.WATERLOGGED, true))
+            }
+        }
+        // a railing at the end
+        for (wi in 0..1) b.put(BlockPos(f.x(len, wi), deck + 1, f.z(len, wi)), bs(w.fence))
+        b.spot(BlockPos(f.x(len - 1, 0), deck, f.z(len - 1, 0)), "pier")
+        return b.ok
+    }
+
+    /** A little waterfall: a rock on the shore with a spring in its top, falling into the lake. */
+    private fun waterfall(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val f = Frame(site.x, site.z, site.dir)
+        val r = Random(site.x * 31L + site.z)
+        // the rock: three wide, two deep, on the shore; the water falls in front of it
+        var top = Int.MIN_VALUE
+        val cells = ArrayList<Triple<Int, Int, Int>>()
+        // (where the shore runs at a slant, the rock rises out of the shallows)
+        val wet = HashSet<Pair<Int, Int>>()
+        for (a in -1..0) for (wi in -1..1) {
+            val x = f.x(a, wi)
+            val z = f.z(a, wi)
+            val g = b.shore(x, z) ?: b.dry(x, z) ?: b.floor(x, z)?.takeIf { W - it <= 2 }?.also { wet += x to z } ?: return b.no("no shore")
+            if (g > W + 3) return b.no("too high")
+            cells += Triple(x, z, g)
+            top = maxOf(top, g)
+        }
+        if (wet.size > 3) return b.no("in the lake")
+        val peak = maxOf(top, W) + 4
+        for ((x, z, g) in cells) for (y in g + 1..peak) {
+            val p = BlockPos(x, y, z)
+            if ((x to z) in wet && y <= W) b.inWater(p, lakeStone(b, r)) else b.put(p, lakeStone(b, r))
+        }
+        // in front: open water, clear of anything up to the spring
+        val fx = f.x(1, 0)
+        val fz = f.z(1, 0)
+        val fl = b.floor(fx, fz) ?: return b.no("no water in front")
+        if (W - fl < 1) return false
+        for (y in W + 1..peak) if (!b.canPut(BlockPos(fx, y, fz))) return b.no("no room to fall")
+        // the spring, set into the front of the rock's top (rock behind, beside and under it)
+        val spring = BlockPos(f.x(0, 0), peak, f.z(0, 0))
+        b.put(spring, bs(Blocks.WATER))
+        b.flow += pack(fx, fz)
+        // moss and ferns on the other top blocks
+        for ((x, z, _) in cells) {
+            if (x == spring.x && z == spring.z) continue
+            if (r.nextInt(3) == 0) b.put(BlockPos(x, peak + 1, z), bs(Blocks.MOSS_CARPET), optional = true)
+        }
+        // residents come to the shore beside it
+        for (wi in listOf(-2, 2)) {
+            val x = f.x(0, wi)
+            val z = f.z(0, wi)
+            val g = b.shore(x, z) ?: b.dry(x, z) ?: continue
+            b.spot(BlockPos(x, g, z), "waterfall")
+            break
+        }
+        return b.spots.isNotEmpty() && b.ok
+    }
+
+    /** A mine-cart track coming out of a timber frame, with piles of ore (lights: a lantern under the frame). */
+    private fun mineTrack(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        val g = (if (lights) b.ctx.target(site.x, site.z) else b.dry(site.x, site.z)) ?: return false
+        val w = SPRUCE
+        if (lights) {
+            if (!b.state(BlockPos(f.x(0, 0), g + 4, f.z(0, 0))).`is`(w.planks)) return false
+            b.put(BlockPos(f.x(0, 0), g + 3, f.z(0, 0)), lantern(hanging = true), optional = true)
+            return b.plan.isNotEmpty() && b.ok
+        }
+        val r = Random(site.x * 17L + site.z)
+        for (a in 0..7) for (wi in -1..1) if (b.dry(f.x(a, wi), f.z(a, wi)) != g) return b.no("not level")
+        val shape = if (site.dir.axis == Direction.Axis.X) RailShape.EAST_WEST else RailShape.NORTH_SOUTH
+        for (a in 0..6) b.put(BlockPos(f.x(a, 0), g + 1, f.z(a, 0)), bs(Blocks.RAIL).setValue(BlockStateProperties.RAIL_SHAPE, shape))
+        // the frame over its start
+        for (wi in listOf(-1, 1)) for (y in 1..3) b.put(BlockPos(f.x(0, wi), g + y, f.z(0, wi)), bs(w.fence))
+        for (wi in -1..1) b.put(BlockPos(f.x(0, wi), g + 4, f.z(0, wi)), bs(w.planks))
+        // ore piles: at the end of the track, and one beside it
+        val ores = listOf(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.COBBLESTONE)
+        fun ore() = bs(if (b.look() == 2) listOf(Blocks.DEEPSLATE_COAL_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.COBBLED_DEEPSLATE)[r.nextInt(3)] else ores[r.nextInt(ores.size)])
+        for (wi in -1..1) b.put(BlockPos(f.x(7, wi), g + 1, f.z(7, wi)), ore())
+        b.put(BlockPos(f.x(7, 0), g + 2, f.z(7, 0)), ore())
+        b.put(BlockPos(f.x(4, -1), g + 1, f.z(4, -1)), ore(), optional = true)
+        b.spot(BlockPos(f.x(7, 0), g + 1, f.z(7, 0)), "ore_pile")
+        return b.ok
+    }
+
+    /** A rock wall with a skeleton in it, and a couple of blocks to brush. */
+    private fun fossilWall(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val f = Frame(site.x, site.z, site.dir)
+        val r = Random(site.x * 13L + site.z)
+        var top = Int.MIN_VALUE
+        val ground = IntArray(5)
+        for (wi in 0..4) {
+            val g = b.dry(f.x(0, wi), f.z(0, wi)) ?: return false
+            ground[wi] = g
+            top = maxOf(top, g)
+            // room in front to stand
+            val front = b.dry(f.x(-1, wi), f.z(-1, wi)) ?: return false
+            if (abs(front - g) > 1) return false
+        }
+        if (ground.min() < top - 1) return false
+        val bone = site.dir.clockWise.axis
+        for (wi in 0..4) for (y in ground[wi] + 1..top + 3) {
+            val h = y - top - 1 // 0, 1, 2 over the highest ground
+            val st = when {
+                h == 1 && wi in 1..3 -> axis(Blocks.BONE_BLOCK, bone)
+                wi == 2 && (h == 0 || h == 2) -> axis(Blocks.BONE_BLOCK, Direction.Axis.Y)
+                h == 0 && (wi == 0 || wi == 4) -> bs(Blocks.SUSPICIOUS_GRAVEL)
+                else -> mountainStone(b, r)
+            }
+            val p = BlockPos(f.x(0, wi), y, f.z(0, wi))
+            b.put(p, st)
+            if (st.`is`(Blocks.SUSPICIOUS_GRAVEL)) b.after += { level ->
+                (level.getBlockEntity(p) as? BrushableBlockEntity)?.setLootTable(BuiltInLootTables.TRAIL_RUINS_ARCHAEOLOGY_COMMON, p.asLong())
+            }
+        }
+        b.spot(BlockPos(f.x(0, 2), top + 1, f.z(0, 2)), "fossil_wall")
+        return b.ok
+    }
+
+    /** A pond with palms round it (lights: a lantern under each palm's leaves). */
+    private fun oasis(b: Build, site: Site, lights: Boolean): Boolean {
+        val level = b.level
+        val palms = listOf(4 to 0, -2 to 4, -3 to -3)
+        if (lights) {
+            // a lantern at the foot of each palm (leaves can't hold one up)
+            for ((dx, dz) in palms) {
+                val x = site.x + dx
+                val z = site.z + dz
+                if (!level.getBlockState(BlockPos(x, b.ctx.target(x, z) + 1, z)).`is`(Blocks.JUNGLE_LOG)) continue
+                for (d in HORIZONTAL) {
+                    val g = b.dry(x + d.stepX, z + d.stepZ) ?: continue
+                    if (b.put(BlockPos(x + d.stepX, g + 1, z + d.stepZ), lantern(), optional = true)) break
+                }
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        // the pond: its water level with the lowest ground in it, dug at most a block down
+        val pond = ArrayList<Pair<Int, Int>>()
+        val rim = ArrayList<Pair<Int, Int>>()
+        for (dx in -4..4) for (dz in -4..4) {
+            val d2 = dx * dx + dz * dz
+            if (d2 <= 6) pond += dx to dz else if (d2 <= 12) rim += dx to dz
+        }
+        var low = Int.MAX_VALUE
+        val tops = HashMap<Pair<Int, Int>, Int>()
+        for (c in pond + rim) {
+            val g = b.dry(site.x + c.first, site.z + c.second) ?: return false
+            tops[c] = g
+            if (c in pond) low = minOf(low, g)
+        }
+        for (c in pond) if (tops[c]!! > low + 1) return false
+        for (c in rim) if (tops[c]!! < low || tops[c]!! > low + 2) return false
+        for (c in pond) {
+            val x = site.x + c.first
+            val z = site.z + c.second
+            val g = tops[c]!!
+            if (!b.canPut(BlockPos(x, g + 1, z))) return false
+            for (y in low + 1..g) b.ground(BlockPos(x, y, z), Blocks.AIR.defaultBlockState())
+            b.ground(BlockPos(x, low, z), bs(Blocks.WATER))
+            // deeper in the middle (only where it wasn't dug, so it's never more than two under the land)
+            if (c.first * c.first + c.second * c.second <= 2 && g == low) b.ground(BlockPos(x, low - 1, z), bs(Blocks.WATER))
+        }
+        // held in: the rim's ground at the water's level, the ground under it
+        for (c in pond) {
+            val x = site.x + c.first
+            val z = site.z + c.second
+            val under = level.getBlockState(BlockPos(x, if (c.first * c.first + c.second * c.second <= 2 && tops[c] == low) low - 2 else low - 1, z))
+            if (!BiomeDresser.isNatural(under) || !under.fluidState.isEmpty) return false
+        }
+        // palms: a trunk, and fronds drooping at their tips
+        for ((dx, dz) in palms) {
+            val x = site.x + dx
+            val z = site.z + dz
+            val g = b.dry(x, z) ?: return false
+            val h = 5
+            for (y in 1..h) b.put(BlockPos(x, g + y, z), bs(Blocks.JUNGLE_LOG))
+            val crown = BlockPos(x, g + h + 1, z)
+            b.put(crown, leaves(Blocks.JUNGLE_LEAVES))
+            b.put(crown.above(), leaves(Blocks.JUNGLE_LEAVES))
+            for (d in HORIZONTAL) {
+                b.put(crown.relative(d), leaves(Blocks.JUNGLE_LEAVES))
+                b.put(crown.relative(d, 2), leaves(Blocks.JUNGLE_LEAVES))
+                b.put(crown.relative(d, 2).below(), leaves(Blocks.JUNGLE_LEAVES))
+            }
+            for ((ox, oz) in listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)) b.put(crown.offset(ox, 0, oz), leaves(Blocks.JUNGLE_LEAVES), optional = true)
+        }
+        // reeds and lily pads at the water's edge
+        var reeds = 0
+        for (c in rim) {
+            if (reeds >= 3) break
+            val x = site.x + c.first
+            val z = site.z + c.second
+            if (tops[c] != low) continue
+            val ground = level.getBlockState(BlockPos(x, low, z))
+            if (!ground.`is`(BlockTags.SAND) && !ground.`is`(BlockTags.DIRT)) continue
+            if (HORIZONTAL.none { d -> (c.first + d.stepX to c.second + d.stepZ) in pond }) continue
+            val p = BlockPos(x, low, z)
+            if ((1..3).all { b.canPut(p.above(it)) }) { for (h in 1..3) b.put(p.above(h), bs(Blocks.SUGAR_CANE)); reeds++ }
+        }
+        b.put(BlockPos(site.x + 1, low + 1, site.z), bs(Blocks.LILY_PAD), optional = true)
+        b.spot(BlockPos(site.x + 2, low, site.z), "oasis")
+        return b.ok
+    }
+
+    /** Lava pools in the rock and steam vents (campfires sunk in the ground, smoking high). */
+    private fun lavaField(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val f = Frame(site.x, site.z, site.dir)
+        val g = b.dry(site.x, site.z) ?: return false
+        val pool = ArrayList<BlockPos>()
+        for (a in 0..1) for (wi in 0..1) {
+            val x = f.x(a, wi)
+            val z = f.z(a, wi)
+            if (b.dry(x, z) != g) return false
+            pool += BlockPos(x, g, z)
+        }
+        val small = BlockPos(f.x(4, 2), g, f.z(4, 2))
+        if (b.dry(small.x, small.z) != g) return false
+        if (!lavaHeld(b, pool) || !lavaHeld(b, listOf(small))) return false
+        for (p in pool) b.ground(p, bs(Blocks.LAVA))
+        b.ground(small, bs(Blocks.LAVA))
+        // vents: away from the lava
+        var vents = 0
+        for ((a, wi) in listOf(-5 to -2, 1 to -6, 9 to -2, -5 to 4)) {
+            if (vents >= 2) break
+            val x = f.x(a, wi)
+            val z = f.z(a, wi)
+            val vg = b.dry(x, z) ?: continue
+            val p = BlockPos(x, vg, z)
+            if (!b.canPut(p.above()) || !b.canPut(p.above(2))) continue
+            val under = b.level.getBlockState(p.below())
+            if (!BiomeDresser.isNatural(under) || !under.fluidState.isEmpty) continue
+            b.ground(p, bs(Blocks.CAMPFIRE).setValue(BlockStateProperties.LIT, true).setValue(BlockStateProperties.SIGNAL_FIRE, true))
+            b.ground(p.below(), bs(Blocks.HAY_BLOCK))
+            b.spot(p, "steam_vent")
+            vents++
+        }
+        if (vents < 2) return false
+        b.spot(pool[0], "lava_pool")
+        return b.ok && lavaSafe(b, pool + small)
+    }
+
+    /** A small pond frozen over, far from any warm light. */
+    private fun frozenPond(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val level = b.level
+        val cells = ArrayList<Pair<Int, Int>>()
+        val rim = ArrayList<Pair<Int, Int>>()
+        for (dx in -3..3) for (dz in -3..3) {
+            val d2 = dx * dx + dz * dz
+            if (d2 <= 5) cells += dx to dz else if (d2 <= 10) rim += dx to dz
+        }
+        val tops = HashMap<Pair<Int, Int>, Int>()
+        var low = Int.MAX_VALUE
+        for (c in cells + rim) {
+            val x = site.x + c.first
+            val z = site.z + c.second
+            val g = b.dry(x, z) ?: return false
+            if (!b.ctx.cold(x, z)) return false
+            tops[c] = g
+            if (c in cells) low = minOf(low, g)
+        }
+        for (c in cells) if (tops[c]!! > low + 1) return false
+        for (c in rim) if (tops[c]!! < low || tops[c]!! > low + 2) return false
+        for (c in cells) {
+            val x = site.x + c.first
+            val z = site.z + c.second
+            val g = tops[c]!!
+            if (!b.canPut(BlockPos(x, g + 1, z))) return false
+            for (y in low + 1..g) b.ground(BlockPos(x, y, z), Blocks.AIR.defaultBlockState())
+            b.ground(BlockPos(x, low, z), bs(Blocks.ICE))
+            val deep = c.first * c.first + c.second * c.second <= 2 && g == low
+            if (deep) b.ground(BlockPos(x, low - 1, z), bs(Blocks.WATER))
+            val under = level.getBlockState(BlockPos(x, if (deep) low - 2 else low - 1, z))
+            if (!BiomeDresser.isNatural(under) || !under.fluidState.isEmpty) return false
+        }
+        b.spot(BlockPos(site.x + 1, low, site.z), "frozen_pond")
+        return b.ok
+    }
+
+    /** A lane of blue ice to slide down, with curbs of packed ice. */
+    private fun iceSlide(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val f = Frame(site.x, site.z, site.dir)
+        val g = b.dry(site.x, site.z) ?: return false
+        for (a in 0..9) for (wi in 0..1) {
+            if (b.dry(f.x(a, wi), f.z(a, wi)) != g) return false
+            b.ground(BlockPos(f.x(a, wi), g, f.z(a, wi)), bs(Blocks.BLUE_ICE))
+            if (!b.canPut(BlockPos(f.x(a, wi), g + 1, f.z(a, wi)))) return false
+        }
+        for (a in 0..9) for (wi in listOf(-1, 2)) {
+            val cg = b.dry(f.x(a, wi), f.z(a, wi)) ?: return false
+            if (abs(cg - g) > 1) return false
+            b.put(BlockPos(f.x(a, wi), cg + 1, f.z(a, wi)), bs(Blocks.PACKED_ICE))
+        }
+        // a snowy step to start from
+        for (wi in 0..1) {
+            val sg = b.dry(f.x(-1, wi), f.z(-1, wi)) ?: return false
+            if (sg != g) return false
+            b.put(BlockPos(f.x(-1, wi), g + 1, f.z(-1, wi)), bs(Blocks.SNOW_BLOCK))
+        }
+        b.spot(BlockPos(f.x(1, 0), g, f.z(1, 0)), "ice_slide")
+        return b.ok
+    }
+
+    /** Two ribs of a giant skeleton arching over a pair of nests (lights: lanterns hanging under the arch). */
+    private fun boneArch(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        var top = Int.MIN_VALUE
+        var low = Int.MAX_VALUE
+        val ground = HashMap<Pair<Int, Int>, Int>()
+        for (a in -4..4) for (wi in -2..2) {
+            val g = (if (lights) b.ctx.target(f.x(a, wi), f.z(a, wi)) else b.dry(f.x(a, wi), f.z(a, wi))) ?: return false
+            ground[a to wi] = g
+            top = maxOf(top, g)
+            low = minOf(low, g)
+        }
+        if (top - low > 1) return false
+        val y0 = top
+        if (lights) {
+            for (a in listOf(-1, 1)) for (wi in listOf(-2, 2)) {
+                val p = BlockPos(f.x(a, wi), y0 + 5, f.z(a, wi))
+                if (b.state(p.above()).`is`(Blocks.BONE_BLOCK)) b.put(p, lantern(hanging = true), optional = true)
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        val along = site.dir.axis
+        val across = site.dir.clockWise.axis
+        for (wi in listOf(-2, 2)) {
+            for (a in listOf(-4, 4)) for (y in ground[a to wi]!! + 1..y0 + 5) b.put(BlockPos(f.x(a, wi), y, f.z(a, wi)), axis(Blocks.BONE_BLOCK, Direction.Axis.Y))
+            for (a in listOf(-3, 3)) { b.put(BlockPos(f.x(a, wi), y0 + 5, f.z(a, wi)), axis(Blocks.BONE_BLOCK, along)); b.put(BlockPos(f.x(a, wi), y0 + 6, f.z(a, wi)), axis(Blocks.BONE_BLOCK, along)) }
+            for (a in -2..2) b.put(BlockPos(f.x(a, wi), y0 + 6, f.z(a, wi)), axis(Blocks.BONE_BLOCK, along))
+        }
+        // the spine joining the ribs
+        for (wi in -1..1) b.put(BlockPos(f.x(0, wi), y0 + 6, f.z(0, wi)), axis(Blocks.BONE_BLOCK, across))
+        // nests: rings of hay round a hollow of coarse dirt
+        for (c in listOf(-2, 2)) {
+            for (a in c - 1..c + 1) for (wi in -1..1) {
+                val g = ground[a to wi]!!
+                if (a == c && wi == 0) { b.ground(BlockPos(f.x(a, wi), g, f.z(a, wi)), bs(Blocks.COARSE_DIRT)); continue }
+                b.put(BlockPos(f.x(a, wi), g + 1, f.z(a, wi)), bs(Blocks.HAY_BLOCK))
+            }
+            b.spot(BlockPos(f.x(c, 0), ground[c to 0]!!, f.z(c, 0)), "dragon_nest")
+        }
+        return b.ok
+    }
+
+    /** A fenced graveyard: two rows of headstones with candles, mounds before them (lights: soul lanterns on its corners). */
+    private fun graveyard(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        val ground = HashMap<Pair<Int, Int>, Int>()
+        var top = Int.MIN_VALUE
+        var low = Int.MAX_VALUE
+        for (a in -4..4) for (wi in -3..3) {
+            val g = (if (lights) b.ctx.target(f.x(a, wi), f.z(a, wi)) else b.dry(f.x(a, wi), f.z(a, wi))) ?: return false
+            ground[a to wi] = g
+            top = maxOf(top, g); low = minOf(low, g)
+        }
+        if (top - low > 1) return false
+        if (lights) {
+            for (a in listOf(-4, 4)) for (wi in listOf(-3, 3)) {
+                val p = BlockPos(f.x(a, wi), ground[a to wi]!! + 2, f.z(a, wi))
+                if (b.state(p.below()).block is FenceBlock) b.put(p, lantern(soul = true), optional = true)
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        val r = Random(site.x * 7L + site.z)
+        val fence = bs(wood(b).fence)
+        for (a in -4..4) for (wi in -3..3) {
+            if (abs(a) != 4 && abs(wi) != 3) continue
+            if (a == -4 && wi == 0) continue // the way in
+            b.put(BlockPos(f.x(a, wi), ground[a to wi]!! + 1, f.z(a, wi)), fence)
+        }
+        val mound = bs(if (b.look() == 3) Blocks.SOUL_SOIL else Blocks.COARSE_DIRT)
+        for (a in listOf(-2, 0, 2)) for ((stone, front) in listOf(2 to 1, -2 to -1)) {
+            val sp = BlockPos(f.x(a, stone), ground[a to stone]!! + 1, f.z(a, stone))
+            b.put(sp, bs(r.pick(Blocks.CRACKED_STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS)))
+            b.put(sp.above(), candle(if (r.nextBoolean()) Blocks.CANDLE else Blocks.WHITE_CANDLE, 1 + r.nextInt(3)))
+            b.ground(BlockPos(f.x(a, front), ground[a to front]!!, f.z(a, front)), mound)
+        }
+        for ((a, wi) in listOf(3 to 2, -3 to -2)) b.put(BlockPos(f.x(a, wi), ground[a to wi]!! + 1, f.z(a, wi)), bs(Blocks.COBWEB), optional = true)
+        b.spot(BlockPos(f.x(0, 2), ground[0 to 2]!! + 1, f.z(0, 2)), "graveyard")
+        return b.ok
+    }
+
+    /** A boardwalk between two giant mushrooms (lights: shroomlights under the caps, lanterns on the posts). */
+    private fun boardwalk(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        val ground = HashMap<Pair<Int, Int>, Int>()
+        for (a in 0..10) for (wi in -1..2) {
+            val g = (if (lights) b.ctx.target(f.x(a, wi), f.z(a, wi)) else b.dry(f.x(a, wi), f.z(a, wi))) ?: return false
+            ground[a to wi] = g
+        }
+        if (ground.values.max() - ground.values.min() > 1) return false
+        val red = Triple(3, -4, Blocks.RED_MUSHROOM_BLOCK)
+        val brown = Triple(8, 5, Blocks.BROWN_MUSHROOM_BLOCK)
+        val posts = (0..10 step 3).flatMap { a -> listOf(a to -1, a to 2) }
+        if (lights) {
+            for ((a, wi, _) in listOf(red, brown)) {
+                val g = b.ctx.target(f.x(a, wi), f.z(a, wi))
+                val stem = (1..10).map { BlockPos(f.x(a, wi), g + it, f.z(a, wi)) }.lastOrNull { b.level.getBlockState(it).`is`(Blocks.MUSHROOM_STEM) } ?: continue
+                for (d in HORIZONTAL.take(2)) b.put(stem.relative(d), bs(Blocks.SHROOMLIGHT), optional = true)
+            }
+            for ((a, wi) in posts) {
+                val p = BlockPos(f.x(a, wi), ground[a to wi]!! + 2, f.z(a, wi))
+                if (b.state(p.below()).block is FenceBlock) b.put(p, lantern(), optional = true)
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        val w = wood(b)
+        for (a in 0..10) for (wi in 0..1) b.put(BlockPos(f.x(a, wi), ground[a to wi]!! + 1, f.z(a, wi)), bs(w.slab))
+        for ((a, wi) in posts) b.put(BlockPos(f.x(a, wi), ground[a to wi]!! + 1, f.z(a, wi)), bs(w.fence))
+        // the giant mushrooms (their caps keep off the path)
+        b.minRoute = 1.5
+        for ((a, wi, cap) in listOf(red, brown)) {
+            val x = f.x(a, wi)
+            val z = f.z(a, wi)
+            val g = b.dry(x, z) ?: return false
+            val h = 5
+            for (y in 1..h) b.put(BlockPos(x, g + y, z), bs(Blocks.MUSHROOM_STEM))
+            if (cap == Blocks.RED_MUSHROOM_BLOCK) {
+                for (dx in -2..2) for (dz in -2..2) if (abs(dx) != 2 || abs(dz) != 2) b.put(BlockPos(x + dx, g + h + 1, z + dz), bs(cap))
+                for (dx in -2..2) for (dz in -2..2) {
+                    if (maxOf(abs(dx), abs(dz)) != 2 || abs(dx) == 2 && abs(dz) == 2) continue
+                    b.put(BlockPos(x + dx, g + h, z + dz), bs(cap)); b.put(BlockPos(x + dx, g + h - 1, z + dz), bs(cap))
+                }
+            } else {
+                for (dx in -3..3) for (dz in -3..3) {
+                    if (abs(dx) == 3 && abs(dz) == 3) continue
+                    b.put(BlockPos(x + dx, g + h + 1, z + dz), bs(cap))
+                }
+            }
+        }
+        b.spot(BlockPos(f.x(5, 0), ground[5 to 0]!! + 1, f.z(5, 0)), "boardwalk")
+        return b.ok
+    }
+
+    /** A hedge garden with a tea table and four chairs (lights: rods of light along the hedge and over the way in). */
+    private fun teaParty(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        val ground = HashMap<Pair<Int, Int>, Int>()
+        var top = Int.MIN_VALUE
+        var low = Int.MAX_VALUE
+        for (a in -3..3) for (wi in -3..3) {
+            val g = (if (lights) b.ctx.target(f.x(a, wi), f.z(a, wi)) else b.dry(f.x(a, wi), f.z(a, wi))) ?: return false
+            ground[a to wi] = g
+            top = maxOf(top, g); low = minOf(low, g)
+        }
+        if (top - low > 1) return false
+        val hedge = { r: Random -> if (b.look() == 0) leaves(Blocks.CHERRY_LEAVES) else leaves(if (r.nextInt(3) == 0) Blocks.FLOWERING_AZALEA_LEAVES else Blocks.AZALEA_LEAVES) }
+        val r = Random(site.x * 5L + site.z)
+        val ring = ArrayList<Pair<Int, Int>>()
+        for (a in -3..3) for (wi in -3..3) if (abs(a) == 3 || abs(wi) == 3) ring += a to wi
+        if (lights) {
+            for ((i, c) in ring.withIndex()) {
+                if (i % 3 != 0 || c.first == -3 && abs(c.second) <= 1) continue
+                val p = BlockPos(f.x(c.first, c.second), ground[c]!! + 3, f.z(c.first, c.second))
+                // little rods of light along the hedge (candles and lanterns can't stand on leaves)
+                if (b.state(p.below()).`is`(BlockTags.LEAVES)) b.put(p, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.UP), optional = true)
+            }
+            val arch = BlockPos(f.x(-3, 0), ground[-3 to 0]!! + 2, f.z(-3, 0))
+            if (b.state(arch.above()).`is`(BlockTags.LEAVES)) b.put(arch, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.DOWN), optional = true)
+            return b.plan.isNotEmpty() && b.ok
+        }
+        for (c in ring) {
+            val g = ground[c]!!
+            val gate = c.first == -3 && c.second == 0
+            for (y in 1..2) if (!gate) b.put(BlockPos(f.x(c.first, c.second), g + y, f.z(c.first, c.second)), hedge(r))
+        }
+        // an arch of hedge over the way in (on level ground, so it rests on the hedge either side)
+        if (ground[-3 to -1] != ground[-3 to 0] || ground[-3 to 1] != ground[-3 to 0]) return false
+        for (wi in -1..1) b.put(BlockPos(f.x(-3, wi), ground[-3 to 0]!! + 3, f.z(-3, wi)), hedge(r))
+        val w = wood(b)
+        val table = BlockPos(f.x(0, 0), ground[0 to 0]!! + 1, f.z(0, 0))
+        b.put(table, bs(w.fence))
+        b.put(table.above(), bs(Blocks.WHITE_CARPET))
+        val side = site.dir.clockWise
+        for ((da, dw, back) in listOf(Triple(1, 0, site.dir), Triple(-1, 0, site.dir.opposite), Triple(0, 1, side), Triple(0, -1, side.opposite))) {
+            val p = BlockPos(f.x(da, dw), ground[da to dw]!! + 1, f.z(da, dw))
+            b.put(p, facing(w.stairs, back))
+        }
+        b.spot(table, "tea_party")
+        return b.ok
+    }
+
+    /** Two pylons with cables between them; Electric types light their bulbs (lights: lanterns under the arms, bulbs for good). */
+    private fun pylons(b: Build, site: Site, lights: Boolean): Boolean {
+        val f = Frame(site.x, site.z, site.dir)
+        val ga = (if (lights) b.ctx.target(f.x(0, 0), f.z(0, 0)) else b.dry(f.x(0, 0), f.z(0, 0))) ?: return false
+        val gb = (if (lights) b.ctx.target(f.x(7, 0), f.z(7, 0)) else b.dry(f.x(7, 0), f.z(7, 0))) ?: return false
+        if (abs(ga - gb) > 2) return false
+        val arm = maxOf(ga, gb) + 7
+        if (lights) {
+            for (a in listOf(0, 7)) for (wi in listOf(-2, 2)) {
+                val p = BlockPos(f.x(a, wi), arm - 1, f.z(a, wi))
+                if (b.state(p.above()).`is`(Blocks.IRON_BARS)) b.put(p, lantern(hanging = true), optional = true)
+            }
+            return b.plan.isNotEmpty() && b.ok
+        }
+        b.minRoute = 1.5
+        for ((a, g) in listOf(0 to ga, 7 to gb)) {
+            val x = f.x(a, 0)
+            val z = f.z(a, 0)
+            b.put(BlockPos(x, g + 1, z), bs(Blocks.POLISHED_ANDESITE))
+            for (y in g + 2..arm) b.put(BlockPos(x, y, z), bs(Blocks.IRON_BARS))
+            for (wi in listOf(-2, -1, 1, 2)) b.put(BlockPos(f.x(a, wi), arm, f.z(a, wi)), bs(Blocks.IRON_BARS))
+            b.put(BlockPos(x, arm + 1, z), bs(Blocks.WAXED_COPPER_BULB).setValue(BlockStateProperties.LIT, false))
+            b.put(BlockPos(x, arm + 2, z), bs(Blocks.LIGHTNING_ROD).setValue(BlockStateProperties.FACING, Direction.UP))
+            // nothing under the arms but air (room for the lanterns later)
+            for (wi in listOf(-2, 2)) if (!b.canPut(BlockPos(f.x(a, wi), arm - 1, f.z(a, wi)))) return false
+        }
+        // the cables
+        for (a in 1..6) for (wi in listOf(-2, 2)) b.put(BlockPos(f.x(a, wi), arm, f.z(a, wi)), axis(Blocks.CHAIN, site.dir.axis))
+        b.spot(BlockPos(f.x(0, 0), ga + 1, f.z(0, 0)), "pylon")
+        return b.ok
+    }
+}
