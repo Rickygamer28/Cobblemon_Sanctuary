@@ -133,6 +133,8 @@ object Dens {
         }
         if (s.props.keys.any { BlockPos.of(it).let { p -> abs(p.x - x) <= R + 3 && abs(p.z - z) <= R + 3 } }) return false
         if (s.berrySpots.any { BlockPos.of(it).let { p -> abs(p.x - x) <= R + 2 && abs(p.z - z) <= R + 2 } }) return false
+        // nor over what the Valley Heart added to the habitat
+        if (HabitatUpgrades.near(s, x, z, R + 3)) return false
         return true
     }
 

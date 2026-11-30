@@ -237,6 +237,10 @@ class Sanctuary(
     val decor: MutableMap<Long, String> = linkedMapOf()
     /** Habitats whose route already got its decorations. */
     val decorDone: MutableSet<String> = linkedSetOf()
+    /** What the Valley Heart added to the habitats themselves (details, features, lights), by key. */
+    val habitatPieces: MutableMap<String, com.rickygamer28.sanctuary.world.HabitatUpgrades.Piece> = linkedMapOf()
+    /** (Worked out from [habitatPieces] when needed; not saved.) */
+    var habitatCache: Any? = null
     /** The valley's guardian (a legendary of the owner's), and when it was named. */
     var guardian: java.util.UUID? = null
     var guardianSetAt: Long = 0L
@@ -324,6 +328,10 @@ class Sanctuary(
         decor.clear()
         decorDone.clear()
         litLandmarks.clear()
+        // (the habitats' pieces stay listed: once the valley stands again each is checked, and what the rebuild
+        // took away is cleared up and built again)
+        com.rickygamer28.sanctuary.world.HabitatUpgrades.forget(id)
+        habitatCache = null
         com.rickygamer28.sanctuary.world.TownBuildings.rebuildAll(this)
         needsCheck = true
         generationDirty = true
@@ -392,6 +400,7 @@ class Sanctuary(
         t.putLongArray("DecorPos", decor.keys.toLongArray())
         t.put("DecorKind", ListTag().also { l -> decor.values.forEach { l.add(StringTag.valueOf(it)) } })
         t.put("DecorDone", ListTag().also { l -> decorDone.forEach { l.add(StringTag.valueOf(it)) } })
+        t.put("HabitatPieces", CompoundTag().also { c -> habitatPieces.forEach { (k, v) -> c.put(k, v.save()) } })
         t.put("LitLandmarks", ListTag().also { l -> litLandmarks.forEach { l.add(StringTag.valueOf(it)) } })
         t.put("Stats", CompoundTag().also { c -> stats.forEach { (k, v) -> c.putInt(k, v) } })
         t.put("BasketOff", ListTag().also { l -> basketOff.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
@@ -534,6 +543,7 @@ class Sanctuary(
                 for (i in dp.indices) if (i < dk.size) s.decor[dp[i]] = dk.getString(i)
             }
             t.getList("DecorDone", Tag.TAG_STRING.toInt()).forEach { s.decorDone += it.asString }
+            t.getCompound("HabitatPieces").let { c -> c.allKeys.forEach { k -> com.rickygamer28.sanctuary.world.HabitatUpgrades.Piece.load(c.getCompound(k))?.let { s.habitatPieces[k] = it } } }
             t.getList("LitLandmarks", Tag.TAG_STRING.toInt()).forEach { s.litLandmarks += it.asString }
             t.getCompound("Stats").let { c -> c.allKeys.forEach { k -> s.stats[k] = c.getInt(k) } }
             t.getList("Claimed", Tag.TAG_STRING.toInt()).forEach { s.claimed += it.asString }
