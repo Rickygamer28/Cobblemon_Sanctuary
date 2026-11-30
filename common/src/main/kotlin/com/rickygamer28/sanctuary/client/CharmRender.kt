@@ -60,10 +60,11 @@ object CharmRender {
         humanoid.body.translateAndRotate(pose)
         // the chain starts at the neck and the heart hangs on the upper chest, just in front of it (or of the chestplate)
         val armour = !entity.getItemBySlot(EquipmentSlot.CHEST).isEmpty
-        pose.translate(0.0, 0.1, if (armour) -0.205 else -0.14)
+        // (the item is drawn a block wide times the scale: at 0.3 its top row of pixels, where the chain starts, is at the neck)
+        pose.translate(0.0, 0.14, if (armour) -0.205 else -0.14)
         // upright (the model's space is upside down), and small
         pose.mulPose(Axis.ZP.rotationDegrees(180f))
-        pose.scale(0.42f, 0.42f, 0.42f)
+        pose.scale(0.3f, 0.3f, 0.3f)
         Minecraft.getInstance().itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), 0)
         pose.popPose()
     }
