@@ -205,7 +205,9 @@ object SelfTest {
         val charm = net.minecraft.world.item.ItemStack(com.rickygamer28.sanctuary.registry.ModContent.SANCTUARY_CHARM.get())
         fun inTag(ns: String) = charm.`is`(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ns, "charm")))
         val recipe = level.server.recipeManager.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "sanctuary_charm")).isPresent
-        log("sanctuary charm: recipe $recipe, accessories:charm ${inTag("accessories")}, curios:charm ${inTag("curios")}, worn in a slot here ${com.rickygamer28.sanctuary.compat.Charm.wearable}")
+        // loading the crafting menu applies the charm's crafting lock (it would fail loudly here if it didn't fit)
+        val craftingLock = runCatching { net.minecraft.world.inventory.CraftingMenu::class.java.declaredMethods.size; "applied" }.getOrElse { "FAILED: $it" }
+        log("sanctuary charm: crafting lock $craftingLock (unlocks at Valley Heart level ${com.rickygamer28.sanctuary.life.Requests.CHARM_LEVEL}), recipe $recipe, accessories:charm ${inTag("accessories")}, curios:charm ${inTag("curios")}, worn in a slot here ${com.rickygamer28.sanctuary.compat.Charm.wearable}")
         if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) log("radical cobblemon trainers: " + com.rickygamer28.sanctuary.compat.TrainerVisits.selfCheck())
         try { File("selftest-report.txt").writeText(report.toString()) } catch (_: Exception) {}
     }

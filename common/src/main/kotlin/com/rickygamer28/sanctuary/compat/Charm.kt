@@ -19,6 +19,20 @@ object Charm {
     /** Whether it goes in an accessory slot here (otherwise it works from the inventory). */
     val wearable: Boolean get() = (accessories || curios) && !broken
 
+    /**
+     * Whether [result] is the charm and [player] can't craft it yet: it unlocks when one of their sanctuaries reaches
+     * Valley Heart level [com.rickygamer28.sanctuary.life.Requests.CHARM_LEVEL] (always in creative). Tells them so.
+     */
+    fun lockedFor(player: net.minecraft.server.level.ServerPlayer, result: net.minecraft.world.item.ItemStack): Boolean {
+        if (!result.`is`(ModContent.SANCTUARY_CHARM.get()) || player.isCreative) return false
+        val level = com.rickygamer28.sanctuary.life.Requests.CHARM_LEVEL
+        val unlocked = runCatching {
+            com.rickygamer28.sanctuary.data.SanctuaryData.get(player.server).forMember(player.uuid).any { com.rickygamer28.sanctuary.life.Requests.level(it) >= level }
+        }.getOrDefault(true)
+        if (!unlocked) player.displayClientMessage(net.minecraft.network.chat.Component.literal("The Sanctuary Charm can be crafted from Valley Heart level $level.").withStyle(net.minecraft.ChatFormatting.RED), true)
+        return !unlocked
+    }
+
     fun has(player: Player): Boolean {
         val item = ModContent.SANCTUARY_CHARM.get()
         if (wearable) {

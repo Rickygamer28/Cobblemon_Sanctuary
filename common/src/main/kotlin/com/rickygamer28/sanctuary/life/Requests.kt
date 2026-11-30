@@ -65,7 +65,7 @@ object Requests {
         Level(8, "Decorated Routes", "Benches, flower posts and signposts appear along the routes."),
         Level(15, "Lit Landmarks", "Lantern posts go up around every landmark."),
         Level(25, "An Even Bigger Basket", "The basket grows to 81 slots, with twice the room for each thing, and residents gather more often."),
-        Level(40, "Grateful Gifts", "Residents you've helped bring you gifts twice as often."),
+        Level(40, "Grateful Gifts", "Residents you've helped bring you gifts twice as often, and you can craft the Sanctuary Charm (wild visitors trust you faster)."),
         Level(60, "The Biggest Basket", "The basket grows to 108 slots, with three times the room for each thing, and more finds every trip."),
         Level(85, "New Looks", "Every habitat and the town get a fourth look to choose on the Region tab."),
         Level(100, "Basket Link", "Craft a Basket Link: place it anywhere, even in the overworld, to open the basket from there, and hoppers under it can pull the items out."),
@@ -82,6 +82,8 @@ object Requests {
     const val DECOR_LEVEL = 2
     const val LIGHTS_LEVEL = 3
     const val GIFTS_LEVEL = 5
+    /** The Sanctuary Charm can be crafted (with Grateful Gifts). */
+    const val CHARM_LEVEL = 5
     const val LOOKS_LEVEL = 7
     const val LINK_LEVEL = 8
     const val BLOOM_LEVEL = 13

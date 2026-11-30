@@ -25,6 +25,7 @@ fun viewerInfo(): List<Pair<() -> Item, List<String>>> = listOf(
     { ModContent.WHISTLE.get() } to listOf("Calls a resident to you (pick it in the Sanctuary screen)."),
     { ModContent.SANCTUARY_CHARM.get() } to listOf(
         "Wild visitors trust you half as fast again: petting and berries count for more.",
+        "It can be crafted once one of your sanctuaries reaches Valley Heart level 5 (Grateful Gifts).",
         "With Accessories or Curios, wear it in your charm slot. Without them, keep it anywhere in your inventory.",
     ),
     { ModContent.HUB_BELL_ITEM.get() } to listOf("Ring it and every resident gathers in the town for a while."),

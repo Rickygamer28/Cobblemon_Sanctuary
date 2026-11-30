@@ -4,7 +4,8 @@
   "package": "com.rickygamer28.sanctuary.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "NoStructuresMixin"
+    "NoStructuresMixin",
+    "CharmCraftMixin"
   ],
   "injectors": {
     "defaultRequire": 1
