@@ -36,6 +36,22 @@ object CharmRender {
             .onFailure { CobblemonSanctuary.LOGGER.warn("The Sanctuary Charm won't show with Curios: {}", it.toString()) }
     }
 
+    private var checked = false
+
+    /**
+     * Called every client tick: once in a world (the game's models are loaded by then, which other mods' renderers
+     * need), makes sure Accessories and Curios have the charm's renderer in their lists.
+     */
+    fun tick() {
+        if (checked || Minecraft.getInstance().level == null) return
+        checked = true
+        val p = Platform.current
+        if (p.isModLoaded("accessories")) runCatching { AccessoriesCharm.ensureLoaded() }
+            .onFailure { CobblemonSanctuary.LOGGER.warn("Couldn't add the Sanctuary Charm to Accessories' renderers: {}", it.toString()) }
+        if (p.isModLoaded("curios")) runCatching { CuriosCharm.ensureLoaded() }
+            .onFailure { CobblemonSanctuary.LOGGER.warn("Couldn't add the Sanctuary Charm to Curios' renderers: {}", it.toString()) }
+    }
+
     /** Draws [stack] on [entity]'s chest; [model] is the entity's model (the pose is the model's own space). */
     fun draw(stack: ItemStack, entity: LivingEntity, model: Any?, pose: PoseStack, buffers: MultiBufferSource, light: Int) {
         val humanoid = model as? HumanoidModel<*> ?: return
@@ -57,8 +73,12 @@ object CharmRender {
 private object AccessoriesCharm : AccessoryRenderer {
     fun register() {
         AccessoriesRendererRegistry.registerRenderer(ModContent.SANCTUARY_CHARM.get()) { this }
-        // Accessories only uses the renderers it had when it last loaded its list: load it again so the charm is in it
-        AccessoriesRendererRegistry.onReload()
+    }
+
+    /** Accessories only uses the renderers it had when it last loaded its list: if the charm missed it, load it again. */
+    fun ensureLoaded() {
+        val id = AccessoriesRendererRegistry.getRendererId(ModContent.SANCTUARY_CHARM.get())
+        if (AccessoriesRendererRegistry.getRenderer(id) == null) AccessoriesRendererRegistry.onReload()
     }
 
     override fun <M : LivingEntity> render(
@@ -71,8 +91,11 @@ private object AccessoriesCharm : AccessoryRenderer {
 private object CuriosCharm : ICurioRenderer {
     fun register() {
         CuriosRendererRegistry.register(ModContent.SANCTUARY_CHARM.get()) { this }
-        // Curios only uses the renderers it had when it last loaded its list: load it again so the charm is in it
-        CuriosRendererRegistry.load()
+    }
+
+    /** Curios only uses the renderers it had when it last loaded its list: if the charm missed it, load it again. */
+    fun ensureLoaded() {
+        if (CuriosRendererRegistry.getRenderer(ModContent.SANCTUARY_CHARM.get()).isEmpty) CuriosRendererRegistry.load()
     }
 
     override fun <T : LivingEntity, M : EntityModel<T>> render(

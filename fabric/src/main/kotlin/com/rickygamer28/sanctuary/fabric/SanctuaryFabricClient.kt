@@ -25,7 +25,7 @@ object SanctuaryFabricClient : ClientModInitializer {
             ctx.client().execute { com.rickygamer28.sanctuary.client.ClientHomes.onHomes(payload.tag) }
         }
         MenuScreens.register(ModContent.BASKET_MENU.get()) { menu: BasketMenu, inv: Inventory, title: Component -> BasketScreen(menu, inv, title) }
-        ClientTickEvents.END_CLIENT_TICK.register { NoRain.tick(); Atmosphere.tick() }
+        ClientTickEvents.END_CLIENT_TICK.register { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick() }
         WorldRenderEvents.LAST.register { PhotoMode.frame() }
     }
 }

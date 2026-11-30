@@ -24,7 +24,7 @@ object NeoForgeClient {
         modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent::class.java) { e ->
             e.enqueueWork { com.rickygamer28.sanctuary.client.CharmRender.register() }
         }
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick() }
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick() }
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post::class.java) { PhotoMode.frame() }
     }
 }
