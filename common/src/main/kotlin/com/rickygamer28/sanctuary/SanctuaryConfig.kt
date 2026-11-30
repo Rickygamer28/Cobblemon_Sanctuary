@@ -138,8 +138,15 @@ object SanctuaryConfig {
         .comment("Chance that a resident with a Mega Evolution Mega Evolves during a play-fight (needs Mega Showdown).")
         .defineInRange("megaChance", 0.35, 0.0, 1.0)
 
-    val megaMinSeconds: ModConfigSpec.IntValue = builder.defineInRange("megaMinSeconds", 30, 1, 3600)
-    val megaMaxSeconds: ModConfigSpec.IntValue = builder.defineInRange("megaMaxSeconds", 300, 1, 3600)
+    val megaMinSeconds: ModConfigSpec.IntValue = builder
+        .comment("Shortest time (seconds) a resident stays Mega Evolved or in another form after a play-fight.")
+        .defineInRange("megaMinSeconds", 20, 1, 3600)
+    val megaMaxSeconds: ModConfigSpec.IntValue = builder
+        .comment("Longest time (seconds) a resident stays Mega Evolved or in another form (a random time between the two).")
+        .defineInRange("megaMaxSeconds", 180, 1, 3600)
+    val formDefaults: ModConfigSpec.BooleanValue = builder
+        .comment("Internal: the 1.33 form times (20 to 180 seconds, were 30 to 300) have been applied to this world's settings.")
+        .define("formDefaults", false)
 
     val basketEnabled: ModConfigSpec.BooleanValue = builder
         .comment("Residents bring their Cobblemon drops, berries and apricorns to a Gathering Basket placed in the valley.")

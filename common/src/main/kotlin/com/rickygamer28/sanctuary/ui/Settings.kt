@@ -23,6 +23,8 @@ object Settings {
         Setting("Mega & forms", "Other form changes", C.formsEnabled),
         Setting("Mega & forms", "Needs the stone held", C.megaNeedsStone),
         Setting("Mega & forms", "Chance in a play-fight", C.megaChance, 0.0, 1.0, 0.05),
+        Setting("Mega & forms", "Shortest time in a form (s)", C.megaMinSeconds, 5.0, 600.0, 5.0),
+        Setting("Mega & forms", "Longest time in a form (s)", C.megaMaxSeconds, 5.0, 600.0, 5.0),
         Setting("Families", "Eggs", C.eggsEnabled),
         Setting("Families", "Egg chance", C.eggChance, 0.0, 1.0, 0.05),
         Setting("Families", "Closeness for a family", C.familyFriendship, 0.0, 100.0, 5.0),

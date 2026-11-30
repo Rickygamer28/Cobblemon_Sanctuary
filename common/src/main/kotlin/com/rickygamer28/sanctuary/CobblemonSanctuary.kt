@@ -49,6 +49,13 @@ object CobblemonSanctuary {
                 SanctuaryConfig.bondsDefaults.set(true)
                 SanctuaryConfig.bondsDefaults.save()
             }
+            // the shorter form times, for worlds still on the old ones
+            if (!SanctuaryConfig.formDefaults.get()) {
+                if (SanctuaryConfig.megaMinSeconds.get() == 30) SanctuaryConfig.megaMinSeconds.set(20)
+                if (SanctuaryConfig.megaMaxSeconds.get() == 300) SanctuaryConfig.megaMaxSeconds.set(180)
+                SanctuaryConfig.formDefaults.set(true)
+                SanctuaryConfig.formDefaults.save()
+            }
         }
     }
     fun dataReloaded() = com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
@@ -93,7 +100,7 @@ object CobblemonSanctuary {
             val sp = player as? ServerPlayer ?: return null
             return if (com.rickygamer28.sanctuary.life.Visitors.interact(sp, target, stack.`is`(ModContent.JOURNAL.get()))) InteractionResult.SUCCESS else null
         }
-        if (!stack.`is`(ModContent.JOURNAL.get())) return null
+        if (!stack.`is`(ModContent.JOURNAL.get())) return residentPage(player, target, stack)
         val tethering = target.tethering as? SanctuaryTethering ?: return null
         val sp = player as? ServerPlayer ?: return InteractionResult.SUCCESS
         val found = Sanctuaries.find(sp.server, tethering.sanctuaryId)
@@ -102,6 +109,23 @@ object CobblemonSanctuary {
             return InteractionResult.SUCCESS
         }
         Interactions.act(sp, target.pokemon.uuid, "menu", null)
+        return InteractionResult.SUCCESS
+    }
+
+    private val lastPage = HashMap<UUID, Long>()
+
+    /** Right-click a resident with an empty hand (not sneaking): its page in the Sanctuary screen. */
+    private fun residentPage(player: Player, target: PokemonEntity, stack: ItemStack): InteractionResult? {
+        if (!stack.isEmpty || player.isShiftKeyDown) return null
+        val sp = player as? ServerPlayer ?: return null
+        val tethering = target.tethering as? SanctuaryTethering ?: return null
+        val found = Sanctuaries.find(sp.server, tethering.sanctuaryId) ?: return null
+        if (!found.second.isMember(sp.uuid)) return null
+        // once per click (the game asks for each hand)
+        val now = sp.serverLevel().gameTime
+        if (now - (lastPage[sp.uuid] ?: -100L) < 5) return InteractionResult.SUCCESS
+        lastPage[sp.uuid] = now
+        com.rickygamer28.sanctuary.ui.Guis.openResident(sp, found.second, target.pokemon.uuid)
         return InteractionResult.SUCCESS
     }
 
