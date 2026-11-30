@@ -139,11 +139,13 @@ object Requests {
         }
         if ((now / 20L + (s.id.hashCode() and 63)) % 30L != 0L) return
         // old requests are given up on; requests from residents who left go
-        val gone = s.requests.filter { now - it.created > LIFETIME || rosterOf(rt, it.pokemon) == null }
+        // (one away on an expedition still waits: it's coming back)
+        val gone = s.requests.filter { now - it.created > LIFETIME || rosterOf(rt, it.pokemon) == null && rt.away.none { a -> a.pokemon.uuid == it.pokemon } }
         for (r in gone) {
             s.requests.remove(r)
             if (now - r.created > LIFETIME) s.logEvent("${nameOf(rt, r.pokemon, r.name)} stopped waiting for ${what(s, rt, r)}.")
         }
+        if (gone.isNotEmpty()) Sanctuaries.data(level).setDirty()
         if (!SanctuaryConfig.requestsEnabled.get() || s.requests.size >= SanctuaryConfig.requestMax.get() || rt.roster.isEmpty()) return
         val every = SanctuaryConfig.requestMinutes.get().coerceAtLeast(1) * 60L * 20L
         val last = lastAsked.getOrPut(s.id) { now - every / 2 }

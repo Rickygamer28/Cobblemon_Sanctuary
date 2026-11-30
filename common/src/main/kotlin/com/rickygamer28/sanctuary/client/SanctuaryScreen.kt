@@ -907,7 +907,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         text(g, back, x + 5, y + 3, SUB)
         hit(x, y, bw, 14) { goTab("goals") }
         text(g, "★ The Valley's Guardian", x + bw + 10, y + 3, GOLD, true)
-        text(g, fit("It watches over the valley from the Guardian's Rise at dawn and dusk. Residents of its types grow fond of their trainers faster, and its habitat glows softly.", w), x, y + 20, SUB)
+        text(g, fit("It watches over the valley from the Guardian's Rise, and residents gather to it at dawn and dusk. Residents of its types grow fond of their trainers faster, and its habitat glows softly.", w), x, y + 20, SUB)
         val top = y + 36
         if (!data.getBoolean("gUnlocked")) {
             text(g, "A guardian can be chosen at Valley Heart level ${data.getInt("gLevel")} (the Golden Heart).", x, top + 4, DIM)
@@ -1758,7 +1758,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 val hover = over(mx, my, bx, cy + 3, bw, 12) && my in gy until gy + gh
                 box(g, bx, cy + 3, bw, 12, if (hover) CARD_HOVER else 0xFF3A2F18.toInt())
                 g.drawCenteredString(font, label, bx + bw / 2, cy + 5, GOLD)
-                if (hover) tooltip = listOf(Component.literal("Name one of your legendaries the valley's guardian"), Component.literal("It watches from the Guardian's Rise at dawn and dusk").withStyle(net.minecraft.ChatFormatting.GRAY))
+                if (hover) tooltip = listOf(Component.literal("Name one of your legendaries the valley's guardian"), Component.literal("It watches over the valley from the Guardian's Rise").withStyle(net.minecraft.ChatFormatting.GRAY))
                 if (cy >= gy) hit(bx, cy + 3, bw, 12) { goTab("guardian") }
             }
             val frac = if (next < 0) 1.0 else (pts - prev).toDouble() / (next - prev).coerceAtLeast(1)

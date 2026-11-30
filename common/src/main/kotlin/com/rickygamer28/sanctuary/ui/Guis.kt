@@ -650,7 +650,10 @@ object ScreenActions {
                 refresh("members")
             }
             "kick" -> {
-                if (ownerOnly() && pokemon != null) Sanctuaries.removeMember(s, pokemon)?.let { say(player, "$it no longer lives here.", ChatFormatting.YELLOW) }
+                if (ownerOnly() && pokemon != null) Sanctuaries.removeMember(s, pokemon)?.let {
+                    Sanctuaries.data(level).setDirty()
+                    say(player, "$it no longer lives here.", ChatFormatting.YELLOW)
+                }
                 SanctuaryGuis.send(player, s, "members")
             }
             "leave" -> { if (!owner) Sanctuaries.leave(player, s); SanctuaryGuis.close(player) }

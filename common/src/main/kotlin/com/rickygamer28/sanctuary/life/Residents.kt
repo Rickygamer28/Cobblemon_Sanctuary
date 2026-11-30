@@ -185,6 +185,7 @@ object Residents {
         Evolving.tick(level, s, rt, now)
         if (players.isEmpty()) {
             despawnAll(rt)
+            Visitors.hideAll(s)
             rt.hadPlayers = false
             AwayLife.tick(level, s, rt, now)
             return

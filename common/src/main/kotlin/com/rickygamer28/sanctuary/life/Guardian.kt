@@ -20,8 +20,8 @@ import java.util.UUID
 
 /**
  * The valley's guardian (Golden Heart): the owner names one of their legendary or mythical Pokémon. It gets the
- * Guardian's Rise by the town, comes out there at dawn and at dusk to watch over the valley while residents gather
- * and bow, and residents that share one of its types grow fond of their trainers faster.
+ * Guardian's Rise by the town, stays out there watching over the valley (at dawn and dusk residents gather and
+ * bow to it), and residents that share one of its types grow fond of their trainers faster.
  */
 object Guardian {
     private val LEGEND = setOf("legendary", "mythical")
@@ -95,7 +95,7 @@ object Guardian {
         s.guardian = id
         s.guardianSetAt = level.gameTime
         s.logEvent("${pk.getDisplayName(false).string} is now the valley's guardian!")
-        player.sendSystemMessage(Component.literal("★ ${pk.getDisplayName(false).string} is now the valley's guardian! It watches from the Guardian's Rise at dawn and dusk.").withStyle(ChatFormatting.GOLD))
+        player.sendSystemMessage(Component.literal("★ ${pk.getDisplayName(false).string} is now the valley's guardian! It stays on the Guardian's Rise, and at dawn and dusk the residents gather to it.").withStyle(ChatFormatting.GOLD))
         // the Rise takes its colours
         TownBuildings.restyle(s, "rise")
         Sanctuaries.data(level).setDirty()

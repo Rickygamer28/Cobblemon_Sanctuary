@@ -98,7 +98,7 @@ object CobblemonSanctuary {
         if (target !is PokemonEntity) return null
         if (com.rickygamer28.sanctuary.life.Visitors.isVisitor(target)) {
             val sp = player as? ServerPlayer ?: return null
-            return if (com.rickygamer28.sanctuary.life.Visitors.interact(sp, target, stack.`is`(ModContent.JOURNAL.get()))) InteractionResult.SUCCESS else null
+            return if (com.rickygamer28.sanctuary.life.Visitors.interact(sp, target, stack)) InteractionResult.SUCCESS else null
         }
         if (!stack.`is`(ModContent.JOURNAL.get())) return residentPage(player, target, stack)
         val tethering = target.tethering as? SanctuaryTethering ?: return null
@@ -147,12 +147,22 @@ object CobblemonSanctuary {
     fun allowJoin(entity: Entity, level: Level): Boolean {
         if (level !is ServerLevel) return true
         if (entity !is PokemonEntity) {
-            if (!isOutsideTrainer(entity) || !SanctuaryDimension.isSanctuary(level) || !SanctuaryConfig.blockTrainerSpawns.get()) return true
+            if (!isOutsideTrainer(entity) || !SanctuaryDimension.isSanctuary(level)) return true
             // a trainer the sanctuary invited to visit the town comes in
             if (com.rickygamer28.sanctuary.compat.TrainerVisits.placing) return true
+            // a visiting trainer loaded again (its chunk was unloaded): still visiting, unless the visit is over (the
+            // server stopped during it, say: nothing would send it home)
+            if (entity.tags.contains(com.rickygamer28.sanctuary.compat.TrainerVisits.TAG)) {
+                if (com.rickygamer28.sanctuary.compat.TrainerVisits.rejoin(entity)) return true
+                com.rickygamer28.sanctuary.compat.TrainerVisits.turnedAway(entity)
+                return false
+            }
+            if (!SanctuaryConfig.blockTrainerSpawns.get()) return true
             com.rickygamer28.sanctuary.compat.TrainerVisits.turnedAway(entity)
             return false
         }
+        // a visitor saved with its chunk (from before this was handled): the sanctuary brings its visitors out itself
+        if (entity.tags.contains(com.rickygamer28.sanctuary.life.Visitors.TAG) && !com.rickygamer28.sanctuary.life.Visitors.spawning) return false
         val tethering = entity.tethering
         if (tethering == null) {
             return !(SanctuaryDimension.isSanctuary(level) && SanctuaryConfig.blockWildSpawns.get() &&

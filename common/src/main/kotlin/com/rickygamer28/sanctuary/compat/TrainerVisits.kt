@@ -42,6 +42,13 @@ object TrainerVisits {
     private val visits = HashMap<UUID, Visit>()
     private val nextAt = HashMap<UUID, Long>()
 
+    /** A visiting trainer's entity loaded again (its chunk was unloaded and loaded): true if its visit is still on. */
+    fun rejoin(entity: Entity): Boolean {
+        val visit = visits.values.firstOrNull { it.mob.uuid == entity.uuid } ?: return false
+        visits.entries.first { it.value === visit }.let { (id, v) -> visits[id] = Visit(entity, v.name, v.until) }
+        return true
+    }
+
     /** An RCT trainer was kept out of a sanctuary: RCT still counts it, so it's removed properly next tick. */
     fun turnedAway(entity: Entity) { synchronized(turnedAway) { turnedAway += entity } }
 

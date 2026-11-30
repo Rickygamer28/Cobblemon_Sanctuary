@@ -49,6 +49,15 @@ object Visitors {
 
     fun isVisitor(e: PokemonEntity) = e.tags.contains(TAG)
 
+    /** True while a visitor is being put in the world (an old one loaded back from a saved chunk isn't let in). */
+    @Volatile var spawning = false
+        private set
+
+    /** Everyone left: the visitors go out of sight too (they come back out when someone's near again). */
+    fun hideAll(s: Sanctuary) {
+        for (v in s.visitors) out.remove(v.id)?.let { if (!it.isRemoved) it.discard() }
+    }
+
     /** The visit [e] is out for, if it's one of [s]'s visitors. */
     fun find(s: Sanctuary, e: PokemonEntity): Visitor? = s.visitors.firstOrNull { out[it.id] === e }
 
@@ -115,7 +124,7 @@ object Visitors {
                 }
             } else if (v.need == "hungry" && level.random.nextInt(4) == 0) level.sendParticles(ParticleTypes.SMOKE, e.x, e.y + e.bbHeight + 0.2, e.z, 1, 0.1, 0.0, 0.1, 0.0)
             val company = rt.live.values.count { it.entity.distanceToSqr(e) < 100.0 }
-            if (company >= 2 && level.random.nextInt(4) == 0) v.trust = (v.trust + 1).coerceAtMost(100)
+            if (company >= 2 && level.random.nextInt(4) == 0 && v.trust < 100) { v.trust++; Sanctuaries.data(level).setDirty() }
         }
     }
 
@@ -216,18 +225,19 @@ object Visitors {
         e.addTag(TAG)
         e.setPersistenceRequired()
         e.moveTo(pos.x + 0.5, pos.y.toDouble(), pos.z + 0.5, level.random.nextFloat() * 360f, 0f)
-        return if (level.addFreshEntity(e)) e else null
+        spawning = true
+        try { return if (level.addFreshEntity(e)) e else null } finally { spawning = false }
     }
 
     /** Someone right-clicked a visitor: a berry feeds it, the Journal pets it (or asks it to stay, once it trusts you). */
-    fun interact(player: ServerPlayer, e: PokemonEntity, journal: Boolean): Boolean {
+    fun interact(player: ServerPlayer, e: PokemonEntity, hand: net.minecraft.world.item.ItemStack): Boolean {
+        val journal = hand.`is`(com.rickygamer28.sanctuary.registry.ModContent.JOURNAL.get())
         val level = player.serverLevel()
         val s = Sanctuaries.at(level, e.blockPosition()) ?: return false
         val v = s.visitors.firstOrNull { out[it.id] === e } ?: return false
         if (!s.isMember(player.uuid)) return true
         val n = e.pokemon.species.translatedName.string
         val now = level.gameTime
-        val hand = player.mainHandItem
         when {
             !journal && hand.`is`(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon", "berries"))) -> {
                 if (!player.isCreative) hand.shrink(1)

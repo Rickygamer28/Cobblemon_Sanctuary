@@ -71,9 +71,11 @@ class IncubatorBlock(properties: Properties) : Block(properties), EntityBlock {
             when {
                 be.egg.isEmpty -> say(player, "Put a Pokémon Egg in to keep it warm.", ChatFormatting.GRAY)
                 player.isShiftKeyDown -> {
+                    // (asked before it comes out: afterwards the Incubator is empty)
+                    val ready = be.isCobbreeding() && be.minutesLeft() == 0
                     val egg = be.takeOut()
                     if (!player.inventory.add(egg)) player.drop(egg, false)
-                    say(player, if (be.isCobbreeding() && be.minutesLeft() == 0) "You took the egg out. It's about to hatch!" else "You took the egg out. Its progress is kept.", ChatFormatting.GRAY)
+                    say(player, if (ready) "You took the egg out. It's about to hatch!" else "You took the egg out. Its progress is kept.", ChatFormatting.GRAY)
                 }
                 be.isCobbreeding() && be.minutesLeft() == 0 -> say(player, "This egg is ready! Sneak + right-click to take it out and it hatches in your arms.", ChatFormatting.GOLD)
                 be.isCobbreeding() -> say(player, "Warming: about ${be.minutesLeft()} min until it's ready. Sneak + right-click to take it out.", ChatFormatting.GOLD)
