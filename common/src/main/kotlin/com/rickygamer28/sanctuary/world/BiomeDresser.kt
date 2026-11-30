@@ -159,8 +159,7 @@ object BiomeDresser {
             val st = level.getBlockState(p)
             if (st.isAir || ValleyBlocks.isMods(st)) continue
             if (mine != null && p.asLong() in mine) continue
-            // the ground: shaped next (coral goes with the water; natural rock the Valley Heart set on the land goes too)
-            if (isNatural(st) && st.fluidState.isEmpty && !isCoral(st) && !HabitatUpgrades.standsOnLand(s, p)) continue
+            if (isNatural(st) && st.fluidState.isEmpty && !isCoral(st)) continue // the ground: shaped next (coral goes with the water)
             ValleyBlocks.remove(level, p)
             n++
         }
@@ -2275,8 +2274,7 @@ object BiomeDresser {
                 }
             }
             c.cliff -> {}
-            // fossil ribs half buried in the sand (on level sand only: over a dip they'd hang in the air)
-            c.grid(37, 1) && c.roomy(8) && (0..4).all { i -> targetHeight(c.s, c.x + i, c.z, ZoneLayout.HABITATS) == c.y && targetHeight(c.s, c.x + i, c.z - 1, ZoneLayout.HABITATS) == c.y } -> {
+            c.grid(37, 1) && c.roomy(8) -> { // fossil ribs half buried in the sand
                 for (i in 0..4) {
                     c.at(c.above.east(i), b(Blocks.BONE_BLOCK).setValue(RotatedPillarBlock.AXIS, Direction.Axis.X))
                     if (i % 2 == 0) { c.at(c.above.east(i).north(), b(Blocks.BONE_BLOCK)); c.at(c.above.east(i).north().above(), b(Blocks.BONE_BLOCK)) }

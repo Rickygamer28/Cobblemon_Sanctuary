@@ -75,9 +75,7 @@ object SelfTest {
         if (busy) idleSince = -1L else if (idleSince < 0) idleSince = now
         val timedOut = now - stageStart > MAX_STAGE_TICKS
         // finished: nothing building, cleaned up, and a minute for dens and landmarks to go up
-        // (and the Valley Heart's pieces in the habitats up, or a few minutes more for them)
-        val settled = idleSince >= 0 && now - idleSince > 20L * 60 &&
-            (!com.rickygamer28.sanctuary.world.HabitatUpgrades.busy(sanctuary) || now - idleSince > 20L * 240)
+        val settled = idleSince >= 0 && now - idleSince > 20L * 60
         if (!settled && !timedOut) return
         val secs = (now - stageStart) / 20.0
         when (stage) {
@@ -216,9 +214,7 @@ object SelfTest {
 
     private val DECOR_ROCK = setOf(Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.PACKED_ICE, Blocks.BASALT, Blocks.POLISHED_ANDESITE,
         Blocks.SMOOTH_STONE, Blocks.BONE_BLOCK, Blocks.CALCITE, Blocks.AMETHYST_BLOCK, Blocks.STONE, Blocks.ANDESITE, Blocks.WEATHERED_COPPER,
-        Blocks.EXPOSED_COPPER, Blocks.RAW_IRON_BLOCK, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SNOW_BLOCK,
-        // (the ruined plateaus' broken pillars)
-        Blocks.STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS) +
+        Blocks.EXPOSED_COPPER, Blocks.RAW_IRON_BLOCK, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SNOW_BLOCK) +
         // (the custom types' outcrops and spires)
         com.rickygamer28.sanctuary.world.CustomTypes.DECOR
 
@@ -366,21 +362,18 @@ object SelfTest {
             val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
             now[BlockPos.asLong(x, 0, z)] = "$top " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(BlockPos(x, top, z)).block).path +
                 "/" + (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1)
-            // the ground: the highest natural block, not counting plants, leaves, logs and decorations (nor the
-            // Valley Heart's pieces: they're checked on their own, and the ground under them is checked here)
-            val upgraded = com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, x, z)
-            fun piece(yy: Int) = upgraded && com.rickygamer28.sanctuary.world.HabitatUpgrades.isPiece(s, BlockPos(x, yy, z))
+            // the ground: the highest natural block, not counting plants, leaves, logs and decorations
             var ground = top
             while (ground > level.minBuildHeight) {
                 val st = level.getBlockState(BlockPos(x, ground, z))
-                if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty && !piece(ground)) break
+                if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty) break
                 ground--
             }
             val cave = Caves.at(s, x, z)
             // an open cave mouth is dug down to the cave floor (a roofed one keeps its ground)
             val expected = if (cave != null && cave.mouth && target - cave.ceil < 4) cave.floor - 1 else target
             // decorations standing on the ground (boulders, spikes, pylons, basalt columns) aren't ground
-            val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.let { bl ->
+            val decorOnly = ground > target && (target + 1..ground).map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.let { bl ->
                 bl.all { it in DECOR_ROCK } && bl.any { it !in PLAIN_ROCK } }
             val diff = if (decorOnly) 0 else ground - expected
             fun why(): String {
@@ -396,13 +389,12 @@ object SelfTest {
             // water where the ground is under the water line
             if (target < water && cave == null) {
                 val st = level.getBlockState(BlockPos(x, water, z))
-                if (!st.`is`(Blocks.WATER) && !st.`is`(Blocks.ICE) && !st.fluidState.isSource && !st.`is`(Blocks.LILY_PAD) && !piece(water)) find("missing water").add(s, x, water, z, "zone ${hit.zone} has ${st.block.name.string}")
+                if (!st.`is`(Blocks.WATER) && !st.`is`(Blocks.ICE) && !st.fluidState.isSource && !st.`is`(Blocks.LILY_PAD)) find("missing water").add(s, x, water, z, "zone ${hit.zone} has ${st.block.name.string}")
             }
             // water standing above the water line with air beside it (it would spill)
-            // (but for a waterfall's, on purpose)
-            if (!com.rickygamer28.sanctuary.world.HabitatUpgrades.flowColumn(s, x, z)) for (y in water + 1..top) {
+            for (y in water + 1..top) {
                 val p = BlockPos(x, y, z)
-                if (!level.getBlockState(p).`is`(Blocks.WATER) || piece(y)) continue
+                if (!level.getBlockState(p).`is`(Blocks.WATER)) continue
                 if (Direction.Plane.HORIZONTAL.any { level.getBlockState(p.relative(it)).isAir } || level.getBlockState(p.below()).isAir) { find("spilling water").add(s, x, y, z); break }
             }
             // things in the air: the lowest block of each hanging piece (posts, lanterns and logs too)
@@ -412,7 +404,7 @@ object SelfTest {
                 val p = BlockPos(x, y, z)
                 y--
                 val st = level.getBlockState(p)
-                if (st.isAir || !st.fluidState.isEmpty || piece(p.y)) continue
+                if (st.isAir || !st.fluidState.isEmpty) continue
                 if (!level.getBlockState(p.below()).isAir) continue
                 checks++
                 if (st.`is`(BlockTags.LEAVES)) {
@@ -425,12 +417,10 @@ object SelfTest {
             // something standing in a lake that doesn't belong there (a post, a lantern, a log…)
             if (target < water) for (yy in target + 1..water + 3) {
                 val st = level.getBlockState(BlockPos(x, yy, z))
-                if (piece(yy)) continue
                 if (st.isAir || BiomeDresser.isNatural(st) || st.`is`(Blocks.KELP) || st.`is`(Blocks.KELP_PLANT) || st.`is`(Blocks.SEAGRASS) ||
                     st.`is`(Blocks.TALL_SEAGRASS) || st.`is`(Blocks.SEA_PICKLE) || st.`is`(Blocks.LILY_PAD) || st.`is`(BlockTags.CORALS) ||
                     st.`is`(BlockTags.CORAL_BLOCKS) || st.`is`(BlockTags.WALL_CORALS) || st.`is`(Blocks.ICE) || !st.fluidState.isEmpty && st.block == Blocks.WATER) continue
-                // (and the swamp's vines hanging down to the water from its trees, as the cleanup leaves them)
-                if (st.`is`(BlockTags.LEAVES) || st.`is`(Blocks.VINE) || st.`is`(BlockTags.LOGS) && hit.zone != "water") continue
+                if (st.`is`(BlockTags.LEAVES) || st.`is`(BlockTags.LOGS) && hit.zone != "water") continue
                 find("thing standing in the lake").add(s, x, yy, z, st.block.name.string); break
             }
             // a route that climbs in steps (more than a block from one route column to the next)
@@ -460,8 +450,6 @@ object SelfTest {
             }
         }
         caveCheck(level, s, ::find)
-        // the Valley Heart's pieces in the habitats: whole, standing, their water and lava kept in, off the routes
-        log(com.rickygamer28.sanctuary.world.HabitatUpgrades.check(level, s) { name, x, y, z, note -> find(name).add(s, x, y, z, note) })
         // dens: their way in must be open
         var dens = 0
         for (d in Dens.all(s)) {
