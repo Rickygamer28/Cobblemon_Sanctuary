@@ -55,7 +55,11 @@ object CharmRender {
 
 /** Uses Accessories' own classes (only ever loaded when it's installed). */
 private object AccessoriesCharm : AccessoryRenderer {
-    fun register() = AccessoriesRendererRegistry.registerRenderer(ModContent.SANCTUARY_CHARM.get()) { this }
+    fun register() {
+        AccessoriesRendererRegistry.registerRenderer(ModContent.SANCTUARY_CHARM.get()) { this }
+        // Accessories only uses the renderers it had when it last loaded its list: load it again so the charm is in it
+        AccessoriesRendererRegistry.onReload()
+    }
 
     override fun <M : LivingEntity> render(
         stack: ItemStack, reference: SlotReference, matrices: PoseStack, model: EntityModel<M>, multiBufferSource: MultiBufferSource,
@@ -65,7 +69,11 @@ private object AccessoriesCharm : AccessoryRenderer {
 
 /** Uses Curios' own classes (only ever loaded when it's installed). */
 private object CuriosCharm : ICurioRenderer {
-    fun register() = CuriosRendererRegistry.register(ModContent.SANCTUARY_CHARM.get()) { this }
+    fun register() {
+        CuriosRendererRegistry.register(ModContent.SANCTUARY_CHARM.get()) { this }
+        // Curios only uses the renderers it had when it last loaded its list: load it again so the charm is in it
+        CuriosRendererRegistry.load()
+    }
 
     override fun <T : LivingEntity, M : EntityModel<T>> render(
         stack: ItemStack, slotContext: SlotContext, matrixStack: PoseStack, renderLayerParent: RenderLayerParent<T, M>, renderTypeBuffer: MultiBufferSource,
