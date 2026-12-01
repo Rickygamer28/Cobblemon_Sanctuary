@@ -29,13 +29,18 @@ import kotlin.math.sqrt
  */
 object Rivers {
     private const val W = BiomeDresser.WATER_Y
-    /** How far out from their water a river's banks are cut down towards it. */
-    const val BANK = 12.0
+    /** How far out from their water a river's banks are cut down towards it (less in a small valley). */
+    fun bank(s: Sanctuary): Double = (12.0 * s.size.radius / 224.0).coerceIn(7.0, 12.0)
+
+    /** How much the margins shrink in a small valley (1 from a medium one up). */
+    private fun scale(s: Sanctuary): Double = (s.size.radius / 224.0).coerceIn(0.5, 1.0)
     /** The path search: a step along the ring and between distances from the middle, in blocks. */
     private const val DS = 4.0
     private const val DR = 2.0
     private const val INF = 1e18
     private const val TURN = 1.5
+    /** (a path's back-pointer: it rises here) */
+    private const val START: Byte = Byte.MIN_VALUE
     private val MOUNTAINS = listOf("ice", "rock", "dragon", "fire")
 
     /** A river: points every half block from its spring to where it runs into the lake, and its water's half width. */
@@ -154,7 +159,7 @@ object Rivers {
             v = W - 1 - ((depth - 1) * k).roundToInt()
         } else {
             if (onRoute) return h
-            if (r.dist >= r.half + BANK) return h
+            if (r.dist >= r.half + bank(s)) return h
             val slope = 0.7 + 0.6 * Noise.value(s.seed + 7171, x / 11.0, z / 11.0)
             // (here and there the edge is flush with the water: a muddy or sandy shore)
             val flush = r.dist < r.half + 1.0 && Noise.value(s.seed + 7272, x / 7.0, z / 7.0) > 0.62
@@ -268,12 +273,13 @@ object Rivers {
         private val spots = ArrayList<DoubleArray>()
 
         init {
-            val reach = maxHalf + BANK
+            val reach = maxHalf + bank(s)
+            val sc = scale(s)
             // the landmarks' spots (in the middle of every habitat), and anything already standing there
             // (the river stops a few blocks into the lake, so the lake's own only needs its own room)
             for (zone in s.habitats.keys) {
                 val (ax, az) = ZoneLayout.anchor(s, zone)
-                spots += doubleArrayOf(ax + 0.5, az + 0.5, if (zone == "water") Landmarks.RADIUS + 6.0 else reach + Landmarks.RADIUS + 6)
+                spots += doubleArrayOf(ax + 0.5, az + 0.5, if (zone == "water") Landmarks.RADIUS + 6.0 else reach + Landmarks.RADIUS + 6 * sc)
             }
             // the town's buildings that stand out in the meadows (not old spots waiting to be taken down: those go)
             for ((k, v) in s.landmarks) {
@@ -282,7 +288,7 @@ object Rivers {
                 spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + Landmarks.RADIUS + 3)
             }
             // the pockets keep their banks (a pond's water stands above the river's)
-            for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 12.0 else 8.0) + reach)
+            for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 12.0 else 8.0) * sc + reach)
         }
 
         fun at(x: Double, z: Double): Boolean {
@@ -329,7 +335,7 @@ object Rivers {
         // the distance out it likes best: over half way from the town to the landmarks (so it runs through the
         // habitats, and their routes cross it between the town and their landmark)
         val anchors = s.habitats.keys.map { ZoneLayout.anchor(s, it) }.map { (ax, az) -> sqrt((ax + 0.5 - cx) * (ax + 0.5 - cx) + (az + 0.5 - cz) * (az + 0.5 - cz)) }
-        val rMin = s.size.hubRadius + 18.0
+        val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
         val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * 0.62
         val rivers = ArrayList<River>()
         for ((n, dir) in listOf(1, -1).withIndex()) {
@@ -349,8 +355,9 @@ object Rivers {
         }
         // each column near a river: how far from it, and which river point is nearest
         val cols = HashMap<Long, Long>()
+        val bank = bank(s)
         for ((ri, rv) in rivers.withIndex()) for (i in 0 until rv.size) {
-            val reach = rv.half[i] + BANK
+            val reach = rv.half[i] + bank
             val px = rv.xs[i]
             val pz = rv.zs[i]
             for (x in floor(px - reach).toInt()..ceil(px + reach).toInt()) for (z in floor(pz - reach).toInt()..ceil(pz + reach).toInt()) {
@@ -376,8 +383,8 @@ object Rivers {
     private fun trace(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double, prefer: Double): River? {
         val cx = s.center.x + 0.5
         val cz = s.center.z + 0.5
-        val rMin = s.size.hubRadius + 18.0
-        val rMax = s.size.radius - 28.0
+        val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
+        val rMax = s.size.radius - 18.0 - 10.0 * scale(s)
         if (rMax - rMin < 24) { why["river $salt"] = "valley too small"; return null }
         val rMid = (rMin + rMax) / 2
         val m = ((rMax - rMin) / DR).toInt() + 1
@@ -417,6 +424,9 @@ object Rivers {
                     if (t < best) { best = t; bk = dk }
                 }
                 if (best < INF) { next[j] = best + c; back[i][j] = bk.toByte() }
+                // (in its first stretch it may rise here instead, if the way from further back is blocked or costly:
+                // each step it starts later costs more than one along the way, so it starts back there when it can)
+                if (i < n * 0.4) { val st = c + i * 8.0; if (st < next[j]) { next[j] = st; back[i][j] = START } }
             }
             acc = next
         }
@@ -429,17 +439,23 @@ object Rivers {
         }
         val js = IntArray(n)
         js[n - 1] = j
-        for (i in n - 1 downTo 1) { j -= back[i][j]; js[i - 1] = j }
+        var first = 0
+        for (i in n - 1 downTo 1) {
+            val b = back[i][j]
+            if (b == START) { first = i; break }
+            j -= b
+            js[i - 1] = j
+        }
         // softened a little (the grid's steps), the ends kept
         var rs = DoubleArray(n) { rMin + js[it] * DR }
         repeat(2) {
             val o = rs
-            rs = DoubleArray(n) { i -> if (i == 0 || i == n - 1) o[i] else (o[i - 1] + 2 * o[i] + o[i + 1]) / 4 }
+            rs = DoubleArray(n) { i -> if (i <= first || i == n - 1) o[i] else (o[i - 1] + 2 * o[i] + o[i + 1]) / 4 }
         }
         // points every half block
         val xs = ArrayList<Double>()
         val zs = ArrayList<Double>()
-        for (i in 0 until n - 1) {
+        for (i in first until n - 1) {
             val x0 = cx + cos(theta(i)) * rs[i]
             val z0 = cz + sin(theta(i)) * rs[i]
             val x1 = cx + cos(theta(i + 1)) * rs[i + 1]

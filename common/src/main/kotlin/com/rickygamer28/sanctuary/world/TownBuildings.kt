@@ -219,7 +219,7 @@ object TownBuildings {
             // apart from the landmarks and the other buildings
             if (s.landmarks.values.any { it != Landmarks.NONE && BlockPos.of(it).let { p -> (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < 15 * 15 } }) continue
             // clear of the rivers and their banks (and far enough that the rivers never need to move for it)
-            if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.BANK + half + 14) continue
+            if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 14) continue
             var ok = true
             val heights = ArrayList<Int>()
             var looked = 0

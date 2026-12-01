@@ -167,7 +167,7 @@ object Dens {
         if (center.y < SanctuaryDimension.GROUND_Y) return
         if (!BiomeDresser.isNatural(level.getBlockState(center))) return
         // clear of the rivers and their banks
-        if (Rivers.distance(s, x, z) < Rivers.maxHalf(s) + Rivers.BANK + REACH) return
+        if (Rivers.distance(s, x, z) < Rivers.maxHalf(s) + Rivers.bank(s) + REACH) return
         if (!roomFor(level, s, center, ring)) return
         val random = net.minecraft.util.RandomSource.create(s.seed xor center.asLong())
         val dir = entrance(level, center, random) ?: return
