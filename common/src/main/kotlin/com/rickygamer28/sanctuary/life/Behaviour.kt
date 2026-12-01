@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.rickygamer28.sanctuary.SanctuaryConfig
 import com.rickygamer28.sanctuary.data.Sanctuary
 import com.rickygamer28.sanctuary.world.ZoneLayout
+import com.rickygamer28.sanctuary.world.TypeLogic
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.ai.memory.MemoryModuleType
