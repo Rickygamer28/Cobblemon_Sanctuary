@@ -760,8 +760,12 @@ object Residents {
 
     // ------------------------------------------------------------------ helpers
 
-    /** Where residents on a long walk are ultimately headed (they get there in legs). */
-    private class LongWalk(val pos: BlockPos, val speed: Float, val closeEnough: Int)
+    /** Where residents on a long walk are ultimately headed (they get there in legs), and how it's going. */
+    private class LongWalk(val pos: BlockPos, val speed: Float, val closeEnough: Int, var best: Double) {
+        /** Legs in a row that got it no closer (blocked: a cliff, a lake, trees). */
+        var stalls = 0
+        var legs = 0
+    }
     private val longWalks = HashMap<UUID, LongWalk>()
 
     /** Longer than this, a walk is split into legs. */
@@ -772,7 +776,9 @@ object Residents {
      * stand still and try again, which looks like stuttering (and costs the server time). So far walks over open
      * ground go in legs of about [LEG] blocks; [continueLongWalk] starts the next leg when one is done.
      */
-    fun walkTo(entity: PokemonEntity, pos: BlockPos, speed: Float = 0.4f, closeEnough: Int = 1) {
+    fun walkTo(entity: PokemonEntity, pos: BlockPos, speed: Float = 0.4f, closeEnough: Int = 1) = startWalk(entity, pos, speed, closeEnough, null)
+
+    private fun startWalk(entity: PokemonEntity, pos: BlockPos, speed: Float, closeEnough: Int, going: LongWalk?) {
         val level = entity.level() as? ServerLevel
         val dx = pos.x - entity.x
         val dz = pos.z - entity.z
@@ -780,10 +786,17 @@ object Residents {
         val surfaceTarget = level != null &&
             pos.y >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.x, pos.z) - 2 && !entity.isInWater
         if (level != null && surfaceTarget && dist > LEG + 10) {
-            val lx = (entity.x + dx / dist * LEG).toInt()
-            val lz = (entity.z + dz / dist * LEG).toInt()
+            val walk = going ?: LongWalk(pos, speed, closeEnough, dist)
+            // after a leg that got nowhere, the next one swings off to one side, then the other, wider each time:
+            // a way round whatever is in the way
+            val turn = if (walk.stalls == 0) 0.0 else (if (walk.stalls % 2 == 1) 1.0 else -1.0) * (0.45 + 0.35 * walk.stalls)
+            val ux = dx / dist
+            val uz = dz / dist
+            val lx = (entity.x + (ux * Math.cos(turn) - uz * Math.sin(turn)) * LEG).toInt()
+            val lz = (entity.z + (ux * Math.sin(turn) + uz * Math.cos(turn)) * LEG).toInt()
             if (level.hasChunk(lx shr 4, lz shr 4)) {
-                longWalks[entity.uuid] = LongWalk(pos, speed, closeEnough)
+                walk.legs++
+                longWalks[entity.uuid] = walk
                 entity.brain.setMemory(MemoryModuleType.WALK_TARGET, WalkTarget(surface(level, lx, lz), speed, 3))
                 return
             }
@@ -792,11 +805,21 @@ object Residents {
         entity.brain.setMemory(MemoryModuleType.WALK_TARGET, WalkTarget(pos, speed, closeEnough))
     }
 
-    /** A leg of a long walk is done: on to the next one. True while the resident is on a long walk. */
+    /**
+     * A leg of a long walk is done (or couldn't be walked): on to the next one. True while the resident is on a long
+     * walk. One that keeps getting nowhere gives up, so it goes back to its usual life instead of standing there
+     * trying the same blocked way every second (which also cost the server a path search each time).
+     */
     fun continueLongWalk(entity: PokemonEntity): Boolean {
         val walk = longWalks[entity.uuid] ?: return false
         if (entity.brain.hasMemoryValue(MemoryModuleType.WALK_TARGET)) return true
-        walkTo(entity, walk.pos, walk.speed, walk.closeEnough)
+        val d = sqrt((walk.pos.x - entity.x).let { it * it } + (walk.pos.z - entity.z).let { it * it })
+        if (d < walk.best - 4) { walk.best = d; walk.stalls = 0 } else walk.stalls++
+        if (walk.stalls > 4 || walk.legs > 24) {
+            longWalks.remove(entity.uuid)
+            return false
+        }
+        startWalk(entity, walk.pos, walk.speed, walk.closeEnough, walk)
         return true
     }
 
