@@ -853,6 +853,10 @@ object SanctuaryGenerator {
         if (now % 10L == 0L) BiomePainter.tick(level, s)
         if (now % 40L == 0L) Landmarks.maintain(level, s)
         if (!s.generationDirty && !cursors.containsKey(s.id)) {
+            // once per server start: sweep the finished valley for leftovers (floating bits, stray water…) and for
+            // anything an update changed (a river to dig)
+            // (this used to sit below, where a finished valley never got to it)
+            if (s.needsCheck) { s.needsCheck = false; scheduleCheck(s.id) }
             // the Valley Heart's additions don't wait for the leftover check (it can take a while on a big valley)
             if (now % 40L == 30L) RouteDecor.tick(level, s)
             if (now % 40L == 10L) TownBuildings.tick(level, s)
@@ -869,11 +873,6 @@ object SanctuaryGenerator {
             if (now < retry) return
             retryAt.remove(s.id)
             run { Trace.rebuild("retry after missed columns"); s.generationDirty = true }
-        }
-        // once per server start: sweep the finished valley for leftovers (floating bits, stray water…)
-        if (s.needsCheck && !s.generationDirty && s.id !in cursors) {
-            s.needsCheck = false
-            scheduleCheck(s.id)
         }
         if (s.generationDirty) {
             s.generationDirty = false
