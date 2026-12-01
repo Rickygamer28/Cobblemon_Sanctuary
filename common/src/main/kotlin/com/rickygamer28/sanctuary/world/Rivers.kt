@@ -37,7 +37,6 @@ object Rivers {
     private const val INF = 1e18
     private const val TURN = 1.5
     private val MOUNTAINS = listOf("ice", "rock", "dragon", "fire")
-    private val OFFS = listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1)
 
     /** A river: points every half block from its spring to where it runs into the lake, and its water's half width. */
     class River(val xs: DoubleArray, val zs: DoubleArray, val along: DoubleArray, val half: DoubleArray, val zones: Array<String>) {
@@ -292,9 +291,10 @@ object Rivers {
                 val dz = z - sp[1]
                 if (dx * dx + dz * dz < sp[2] * sp[2]) return true
             }
-            val k = maxHalf + 5
-            for ((ox, oz) in OFFS) {
-                val c = Caves.at(s, floor(x + ox * k).toInt(), floor(z + oz * k).toInt()) ?: continue
+            // (a ring all round, close in and further out, so no passage slips between the points looked at)
+            for (k in listOf(0.0, maxHalf + 2, maxHalf + 7)) for (i in 0 until (if (k == 0.0) 1 else 12)) {
+                val a = i * Math.PI / 6
+                val c = Caves.at(s, floor(x + cos(a) * k).toInt(), floor(z + sin(a) * k).toInt()) ?: continue
                 if (c.mouth || c.ceil > W - 8) return true
             }
             return Caves.apron(s, floor(x).toInt(), floor(z).toInt(), only = null) > 0.0

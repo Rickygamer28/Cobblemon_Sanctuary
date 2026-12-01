@@ -1047,6 +1047,8 @@ object HabitatUpgrades {
             // a bridge goes on its route, in any habitat or meadow (but never on a landmark or a den)
             if (bridge) return !Landmarks.near(s, x, z) && !Dens.covers(s, x, z)
             if (s.meadow.get(idx)) return false
+            // never in a cave's mouth or on the level ground in front of it (the way in stays clear)
+            if (Caves.at(s, x, z)?.mouth == true || Caves.apron(s, x, z, only = null) > 0.2) return false
             val hit = ZoneLayout.locate(s, x, z) ?: return false
             if (hit.zone != zone || hit.edgeDistance < 3) return false
             if (!allowLandmark && Landmarks.near(s, x, z)) return false
