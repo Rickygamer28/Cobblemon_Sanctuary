@@ -65,6 +65,15 @@ object Landmarks {
     /** Cleans up old landmark spots. Runs even while the valley is being built, so old spots never block it. */
     fun maintain(level: ServerLevel, s: Sanctuary) {
         fixVolcano(s)
+        // built before the landmarks were reworked: each is taken down and put up again in its newer form
+        if (s.landmarkStyle < 2) {
+            s.landmarkStyle = 2
+            for ((zone, packed) in s.landmarks.entries.toList()) {
+                if (packed == NONE || TownBuildings.isBuilding(zone)) continue
+                s.landmarks.remove(zone)
+                s.staleLandmarks[zone] = packed
+            }
+        }
         relocate(level, s, ZoneLayout.ring(s))
     }
 

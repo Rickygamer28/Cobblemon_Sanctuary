@@ -106,8 +106,9 @@ object SelfTest {
                 log("== after the rivers came (as in an updated world), finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
                 scan(level, sanctuary)
                 logRivers(sanctuary)
-                // then the update to the newer rivers
+                // then the update to the newer rivers (and the newer landmarks)
                 holdRivers = false
+                sanctuary.landmarkStyle = 1
                 stage = 7
                 stageStart = now
                 idleSince = -1L

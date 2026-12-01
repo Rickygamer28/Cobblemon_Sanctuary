@@ -219,6 +219,8 @@ class Sanctuary(
     var routeStyle: Int = 2
     /** 2: rivers run through more habitats and may meet the lake anywhere along its shore (1: older valleys, redone once). */
     var riverStyle: Int = 2
+    /** 2: the landmarks' newer, more detailed builds, fitted to their slopes (1: older valleys: rebuilt once). */
+    var landmarkStyle: Int = 2
     /** The valley radius the region map was planned for (it's planned again when the valley grows). */
     var planRadius: Int = 0
 
@@ -320,6 +322,7 @@ class Sanctuary(
         caveStyle = 2
         routeStyle = 2
         riverStyle = 2
+        landmarkStyle = 2
         planned = false
         habitats.clear()
         rebuild()
@@ -484,6 +487,7 @@ class Sanctuary(
         t.putInt("CaveStyle", caveStyle)
         t.putInt("RouteStyle", routeStyle)
         t.putInt("RiverStyle", riverStyle)
+        t.putInt("LandmarkStyle", landmarkStyle)
         t.putInt("PlanRadius", planRadius)
         t.put("Habitats", CompoundTag().also { c ->
             habitats.forEach { (k, h) -> c.put(k, CompoundTag().also { e ->
@@ -634,6 +638,7 @@ class Sanctuary(
             s.caveStyle = if (t.contains("CaveStyle")) t.getInt("CaveStyle") else 1
             s.routeStyle = if (t.contains("RouteStyle")) t.getInt("RouteStyle") else 1
             s.riverStyle = if (t.contains("RiverStyle")) t.getInt("RiverStyle") else 1
+            s.landmarkStyle = if (t.contains("LandmarkStyle")) t.getInt("LandmarkStyle") else 1
             s.planRadius = t.getInt("PlanRadius")
             if (t.getInt("Layout") >= LAYOUT_VERSION) {
                 s.planned = t.getBoolean("Planned")
