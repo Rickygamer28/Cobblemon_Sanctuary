@@ -89,7 +89,7 @@ object Rivers {
         var hs = 0L
         for ((z, hb) in s.habitats) hs += (z.hashCode() * 1_000_003L) xor (hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() * 7919L + (hb.along * 3).toLong() * 104_729L)
         k = k * 31 + hs
-        k = k * 31 + s.customPockets.hashCode() + s.customSubs.hashCode() * 7L + s.pocketStyle
+        k = k * 31 + s.customPockets.hashCode() + s.customSubs.hashCode() * 7L + s.pocketStyle + s.routeStyle * 13L
         return k
     }
 

@@ -211,6 +211,8 @@ class Sanctuary(
     var pocketStyle: Int = 2
     /** The caves: 2 = a part under every mountain habitat, all joined; 1 = only under Cave & mountain (older valleys, until a Reshape). */
     var caveStyle: Int = 2
+    /** 2: the routes bend round the cave mouths (1: made before, they ran into them; the ground there is redone once). */
+    var routeStyle: Int = 2
     /** The valley radius the region map was planned for (it's planned again when the valley grows). */
     var planRadius: Int = 0
 
@@ -310,6 +312,7 @@ class Sanctuary(
         noRoomFor.clear()
         pocketStyle = 2
         caveStyle = 2
+        routeStyle = 2
         planned = false
         habitats.clear()
         rebuild()
@@ -472,6 +475,7 @@ class Sanctuary(
         t.putInt("LayoutSalt", layoutSalt)
         t.putInt("PocketStyle", pocketStyle)
         t.putInt("CaveStyle", caveStyle)
+        t.putInt("RouteStyle", routeStyle)
         t.putInt("PlanRadius", planRadius)
         t.put("Habitats", CompoundTag().also { c ->
             habitats.forEach { (k, h) -> c.put(k, CompoundTag().also { e ->
@@ -620,6 +624,7 @@ class Sanctuary(
             s.layoutSalt = t.getInt("LayoutSalt")
             s.pocketStyle = if (t.contains("PocketStyle")) t.getInt("PocketStyle") else 1
             s.caveStyle = if (t.contains("CaveStyle")) t.getInt("CaveStyle") else 1
+            s.routeStyle = if (t.contains("RouteStyle")) t.getInt("RouteStyle") else 1
             s.planRadius = t.getInt("PlanRadius")
             if (t.getInt("Layout") >= LAYOUT_VERSION) {
                 s.planned = t.getBoolean("Planned")

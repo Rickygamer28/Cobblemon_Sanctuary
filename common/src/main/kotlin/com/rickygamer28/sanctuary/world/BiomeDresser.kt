@@ -901,7 +901,7 @@ object BiomeDresser {
     fun beginHeights(s: Sanctuary) {
         // (the habitats' looks shape their ground too)
         var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() + s.looksKey() * 13L +
-            (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (Rivers.enabled(s)) 4 else 0)
+            (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (Rivers.enabled(s)) 4 else 0) + s.routeStyle * 8L
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong()
         if (k != hcKey || s.id != hcFor) { hcKey = k; hcFor = s.id; stamp++ }
         hcOn = true
@@ -957,7 +957,7 @@ object BiomeDresser {
 
     private fun routeProfile(s: Sanctuary, zone: String, ring: List<String>): RouteProfile? {
         var k = s.id.hashCode() * 31L + s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() +
-            s.looksKey() * 13L + s.landmarks.hashCode() * 3L + s.customSubs.hashCode() * 5L + s.customPockets.hashCode() * 11L +
+            s.looksKey() * 13L + s.landmarks.hashCode() * 3L + s.customSubs.hashCode() * 5L + s.customPockets.hashCode() * 11L + s.routeStyle * 17L +
             (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0)
         for ((z, hb) in s.habitats) k = k * 31 + z.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() + (hb.along * 3).toLong()
         if (k != routeProfileKey) { routeProfiles.clear(); routeProfileKey = k }
@@ -1585,8 +1585,85 @@ object BiomeDresser {
     }
 
     /** How far the route bends off its straight line [along] it. */
-    private fun bend(s: Sanctuary, l: RouteLine, along: Double): Double =
+    private fun baseBend(s: Sanctuary, l: RouteLine, along: Double): Double =
         (Noise.value(s.seed + 909 + l.i, along / 26.0, 0.5) - 0.5) * 22 * smooth((along - s.size.hubRadius) / 20.0) * smooth((l.anchorDist - along) / 14.0)
+
+    /** How far the route bends off its straight line [along] it: its own wander, and its detours round cave mouths. */
+    private fun bend(s: Sanctuary, l: RouteLine, along: Double): Double {
+        var b = baseBend(s, l, along)
+        val ds = if (s.routeStyle >= 2) detoursOf(s, l) else emptyList()
+        if (ds.isNotEmpty()) {
+            val fade = smooth((l.anchorDist - along) / 10.0)
+            for (d in ds) {
+                val t = abs(along - d[0]) / d[2]
+                if (t < 1) b += d[1] * smooth(1 - t) * fade
+            }
+        }
+        return b
+    }
+
+    /** A route's detours (where along it, how far aside, over how far), and the mouths they go round. */
+    private class Detours(val key: Long, val byRoute: HashMap<Int, List<DoubleArray>>, val mouths: List<DoubleArray>)
+    private val detourCache = HashMap<java.util.UUID, Detours>()
+
+    /**
+     * The open part of every cave mouth (round it the routes go): its middle and how far it reaches, with room for
+     * the route and its graded banks. Worked out from the map alone (whether the mountain's awake or not), so the
+     * routes don't move when one wakes up.
+     */
+    private fun detours(s: Sanctuary): Detours? {
+        val net = Caves.network(s) ?: return null
+        var k = net.key * 31 + s.center.hashCode() + s.size.hubRadius * 7L
+        for ((z, hb) in s.habitats) k += (z.hashCode() * 1_000_003L) xor (hb.x * 131L + hb.z * 17L)
+        detourCache[s.id]?.let { if (it.key == k) return it }
+        val mouths = ArrayList<DoubleArray>()
+        for (sec in net.sections) for (t in sec.tunnels) {
+            if (t.points.size < 2) continue
+            // a point a fraction of the way in along the tunnel
+            fun at(f: Double): Pair<Double, Double> {
+                var left = t.length * f
+                for (i in 0 until t.points.size - 1) {
+                    val (ax, az) = t.points[i]
+                    val (bx, bz) = t.points[i + 1]
+                    val seg = sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
+                    if (left <= seg || i == t.points.size - 2) { val q = if (seg > 0) (left / seg).coerceIn(0.0, 1.0) else 0.0; return (ax + (bx - ax) * q) to (az + (bz - az) * q) }
+                    left -= seg
+                }
+                return t.points.last()
+            }
+            val (mx, mz) = at(0.07)
+            mouths += doubleArrayOf(mx, mz, t.length * 0.08 + 5.5 + 8.0)
+        }
+        return Detours(k, HashMap(), mouths).also { detourCache[s.id] = it }
+    }
+
+    private fun detoursOf(s: Sanctuary, l: RouteLine): List<DoubleArray> {
+        val d = detours(s) ?: return emptyList()
+        return d.byRoute.getOrPut(l.i) {
+            val out = ArrayList<DoubleArray>()
+            for (m in d.mouths) {
+                val px = m[0] - s.center.x
+                val pz = m[1] - s.center.z
+                val r = m[2]
+                val a = px * l.ux + pz * l.uz
+                if (a < l.start - r || a > l.end) continue
+                val side = px * l.uz - pz * l.ux
+                val gap = baseBend(s, l, a) - side
+                if (abs(gap) >= r) continue
+                // out to the side the route already leans to, clear of the mouth
+                val sign = if (gap >= 0) 1.0 else -1.0
+                out += doubleArrayOf(a, side + sign * r - baseBend(s, l, a), r + 24.0)
+            }
+            out
+        }
+    }
+
+    /** Is (x, z) within [r] blocks of a cave mouth a route goes round? */
+    fun nearMouth(s: Sanctuary, x: Int, z: Int, r: Double): Boolean =
+        detours(s)?.mouths?.any { (it[0] - x) * (it[0] - x) + (it[1] - z) * (it[1] - z) < (r + it[2]) * (r + it[2]) } == true
+
+    /** The cave mouths routes go round (middle x, z and how far they reach). */
+    fun mouths(s: Sanctuary): List<DoubleArray> = detours(s)?.mouths.orEmpty()
 
     fun routeAt(s: Sanctuary, x: Int, z: Int, all: Boolean = false): RouteHit? {
         var best: RouteHit? = null

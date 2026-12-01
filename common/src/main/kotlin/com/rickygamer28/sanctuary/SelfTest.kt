@@ -370,6 +370,8 @@ object SelfTest {
         val seed = System.getProperty("sanctuary.selftest.seed")?.toLongOrNull() ?: 12345L
         val slot = data.nextSlot++
         val sanctuary = Sanctuary(UUID.randomUUID(), UUID(0, 1), "SelfTest", SanctuaryDimension.centerForSlot(slot), size, SanctuaryState.ACTIVE, seed, slot)
+        // (built as an older version would: no rivers, routes straight over the cave mouths; then the update comes)
+        sanctuary.routeStyle = 1
         data.sanctuaries[sanctuary.id] = sanctuary
         plan(sanctuary)
         sanctuary.rebuild()
@@ -540,6 +542,8 @@ object SelfTest {
                 if (st.`is`(BlockTags.LEAVES) || st.`is`(Blocks.VINE) || st.`is`(BlockTags.LOGS) && hit.zone != "water") continue
                 find("thing standing in the lake").add(s, x, yy, z, st.block.name.string); break
             }
+            // a route running into a cave mouth (it should go round)
+            if (BiomeDresser.routeDistance(s, x, z) < 2.0 && cave != null && cave.mouth && s.routeStyle >= 2) find("route into a cave mouth").add(s, x, target, z, "zone ${hit.zone}")
             // a route that climbs in steps (more than a block from one route column to the next)
             if (BiomeDresser.routeDistance(s, x, z) < 1.3 && target >= water + 1) {
                 for (d in Direction.Plane.HORIZONTAL) {

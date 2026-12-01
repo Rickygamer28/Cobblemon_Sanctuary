@@ -862,6 +862,22 @@ object SanctuaryGenerator {
             // anything an update changed (a river to dig)
             // (this used to sit below, where a finished valley never got to it)
             if (s.needsCheck) { s.needsCheck = false; scheduleCheck(s.id) }
+            // made before the routes went round the cave mouths: the ground around each mouth is built again, once
+            if (s.routeStyle < 2 && !com.rickygamer28.sanctuary.SelfTest.riversOff) {
+                s.routeStyle = 2
+                for (m in BiomeDresser.mouths(s)) {
+                    val r = (m[2] + 32).toInt()
+                    for (dx in -r..r) for (dz in -r..r) {
+                        if (dx * dx + dz * dz > r * r) continue
+                        val idx = ColumnOrder.indexOf(m[0].toInt() + dx - s.center.x, m[1].toInt() + dz - s.center.z)
+                        if (idx < 0 || !s.dressed.get(idx)) continue
+                        s.dressed.clear(idx)
+                        s.wipe.set(idx)
+                    }
+                }
+                run { Trace.rebuild("routes round the cave mouths"); s.generationDirty = true }
+                return
+            }
             // the Valley Heart's additions don't wait for the leftover check (it can take a while on a big valley)
             if (now % 40L == 30L) RouteDecor.tick(level, s)
             if (now % 40L == 10L) TownBuildings.tick(level, s)
