@@ -855,8 +855,8 @@ object SanctuaryGenerator {
         // the region map is laid out once the residents are counted: wait for it
         if (!s.planned) return
         val now = level.gameTime
-        if (now % 10L == 0L) BiomePainter.tick(level, s)
-        if (now % 40L == 0L) Landmarks.maintain(level, s)
+        if (now % 10L == 0L) com.rickygamer28.sanctuary.Perf.time("painter") { BiomePainter.tick(level, s) }
+        if (now % 40L == 0L) com.rickygamer28.sanctuary.Perf.time("landmarks.maintain") { Landmarks.maintain(level, s) }
         if (!s.generationDirty && !cursors.containsKey(s.id)) {
             // once per server start: sweep the finished valley for leftovers (floating bits, stray water…) and for
             // anything an update changed (a river to dig)
@@ -879,17 +879,17 @@ object SanctuaryGenerator {
                 return
             }
             // the Valley Heart's additions don't wait for the leftover check (it can take a while on a big valley)
-            if (now % 40L == 30L) RouteDecor.tick(level, s)
-            if (now % 40L == 10L) TownBuildings.tick(level, s)
+            if (now % 40L == 30L) com.rickygamer28.sanctuary.Perf.time("routeDecor") { RouteDecor.tick(level, s) }
+            if (now % 40L == 10L) com.rickygamer28.sanctuary.Perf.time("townBuildings") { TownBuildings.tick(level, s) }
             // the valley is built: check for leftovers, then put up the landmarks of awake biomes
-            if (repair(level, s)) return
+            if (com.rickygamer28.sanctuary.Perf.time("repair") { repair(level, s) }) return
             // what the Valley Heart adds to the habitats: once the valley is built and checked
-            if (now % 40L == 35L) HabitatUpgrades.tick(level, s)
+            if (now % 40L == 35L) com.rickygamer28.sanctuary.Perf.time("habitatUpgrades") { HabitatUpgrades.tick(level, s) }
             repairAgainAt[s.id]?.let { at ->
                 if (now >= at && level.players().isNotEmpty()) { repairAgainAt.remove(s.id); scheduleCheck(s.id) }
             }
-            if (now % 40L == 0L) Landmarks.tick(level, s)
-            if (now % 40L == 20L) Dens.upgrade(level, s)
+            if (now % 40L == 0L) com.rickygamer28.sanctuary.Perf.time("landmarks") { Landmarks.tick(level, s) }
+            if (now % 40L == 20L) com.rickygamer28.sanctuary.Perf.time("dens.upgrade") { Dens.upgrade(level, s) }
             val retry = retryAt[s.id] ?: return
             if (now < retry) return
             retryAt.remove(s.id)

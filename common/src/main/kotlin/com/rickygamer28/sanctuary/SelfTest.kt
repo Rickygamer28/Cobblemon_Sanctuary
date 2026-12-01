@@ -67,7 +67,7 @@ object SelfTest {
         val now = level.gameTime
         val sanctuary = s ?: create(server, level, data, now).also { s = it }
         try {
-            SanctuaryGenerator.tick(level, data, sanctuary)
+            Perf.time("generator (all)") { SanctuaryGenerator.tick(level, data, sanctuary) }
         } catch (e: Exception) {
             log("EXCEPTION in generator: $e")
             CobblemonSanctuary.LOGGER.error("[selftest] generator failed", e)
@@ -471,6 +471,8 @@ object SelfTest {
     }
 
     private fun scan(level: ServerLevel, s: Sanctuary) {
+        log("time spent: ${Perf.report()}")
+        Perf.reset()
         scanLevel = level
         val f = linkedMapOf<String, Finding>()
         fun find(name: String) = f.getOrPut(name) { Finding(name) }
