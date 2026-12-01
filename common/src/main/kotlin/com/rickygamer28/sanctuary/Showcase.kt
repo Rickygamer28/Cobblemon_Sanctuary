@@ -33,15 +33,57 @@ object Showcase {
         CobblemonSanctuary.LOGGER.info("[selftest] {}", line)
     }
 
-    fun tick(server: MinecraftServer, level: ServerLevel) {
+    fun tick(server: MinecraftServer, level: ServerLevel, mode: String) {
         if (done) return
         done = true
         val t0 = System.currentTimeMillis()
-        try { landmarks(level) } catch (e: Throwable) { log("EXCEPTION in showcase: $e"); CobblemonSanctuary.LOGGER.error("[selftest] showcase failed", e) }
+        try { if (mode == "RIVERS") rivers() else landmarks(level) } catch (e: Throwable) { log("EXCEPTION in showcase: $e"); CobblemonSanctuary.LOGGER.error("[selftest] showcase failed", e) }
         log("showcase took ${(System.currentTimeMillis() - t0) / 1000} s")
         File("selftest-report.txt").writeText(report.toString())
         CobblemonSanctuary.LOGGER.info("[selftest] done, report written")
         server.halt(false)
+    }
+
+    // ------------------------------------------------------------------ river plans
+
+    /** Where the rivers go in valleys of each size, for a few seeds (and why one is missing). */
+    private fun rivers() {
+        var slot = 900
+        val seeds = listOf(12345L, 424242L, 987654L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L)
+        for (size in listOf(com.rickygamer28.sanctuary.data.SanctuarySize.HUGE, com.rickygamer28.sanctuary.data.SanctuarySize.LARGE, com.rickygamer28.sanctuary.data.SanctuarySize.MEDIUM))
+            for (seed in seeds) {
+                val s = SelfTest.planFor(size, seed, slot++)
+                val rv = com.rickygamer28.sanctuary.world.Rivers.rivers(s)
+                val around = s.habitats.entries.sortedBy { Math.floorMod((it.value.angle * 1000).toLong(), (2 * Math.PI * 1000).toLong()) }.joinToString(">") { it.key }
+                log("$size seed $seed: ${rv.size} rivers; around: $around")
+                for ((i, r) in rv.withIndex()) {
+                    val seq = ArrayList<String>()
+                    for (z in r.zones) if (seq.lastOrNull() != z) seq += z
+                    log("   river $i: ${r.along.last().toInt()} long through ${seq.joinToString(">")}")
+                }
+                for ((k, v) in com.rickygamer28.sanctuary.world.Rivers.why) log("   $k: $v")
+                com.rickygamer28.sanctuary.world.Rivers.why.clear()
+                if (size == com.rickygamer28.sanctuary.data.SanctuarySize.HUGE && seed in seeds.take(4)) planPicture(s, "selftest-show-rivers-$size-$seed.png")
+            }
+    }
+
+    private fun planPicture(s: com.rickygamer28.sanctuary.data.Sanctuary, file: String) {
+        val r = s.size.radius
+        val n = r // one pixel for every two blocks
+        val img = BufferedImage(n, n, BufferedImage.TYPE_INT_RGB)
+        for (i in 0 until n) for (j in 0 until n) {
+            val x = s.center.x - r + i * 2
+            val z = s.center.z - r + j * 2
+            val hit = com.rickygamer28.sanctuary.world.ZoneLayout.locate(s, x, z)
+            var c = if (hit == null) 0x202020 else (hit.zone.hashCode() and 0x7F7F7F) or 0x404040
+            if (com.rickygamer28.sanctuary.world.Caves.at(s, x, z) != null) c = shade(c, 0.6)
+            if (com.rickygamer28.sanctuary.world.BiomeDresser.routeDistance(s, x, z) < 2.0) c = 0xE0D0A0
+            val h = com.rickygamer28.sanctuary.world.Rivers.at(s, x, z)
+            if (h != null && h.water) c = 0x1E5BFF
+            else if (hit != null && hit.zone == "water" && com.rickygamer28.sanctuary.world.BiomeDresser.targetHeight(s, x, z, com.rickygamer28.sanctuary.world.ZoneLayout.HABITATS) < com.rickygamer28.sanctuary.world.BiomeDresser.WATER_Y) c = 0x5080D0
+            img.setRGB(i, j, c)
+        }
+        ImageIO.write(img, "png", File(file))
     }
 
     // ------------------------------------------------------------------ plots

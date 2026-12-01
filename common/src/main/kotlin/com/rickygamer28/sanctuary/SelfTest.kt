@@ -63,7 +63,7 @@ object SelfTest {
         Trace.tick = server.tickCount.toLong()
         if (!announced) { announced = true; CobblemonSanctuary.LOGGER.info("[selftest] active, size {}, dimension {}", sizeArg, if (level == null) "MISSING" else "ok") }
         if (level == null) return
-        if (sizeArg == "SHOWCASE") { Showcase.tick(server, level); return }
+        if (sizeArg == "SHOWCASE" || sizeArg == "RIVERS") { riversOff = false; Showcase.tick(server, level, sizeArg); return }
         val data = SanctuaryData.get(server)
         val now = level.gameTime
         val sanctuary = s ?: create(server, level, data, now).also { s = it }
@@ -402,6 +402,13 @@ object SelfTest {
         log("around the town: " + sanctuary.habitats.entries.sortedBy { Math.floorMod((it.value.angle * 1000).toLong(), (2 * Math.PI * 1000).toLong()) }.joinToString(" > ") { it.key })
         log("selftest: size $size (radius ${size.radius}), seed $seed, habitats ${sanctuary.habitats.keys}")
         return sanctuary
+    }
+
+    /** A sanctuary laid out as the test's, not built (for the showcase's river plans). */
+    fun planFor(size: SanctuarySize, seed: Long, slot: Int, zones: List<String> = ZoneLayout.HABITATS): Sanctuary {
+        val s = Sanctuary(UUID.randomUUID(), UUID(0, 1), "Plan", SanctuaryDimension.centerForSlot(slot), size, SanctuaryState.ACTIVE, seed, slot)
+        plan(s, zones)
+        return s
     }
 
     /** The given habitats awake (all by default), with made-up resident numbers, and the region laid out. */
