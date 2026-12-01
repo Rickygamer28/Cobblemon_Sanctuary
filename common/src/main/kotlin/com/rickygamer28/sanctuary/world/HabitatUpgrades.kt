@@ -1222,6 +1222,13 @@ object HabitatUpgrades {
                 placed += if (st.isAir) AIR_ID else id(st)
             }
             for (a in after) runCatching { a(level) }
+            // a tree's crown cut through for it: what's left of it with no trunk goes (and the vines hanging off it)
+            run {
+                val cut = ArrayList<BlockPos>()
+                for (c in wipes) cut += BlockPos.of(c)
+                for (i in pos.indices) if (orig[i].endsWith("leaves") || orig[i].endsWith("_log") || orig[i].endsWith("_wood")) cut += BlockPos.of(pos[i])
+                if (cut.isNotEmpty()) BiomeDresser.clearOrphans(level, cut) { p -> plan.containsKey(p.asLong()) || isPiece(ctx.s, p) }
+            }
             val rests = LinkedHashSet<Long>()
             for (k in plan.keys) {
                 if (plan[k]!!.isAir) continue

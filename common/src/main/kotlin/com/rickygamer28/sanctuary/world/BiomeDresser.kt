@@ -1956,7 +1956,7 @@ object BiomeDresser {
      * After a tree came down: the rest of its crown (a big tree's reaches further than its trunk's neighbourhood)
      * that no longer touches any log goes too, and the vines left hanging from what was taken away.
      */
-    fun clearOrphans(level: ServerLevel, removed: Collection<BlockPos>) {
+    fun clearOrphans(level: ServerLevel, removed: Collection<BlockPos>, keep: (BlockPos) -> Boolean = { false }) {
         val air = b(Blocks.AIR)
         val checked = HashSet<BlockPos>()
         val vines = ArrayList<BlockPos>()
@@ -1964,7 +1964,7 @@ object BiomeDresser {
             val start = r.relative(d)
             val st0 = level.getBlockState(start)
             if (st0.`is`(Blocks.VINE)) { vines += start; continue }
-            if (start in checked || !st0.`is`(BlockTags.LEAVES)) continue
+            if (start in checked || !st0.`is`(BlockTags.LEAVES) || keep(start)) continue
             val cluster = ArrayList<BlockPos>()
             val queue = ArrayDeque<BlockPos>()
             queue += start; checked += start
@@ -1977,7 +1977,7 @@ object BiomeDresser {
                     val n = q.relative(dd)
                     if (!level.hasChunk(n.x shr 4, n.z shr 4)) { held = true; break }
                     val st = level.getBlockState(n)
-                    if (st.`is`(BlockTags.LOGS)) { held = true; break }
+                    if (st.`is`(BlockTags.LOGS) || st.`is`(BlockTags.LEAVES) && keep(n)) { held = true; break }
                     if (st.`is`(Blocks.VINE)) vines += n
                     if (st.`is`(BlockTags.LEAVES) && checked.add(n)) queue += n
                 }
