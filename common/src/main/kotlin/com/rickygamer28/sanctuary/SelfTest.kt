@@ -187,6 +187,16 @@ object SelfTest {
      * where deeper), and each bridge from the side.
      */
     private fun pictures(level: ServerLevel, s: Sanctuary, name: String) {
+        // the landmarks, once all the habitats are awake (and after the looks changed)
+        if (name == "stage4" || name == "stage5") runCatching {
+            for ((zone, packed) in s.landmarks) {
+                if (packed == Long.MIN_VALUE) continue
+                val p = BlockPos.of(packed)
+                val building = com.rickygamer28.sanctuary.world.TownBuildings.isBuilding(zone)
+                if (name == "stage5" && !building) continue
+                Showcase.render(level, p.x, p.z, if (building) 16 else 14, p.y - 8, p.y + 30, "selftest-show-$name-${zone.replace(':', '_')}.png", "$name ${zone}")
+            }
+        }.onFailure { log("pictures of landmarks failed: $it") }
         // the springs and the bridges, drawn from two sides
         runCatching {
             var bridges = 0

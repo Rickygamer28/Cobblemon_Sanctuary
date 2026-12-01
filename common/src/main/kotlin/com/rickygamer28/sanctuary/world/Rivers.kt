@@ -277,6 +277,7 @@ object Rivers {
 
     private class Forbid(val s: Sanctuary, val maxHalf: Double) {
         private val spots = ArrayList<DoubleArray>()
+        private val kinds = ArrayList<String>()
 
         init {
             val reach = maxHalf + bank(s)
@@ -286,15 +287,17 @@ object Rivers {
             for (zone in s.habitats.keys) {
                 val (ax, az) = ZoneLayout.anchor(s, zone)
                 spots += doubleArrayOf(ax + 0.5, az + 0.5, if (zone == "water") Landmarks.RADIUS + 6.0 else reach + Landmarks.RADIUS + 6 * sc)
+                kinds += "landmark $zone"
             }
             // the town's buildings that stand out in the meadows (not old spots waiting to be taken down: those go)
             for ((k, v) in s.landmarks) {
                 if (v == Landmarks.NONE || !TownBuildings.isBuilding(k) || s.staleLandmarks.containsKey(k)) continue
                 val p = BlockPos.of(v)
                 spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + Landmarks.RADIUS + 3)
+                kinds += k
             }
             // the pockets keep their banks (a pond's water stands above the river's)
-            for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 12.0 else 8.0) * sc + reach)
+            for (p in ZoneLayout.pockets(s)) { spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 12.0 else 8.0) * sc + reach); kinds += "pocket ${p.zone}" }
         }
 
         // (the columns looked at overlap a lot from one step to the next: each is asked of the caves once)
@@ -303,6 +306,17 @@ object Rivers {
             Caves.at(s, x, z)?.let { c -> c.mouth || c.ceil > W - 8 } ?: false
         }
         private val rings = doubleArrayOf(0.0, maxHalf + 2, maxHalf + 7)
+
+        /** What keeps the river from (x, z) (for the self-test's report). */
+        fun reason(x: Double, z: Double): String {
+            for ((i, sp) in spots.withIndex()) {
+                val dx = x - sp[0]
+                val dz = z - sp[1]
+                if (dx * dx + dz * dz < sp[2] * sp[2]) return kinds[i]
+            }
+            for (k in rings) for (i in 0 until (if (k == 0.0) 1 else 12)) if (caveIn(floor(x + COS[i] * k).toInt(), floor(z + SIN[i] * k).toInt())) return "cave"
+            return if (Caves.apron(s, floor(x).toInt(), floor(z).toInt(), only = null) > 0.0) "cave apron" else "-"
+        }
 
         fun at(x: Double, z: Double): Boolean {
             for (sp in spots) {
@@ -460,6 +474,10 @@ object Rivers {
         if (acc[j] >= INF && last == n - 1) {
             // (where the way was blocked: the first step along the ring with nowhere to go)
             val blocked = (0 until n).filter { i -> cost[i].all { it >= INF } }
+            // (what blocks the first of them, along its whole width)
+            val what = blocked.firstOrNull()?.let { i ->
+                (0 until m).map { j2 -> val r = rMin + j2 * DR; forbid.reason(cx + cos(theta(i)) * r, cz + sin(theta(i)) * r) }.groupingBy { it }.eachCount()
+            }
             // (at the lake end: how many spots were kept clear of, and how many weren't out in the lake)
             var clear = 0
             var dry = 0
@@ -469,7 +487,7 @@ object Rivers {
                 val z = cz + sin(theta(n - 1)) * r
                 if (forbid.at(x, z)) clear++ else if (!inLake(s, x, z)) dry++
             }
-            why["river $salt"] = "no way through; fully blocked steps ${blocked.take(12)} of $n; at the lake end $clear kept clear, $dry not in the lake, of $m (r ${rMin.toInt()}..${rMax.toInt()})"
+            why["river $salt"] = "no way through; fully blocked steps ${blocked.take(12)} of $n (by $what); at the lake end $clear kept clear, $dry not in the lake, of $m (r ${rMin.toInt()}..${rMax.toInt()})"
             return null
         }
         val js = IntArray(n)

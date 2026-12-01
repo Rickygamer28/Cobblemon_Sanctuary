@@ -920,7 +920,7 @@ object HabitatUpgrades {
             crossings.filter { it.key in pieces }.map { "${it.key}@(${it.x - s.center.x}, ${it.z - s.center.z}) ${pieces[it.key]!!.zone} ${pieces[it.key]!!.blocks.size} blocks" }
         return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${byWave['v'] ?: 0} lava channels, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
-            "features $features; $bridges; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+            "features $features; $bridges; springs ${springKeys(s).map { "$it: " + (if (it in pieces) "built (${pieces[it]!!.blocks.size} blocks)" else whyNot[s.id to it] ?: "-") }}; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
     }
 
     // ================================================================== springs
@@ -973,15 +973,24 @@ object HabitatUpgrades {
             if (water > W + 6) break
             val g = ctx.target(x, z)
             // (it stops short of a route, a cave, another piece, or where the slope gives out)
-            if (ctx.route(x, z) < 4.5 || Caves.at(s, x, z) != null || pack(x, z) in ctx.pieceCols || !b.column(x, z)) break
-            if (g < water + 1) { if (water == W) continue else break }
-            // (nothing standing on it: a tree, a rock)
-            if (!Build.isFree(ctx.level.getBlockState(BlockPos(x, g + 1, z))) || ctx.level.getBlockState(BlockPos(x, g, z)).let { !BiomeDresser.isNatural(it) || !it.fluidState.isEmpty }) break
+            val stop = when {
+                ctx.route(x, z) < 4.5 -> "route"
+                Caves.at(s, x, z) != null -> "cave"
+                pack(x, z) in ctx.pieceCols -> "piece"
+                !b.column(x, z) -> "column"
+                g < water + 1 && water == W -> "low"
+                g < water + 1 -> "slope ends"
+                !Build.isFree(ctx.level.getBlockState(BlockPos(x, g + 1, z))) -> "in the way: " + BuiltInRegistries.BLOCK.getKey(ctx.level.getBlockState(BlockPos(x, g + 1, z)).block).path
+                ctx.level.getBlockState(BlockPos(x, g, z)).let { !BiomeDresser.isNatural(it) || !it.fluidState.isEmpty } -> "not ground"
+                else -> null
+            }
+            if (stop == "low") continue
+            if (stop != null) { whyNot[s.id to key] = "stopped at $i: $stop"; break }
             cells += Cell(x, z, water, g)
         }
-        val top = cells.lastOrNull()?.water ?: return b.no("flat")
+        val top = cells.lastOrNull()?.water ?: return b.no("flat").also { whyNot[s.id to key] = "flat (no cells; went $i)" }
         // worth it only where it comes down a slope (two steps at least)
-        if (top < W + 2) return b.no("flat")
+        if (top < W + 2) return b.no("flat").also { whyNot[s.id to key] = "flat (${cells.size} cells, top ${top - W})" }
         // its last full step (the spring sits at the top of one)
         while (cells.size > 1 && cells[cells.size - 1].water == cells[cells.size - 2].water && cells.size % 3 != 1) cells.removeAt(cells.size - 1)
         val stone = when (zone) {
@@ -1038,7 +1047,7 @@ object HabitatUpgrades {
         }
         // (the water running down the steps reaches out over the river's start)
         for (dx in -6..6) for (dz in -6..6) b.flow += pack(x0 + dx, z0 + dz)
-        if (!b.ok) return false
+        if (!b.ok) { whyNot[s.id to key] = b.why; return false }
         return commit(ctx, key, b, intArrayOf(x0, z0, 0, 0), null) != null
     }
 
