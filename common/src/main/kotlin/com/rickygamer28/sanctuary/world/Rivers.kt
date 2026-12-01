@@ -316,7 +316,7 @@ object Rivers {
         // habitats, and their routes cross it between the town and their landmark)
         val anchors = s.habitats.keys.map { ZoneLayout.anchor(s, it) }.map { (ax, az) -> sqrt((ax + 0.5 - cx) * (ax + 0.5 - cx) + (az + 0.5 - cz) * (az + 0.5 - cz)) }
         val rMin = s.size.hubRadius + 18.0
-        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * 0.55
+        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * 0.62
         val rivers = ArrayList<River>()
         for ((n, dir) in listOf(1, -1).withIndex()) {
             // from the lake round to a little short of the volcano (or at most most of the way round)

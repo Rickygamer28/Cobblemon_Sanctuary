@@ -179,7 +179,10 @@ object SelfTest {
             }
             javax.imageio.ImageIO.write(img, "png", File("selftest-map-$name.png"))
             // each bridge from the side (looking across the river at it), 8 pixels a block
-            for (c in com.rickygamer28.sanctuary.world.Rivers.crossings(s).take(8)) {
+            for (c0 in com.rickygamer28.sanctuary.world.Rivers.crossings(s).take(8)) {
+                // (the way the bridge was built)
+                val built = s.habitatPieces[c0.key]?.info?.getOrNull(4)?.let { net.minecraft.core.Direction.from2DDataValue(it) } ?: c0.axis
+                val c = com.rickygamer28.sanctuary.world.Rivers.Crossing(c0.route, c0.index, c0.x, c0.z, built)
                 val side = c.axis.clockWise
                 val w0 = BiomeDresser.WATER_Y - 6
                 val k = 8
@@ -432,7 +435,8 @@ object SelfTest {
             var ground = top
             while (ground > level.minBuildHeight) {
                 val st = level.getBlockState(BlockPos(x, ground, z))
-                if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty && !piece(ground)) break
+                // (ice on a river or tarn isn't ground: the water's under it)
+                if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty && !piece(ground) && !(st.`is`(Blocks.ICE) && ground == water && target < water)) break
                 ground--
             }
             val cave = Caves.at(s, x, z)

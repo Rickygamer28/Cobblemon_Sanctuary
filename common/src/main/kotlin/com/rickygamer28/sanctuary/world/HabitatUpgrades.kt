@@ -251,6 +251,10 @@ object HabitatUpgrades {
     }
 
     private val POND: Feature by lazy { Feature("pond", Where.LAND, false, ::pond) }
+    private val LAVA_CHANNEL: Feature by lazy { Feature("lava_channel", Where.LAND, false, ::lavaChannel) }
+
+    /** The volcano's lava channels (its answer to the other habitats' rivers): by its size. */
+    private fun channels(s: Sanctuary): Int = ((s.habitats["fire"]?.size() ?: 0.0) / 30.0).toInt().coerceIn(2, 4)
 
     private val LIGHTS: Map<String, Detail> by lazy {
         mapOf(
@@ -273,6 +277,8 @@ object HabitatUpgrades {
         // a pond for swim-only residents of this habitat, when it has no water of its own (at any level of the Heart)
         val pond = "p:$zone:pond"
         if (pond in s.habitatPieces || zone in swimmerHomes(s) && hasWater[s.id to zone] == false) add(pond)
+        // the volcano's lava channels (at any level of the Heart, as the rivers are)
+        if (zone == "fire") for (i in 0 until channels(s)) add("v:fire:$i")
         if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
         if (lv >= Requests.BLOOM_LEVEL) for (f in FEATURES[zone].orEmpty()) add("f:$zone:${f.name}")
         if (lv >= Requests.LANTERNS_LEVEL) {
@@ -410,7 +416,7 @@ object HabitatUpgrades {
             for (key in keys(s, zone, lv)) {
                 if (key in s.habitatPieces || key in gone) continue
                 if (key.startsWith("a:") && "f:" + key.removePrefix("a:") !in s.habitatPieces) continue
-                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p') { if (searches-- <= 0) break@outer }
+                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p' || key[0] == 'v') { if (searches-- <= 0) break@outer }
                 val t = (tries[s.id to key] ?: 0)
                 val result = runCatching { attempt(ctx, zone, key, t) }.getOrElse {
                     com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat piece {} failed: {}", key, it.toString())
@@ -426,7 +432,7 @@ object HabitatUpgrades {
         if (placed > 0) { changed(s); Sanctuaries.data(level).setDirty() }
     }
 
-    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b') 8 else 5
+    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b' || key[0] == 'v') 8 else 5
 
     /** Tries to build [key]: true if it went up, false if no spot fitted, null if the land there isn't loaded. */
     private fun attempt(ctx: Ctx, zone: String, key: String, t: Int): Boolean? {
@@ -451,8 +457,8 @@ object HabitatUpgrades {
                 }
                 return if (loaded == 0) null else false
             }
-            'f', 'a', 'p' -> {
-                val feature = (if (key[0] == 'p') POND else FEATURES[zone]?.firstOrNull { it.name == kind }) ?: return false
+            'f', 'a', 'p', 'v' -> {
+                val feature = (if (key[0] == 'p') POND else if (key[0] == 'v') LAVA_CHANNEL else FEATURES[zone]?.firstOrNull { it.name == kind }) ?: return false
                 if (key[0] == 'a') {
                     val base = s.habitatPieces["f:$zone:$kind"] ?: return false
                     if (base.info.size < 3) return false
@@ -553,7 +559,7 @@ object HabitatUpgrades {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
         if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
-        val need = when (key[0]) { 'p', 'b' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        val need = when (key[0]) { 'p', 'b', 'v' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
         if (lv < need) return broke(s, key, "heart level")
         val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
         val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
@@ -798,12 +804,12 @@ object HabitatUpgrades {
         val byWave = pieces.keys.groupingBy { it[0] }.eachCount()
         val features = pieces.entries.filter { it.key.startsWith("f:") }.map { "${it.key.removePrefix("f:")}@(${it.value.info[0] - s.center.x}, ${it.value.info[1] - s.center.z})" }
         val mends = mended.entries.filter { it.key.first == s.id && it.value > 0 }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
-        val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { it.startsWith("f:") && it !in pieces } }
+        val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { (it.startsWith("f:") || it.startsWith("v:")) && it !in pieces } }
         val crossings = Rivers.crossings(s)
         for (c in crossings) if (c.key !in pieces) find("bridge missing", c.x, W, c.z, "${c.key} (${whyNot[s.id to c.key] ?: "-"})")
         val bridges = "bridges ${crossings.count { it.key in pieces }}/${crossings.size} " +
             crossings.filter { it.key in pieces }.map { "${it.key}@(${it.x - s.center.x}, ${it.z - s.center.z}) ${pieces[it.key]!!.zone} ${pieces[it.key]!!.blocks.size} blocks" }
-        return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
+        return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${byWave['v'] ?: 0} lava channels, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
             "features $features; $bridges; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
     }
@@ -847,9 +853,14 @@ object HabitatUpgrades {
             if (!ctx.level.hasChunk(x shr 4, z shr 4)) return null
         }
         val zone = ZoneLayout.locate(s, c.x, c.z)?.zone?.takeIf { it != ZoneLayout.HUB && it in s.unlocked } ?: c.route
-        val b = Build(ctx, zone, bridge = true)
-        if (bridge(b, c) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0), null) != null
-        whyNot[s.id to c.key] = b.why.ifEmpty { "no room" }
+        // the way its route runs, or (where the route meets the river aslant, and that way is too long) straight across
+        val reasons = ArrayList<String>()
+        for (axis in listOf(c.axis, c.axis.clockWise)) {
+            val b = Build(ctx, zone, bridge = true)
+            if (bridge(b, c, axis) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0, axis.get2DDataValue()), null) != null
+            reasons += b.why.ifEmpty { "no room" }
+        }
+        whyNot[s.id to c.key] = reasons.joinToString(" / ")
         return false
     }
 
@@ -859,10 +870,9 @@ object HabitatUpgrades {
      * built up under them, piers in the river every few blocks with corbels under the deck between them, and lamp
      * posts at both ends (and in the middle of a long one).
      */
-    private fun bridge(b: Build, c: Rivers.Crossing): Boolean {
+    private fun bridge(b: Build, c: Rivers.Crossing, d: Direction): Boolean {
         val s = b.s
         val st = bridgeStyle(b.zone, BiomeDresser.variantOf(s, b.zone))
-        val d = c.axis
         val side = d.clockWise
         fun cx(a: Int, w: Int) = c.x + d.stepX * a + side.stepX * w
         fun cz(a: Int, w: Int) = c.z + d.stepZ * a + side.stepZ * w
@@ -872,9 +882,9 @@ object HabitatUpgrades {
         // the water along its line
         var a0 = (-3..3).firstOrNull { wet(it) } ?: return b.no("no water")
         var a1 = a0
-        while (a0 > -20 && wet(a0 - 1)) a0--
-        while (a1 < 20 && wet(a1 + 1)) a1++
-        if (a1 - a0 + 1 > 18) return b.no("too long")
+        while (a0 > -24 && wet(a0 - 1)) a0--
+        while (a1 < 24 && wet(a1 + 1)) a1++
+        if (a1 - a0 + 1 > 22) return b.no("too long")
         val span = a1 - a0 + 1
         // how high it walks (in half blocks: the top of a full block at y is 2y+2, of a slab 2y+1): over the water two
         // blocks clear (one on a short one) and over everything under it; ramps on both sides down to the path
@@ -900,6 +910,17 @@ object HabitatUpgrades {
         val aEnd = ramp(1) ?: return b.no("no bank for the ramp")
         fun deckY(p: Int) = if (p % 2 == 0) p / 2 - 1 else (p - 1) / 2
         fun deckBlock(p: Int): BlockState = if (p % 2 == 0) bs(st.deck) else bs(st.slab)
+        /** Takes away what's at [p] for the bridge, and whatever stands on it (a post's lamp, a rod: nothing left hanging). */
+        fun clearStack(p: BlockPos) {
+            b.wipe(p)
+            var q = p.above()
+            repeat(12) {
+                val above = b.level.getBlockState(q)
+                if (above.isAir || b.plan.containsKey(q.asLong()) || isPiece(s, q) || !above.fluidState.isEmpty || !clearable(above, true)) return
+                b.wipe(q)
+                q = q.above()
+            }
+        }
         /** Sets a block: into open air or water, over a lamp or sign in the way, or into the ground (the path it meets). */
         fun set(p: BlockPos, state: BlockState, optional: Boolean = false): Boolean {
             if (b.plan.containsKey(p.asLong())) { b.plan[p.asLong()] = state; return true }
@@ -907,7 +928,7 @@ object HabitatUpgrades {
             return when {
                 Build.isWater(cur) -> b.inWater(p, state)
                 Build.isFree(cur) -> b.put(p, state, optional)
-                clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z) -> { b.wipe(p); b.put(p, state, optional) }
+                clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z) -> { clearStack(p); b.put(p, state, optional) }
                 BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && p.y <= b.ctx.target(p.x, p.z) -> b.ground(p, state)
                 optional -> false
                 else -> b.no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
@@ -918,7 +939,7 @@ object HabitatUpgrades {
             if (b.plan.containsKey(p.asLong())) return false
             val cur = b.level.getBlockState(p)
             if (Build.isFree(cur)) return true
-            if (clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z)) { b.wipe(p); return true }
+            if (clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z)) { clearStack(p); return true }
             return false
         }
         val pierEvery = 4
@@ -2123,6 +2144,58 @@ object HabitatUpgrades {
             }
         }
         return b.ok
+    }
+
+    /**
+     * A channel of lava winding over the level ground of the volcano's foot: it keeps to one height all the way, so
+     * every block of it is held in by the ground on all sides; banks of basalt and blackstone, magma under it.
+     */
+    private fun lavaChannel(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val g = b.dry(site.x, site.z) ?: return b.no("not dry")
+        val rnd = Random(site.x * 31L + site.z * 17L)
+        val cells = ArrayList<BlockPos>()
+        val seen = HashSet<Long>()
+        cells += BlockPos(site.x, g, site.z)
+        seen += pack(site.x, site.z)
+        var x = site.x
+        var z = site.z
+        var dir = site.dir
+        /** A level cell held in all round (by the ground at its height), touching the channel only where it goes on from. */
+        fun fits(nx: Int, nz: Int): Boolean {
+            if (pack(nx, nz) in seen || b.dry(nx, nz) != g) return false
+            for (d in HORIZONTAL) {
+                val ox = nx + d.stepX
+                val oz = nz + d.stepZ
+                if (ox == x && oz == z) continue
+                if (pack(ox, oz) in seen) return false
+                val st = b.state(BlockPos(ox, g, oz))
+                if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty || !b.column(ox, oz)) return false
+            }
+            return true
+        }
+        while (cells.size < 22) {
+            // on the way it was going, mostly; turning now and then
+            val options = (listOf(dir, dir, dir, dir.clockWise, dir.counterClockWise)).shuffled(rnd).distinct()
+            val next = options.firstOrNull { d -> fits(x + d.stepX, z + d.stepZ) } ?: break
+            x += next.stepX; z += next.stepZ; dir = next
+            cells += BlockPos(x, g, z)
+            seen += pack(x, z)
+        }
+        if (cells.size < 10) return b.no("no level ground")
+        if (!lavaHeld(b, cells)) return b.no("not held")
+        for (c in cells) {
+            b.ground(c.below(), bs(Blocks.MAGMA_BLOCK))
+            b.ground(c, bs(Blocks.LAVA))
+        }
+        // its banks
+        for (c in cells) for (d in HORIZONTAL) {
+            val n = c.relative(d)
+            if (pack(n.x, n.z) in seen || b.plan.containsKey(n.asLong())) continue
+            b.ground(n, bs(if (rnd.nextInt(3) == 0) Blocks.BLACKSTONE else Blocks.BASALT))
+        }
+        b.spot(cells[cells.size / 2], "lava_pool")
+        return b.ok && lavaSafe(b, cells)
     }
 
     /** Lava pools in the rock and steam vents (campfires sunk in the ground, smoking high). */
