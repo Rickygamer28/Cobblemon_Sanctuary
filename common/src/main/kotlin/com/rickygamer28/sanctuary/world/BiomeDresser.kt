@@ -1607,7 +1607,7 @@ object BiomeDresser {
     }
 
     /** A route's detours (where along it, how far aside, over how far), and the mouths they go round. */
-    private class Detours(val key: Long, val byRoute: HashMap<Int, List<DoubleArray>>, val mouths: List<DoubleArray>)
+    private class Detours(val net: Caves.Network, val cx: Int, val cz: Int, val hub: Int, val byRoute: HashMap<Int, Pair<DoubleArray, List<DoubleArray>>>, val mouths: List<DoubleArray>)
     private val detourCache = HashMap<java.util.UUID, Detours>()
 
     /**
@@ -1616,10 +1616,9 @@ object BiomeDresser {
      * routes don't move when one wakes up.
      */
     private fun detours(s: Sanctuary): Detours? {
+        // (asked for every column, for every route: checked by what it's made from, not worked out again)
         val net = Caves.network(s) ?: return null
-        var k = net.key * 31 + s.center.hashCode() + s.size.hubRadius * 7L
-        for ((z, hb) in s.habitats) k += (z.hashCode() * 1_000_003L) xor (hb.x * 131L + hb.z * 17L)
-        detourCache[s.id]?.let { if (it.key == k) return it }
+        detourCache[s.id]?.let { if (it.net === net && it.cx == s.center.x && it.cz == s.center.z && it.hub == s.size.hubRadius) return it }
         val mouths = ArrayList<DoubleArray>()
         for (sec in net.sections) for (t in sec.tunnels) {
             if (t.points.size < 2) continue
@@ -1638,12 +1637,15 @@ object BiomeDresser {
             val (mx, mz) = at(0.07)
             mouths += doubleArrayOf(mx, mz, t.length * 0.08 + 5.5 + 8.0)
         }
-        return Detours(k, HashMap(), mouths).also { detourCache[s.id] = it }
+        return Detours(net, s.center.x, s.center.z, s.size.hubRadius, HashMap(), mouths).also { detourCache[s.id] = it }
     }
 
     private fun detoursOf(s: Sanctuary, l: RouteLine): List<DoubleArray> {
         val d = detours(s) ?: return emptyList()
-        return d.byRoute.getOrPut(l.i) {
+        // (the route's line itself, in case its habitat moved)
+        val line = doubleArrayOf(l.ux, l.uz, l.start, l.end)
+        d.byRoute[l.i]?.let { (was, list) -> if (was.contentEquals(line)) return list }
+        return run {
             val out = ArrayList<DoubleArray>()
             for (m in d.mouths) {
                 val px = m[0] - s.center.x
@@ -1659,7 +1661,7 @@ object BiomeDresser {
                 out += doubleArrayOf(a, side + sign * r - baseBend(s, l, a), r + 24.0)
             }
             out
-        }
+        }.also { d.byRoute[l.i] = line to it }
     }
 
     /** Is (x, z) within [r] blocks of a cave mouth a route goes round? */

@@ -222,7 +222,10 @@ object TownBuildings {
             if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.BANK + half + 14) continue
             var ok = true
             val heights = ArrayList<Int>()
+            var looked = 0
             loop@ for (dx in -half - 1..half + 1) for (dz in -half - 1..half + 1) {
+                // (out of time part way: this spot is looked at again next time)
+                if ((++looked and 15) == 0 && System.nanoTime() > budget.deadline) { budget.outOfTime = true; return null }
                 val x = cx + dx
                 val z = cz + dz
                 if (!level.hasChunk(x shr 4, z shr 4)) { ok = false; break@loop }
