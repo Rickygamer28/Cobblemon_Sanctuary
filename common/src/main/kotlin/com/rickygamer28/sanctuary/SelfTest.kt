@@ -513,7 +513,8 @@ object SelfTest {
             val expected = if (cave != null && cave.mouth && target - cave.ceil < 4) cave.floor - 1 else target
             // decorations standing on the ground (boulders, spikes, pylons, basalt columns) aren't ground
             val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.let { bl ->
-                bl.all { it in DECOR_ROCK } && bl.any { it !in PLAIN_ROCK } }
+                // (a short column of plain rock on other ground is a decoration too: the blackstone volcano's columns)
+                bl.all { it in DECOR_ROCK } && (bl.any { it !in PLAIN_ROCK } || bl.size <= 3 && level.getBlockState(BlockPos(x, target, z)).block !in bl) }
             val diff = if (decorOnly) 0 else ground - expected
             fun why(): String {
                 val base = BiomeDresser.baseHeight(s, x, z)
@@ -750,6 +751,13 @@ object SelfTest {
                 val st = level.getBlockState(n)
                 if (st.isAir) continue
                 if (!st.fluidState.isEmpty) return false
+                seen += n.asLong(); queue += n
+            }
+            // (a tree's logs may join only at a corner: a bent trunk, a branch)
+            if (level.getBlockState(p).`is`(BlockTags.LOGS)) for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
+                if (kotlin.math.abs(ox) + kotlin.math.abs(oy) + kotlin.math.abs(oz) < 2) continue
+                val n = p.offset(ox, oy, oz)
+                if (n.asLong() in seen || !level.getBlockState(n).`is`(BlockTags.LOGS)) continue
                 seen += n.asLong(); queue += n
             }
         }
