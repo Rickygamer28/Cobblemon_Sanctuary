@@ -83,7 +83,7 @@ object Rivers {
         s.size.radius <= 256 -> 3.5
         s.size.radius <= 360 -> 4.0
         else -> 4.5
-    }
+    } + (if (s.riverStyle >= 2) 1.0 else 0.0) // (newer valleys: a bit wider)
 
     /** What the rivers' paths depend on (cheap: asked for every column). */
     private fun key(s: Sanctuary): Long {

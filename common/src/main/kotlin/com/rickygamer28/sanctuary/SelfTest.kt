@@ -187,6 +187,20 @@ object SelfTest {
      * where deeper), and each bridge from the side.
      */
     private fun pictures(level: ServerLevel, s: Sanctuary, name: String) {
+        // the springs and the bridges, drawn from two sides
+        runCatching {
+            var bridges = 0
+            for ((key, p) in s.habitatPieces) {
+                val isSpring = key.startsWith("r:")
+                if (!isSpring && !(key.startsWith("b:") && bridges++ < 6)) continue
+                val cx = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
+                val cz = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
+                // (a spring's middle: half way up its stream)
+                val (mx, mz) = if (isSpring) p.blocks.map { BlockPos.of(it) }.let { bl -> (bl.sumOf { it.x } / bl.size) to (bl.sumOf { it.z } / bl.size) } else (cx to cz)
+                Showcase.render(level, mx, mz, if (isSpring) 18 else 20, BiomeDresser.WATER_Y - 5, BiomeDresser.WATER_Y + 22,
+                    "selftest-show-$name-${key.replace(':', '_')}.png", "$name $key in ${p.zone}")
+            }
+        }.onFailure { log("pictures of pieces failed: $it") }
         runCatching {
             val r = s.size.radius + 8
             val n = 2 * r + 1
@@ -562,8 +576,10 @@ object SelfTest {
                 val c2 = Caves.at(s, x, z)
                 return "target=$target base=$base cover=${"%.1f".format(cover)} fresh=$fresh cave=${cave?.let { "${it.floor}..${it.ceil}${if (it.mouth) " mouth" else ""}" }}/${c2?.let { "${it.floor}..${it.ceil}" }} nb=${hit.neighbour} edge=${"%.0f".format(hit.edgeDistance)}"
             }
-            if (diff > 3) find("ground too high (>3 over its height)").add(s, x, ground, z, "zone ${hit.zone} +$diff ${why()}")
-            if (diff < -3) find("ground too low (>3 under its height)").add(s, x, ground, z, "zone ${hit.zone} $diff ${why()}")
+            // (a spring's stream is cut into the slope on purpose)
+            val stream = com.rickygamer28.sanctuary.world.HabitatUpgrades.flowColumn(s, x, z)
+            if (diff > 3 && !stream) find("ground too high (>3 over its height)").add(s, x, ground, z, "zone ${hit.zone} +$diff ${why()}")
+            if (diff < -3 && !stream) find("ground too low (>3 under its height)").add(s, x, ground, z, "zone ${hit.zone} $diff ${why()}")
             // water where the ground is under the water line
             if (target < water && cave == null) {
                 val st = level.getBlockState(BlockPos(x, water, z))

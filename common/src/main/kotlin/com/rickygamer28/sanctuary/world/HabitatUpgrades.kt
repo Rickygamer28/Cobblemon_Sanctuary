@@ -361,8 +361,13 @@ object HabitatUpgrades {
         val gone = given[s.id].orEmpty()
         return awake(s).sumOf { z ->
             keys(s, z, lv).count { it !in s.habitatPieces && it !in gone && (!it.startsWith("a:") || "f:" + it.removePrefix("a:") in s.habitatPieces) }
-        } + Rivers.crossings(s).count { it.key !in s.habitatPieces && it.key !in gone }
+        } + Rivers.crossings(s).count { it.key !in s.habitatPieces && it.key !in gone } +
+            springKeys(s).count { it !in s.habitatPieces && it !in gone }
     }
+
+    /** The springs: one where each river rises (if the land there climbs: a mountain's foot). */
+    private fun springKeys(s: Sanctuary): List<String> =
+        if (s.riverStyle >= 2) Rivers.rivers(s).indices.map { "r:$it" } else emptyList()
 
     fun busy(s: Sanctuary): Boolean = pending(s) > 0
 
@@ -412,6 +417,16 @@ object HabitatUpgrades {
                 null -> {}
             }
         }
+        for (key in springKeys(s)) {
+            if (key in s.habitatPieces || key in gone) continue
+            if (searches-- <= 0) break
+            val t = (tries[s.id to key] ?: 0)
+            when (runCatching { attemptSpring(ctx, key) }.getOrElse { false }) {
+                true -> { tries.remove(s.id to key); placed++; budget-- }
+                false -> { if (t + 1 >= maxTries(key)) { gone += key; tries.remove(s.id to key) } else tries[s.id to key] = t + 1 }
+                null -> {}
+            }
+        }
         outer@ for (zone in awake(s)) {
             for (key in keys(s, zone, lv)) {
                 if (key in s.habitatPieces || key in gone) continue
@@ -432,7 +447,74 @@ object HabitatUpgrades {
         if (placed > 0) { changed(s); Sanctuaries.data(level).setDirty() }
     }
 
-    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b' || key[0] == 'v') 8 else 5
+    /**
+     * While the valley is still being built: a bridge goes up as soon as the land around its crossing is finished
+     * (a big valley takes a long while, and till then the path ends at the river).
+     */
+    fun earlyBridges(level: ServerLevel, s: Sanctuary) {
+        if (Rivers.rivers(s).isEmpty()) return
+        val gone = given.getOrPut(s.id) { HashSet() }
+        BiomeDresser.beginHeights(s)
+        try {
+            val ctx = Ctx(level, s)
+            var placed = 0
+            var searches = 2
+            for (c in Rivers.crossings(s)) {
+                val key = c.key
+                if (key in s.habitatPieces || key in gone || !finishedAround(s, c)) continue
+                if (searches-- <= 0) break
+                val t = (tries[s.id to key] ?: 0)
+                val result = runCatching { attemptBridge(ctx, c) }.getOrElse {
+                    com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: bridge {} failed: {}", key, it.toString())
+                    false
+                }
+                when (result) {
+                    true -> { tries.remove(s.id to key); placed++ }
+                    false -> { if (t + 1 >= maxTries(key)) { gone += key; tries.remove(s.id to key) } else tries[s.id to key] = t + 1 }
+                    null -> {}
+                }
+            }
+            for ((i, rv) in Rivers.rivers(s).withIndex()) {
+                val key = "r:$i"
+                if (s.riverStyle < 2 || key in s.habitatPieces || key in gone || !finishedNear(s, kotlin.math.floor(rv.xs[0]).toInt(), kotlin.math.floor(rv.zs[0]).toInt(), 28)) continue
+                if (searches-- <= 0) break
+                val t = (tries[s.id to key] ?: 0)
+                when (runCatching { attemptSpring(ctx, key) }.getOrElse { false }) {
+                    true -> { tries.remove(s.id to key); placed++ }
+                    false -> { if (t + 1 >= maxTries(key)) { gone += key; tries.remove(s.id to key) } else tries[s.id to key] = t + 1 }
+                    null -> {}
+                }
+            }
+            if (placed > 0) { changed(s); Sanctuaries.data(level).setDirty() }
+        } finally {
+            BiomeDresser.endHeights()
+        }
+    }
+
+    private fun finishedNear(s: Sanctuary, x: Int, z: Int, r: Int): Boolean {
+        for (dx in -r..r step 2) for (dz in -r..r step 2) {
+            val idx = ColumnOrder.indexOf(x + dx - s.center.x, z + dz - s.center.z)
+            if (idx < 0) continue
+            if (!s.dressed.get(idx) || !s.decorated.get(idx) || !s.furnished.get(idx) || s.wipe.get(idx)) return false
+        }
+        return true
+    }
+
+    /** Every column around a crossing (its line, both ways, and a little to the sides) built, with all its waves. */
+    private fun finishedAround(s: Sanctuary, c: Rivers.Crossing): Boolean {
+        val side = c.axis.clockWise
+        for (a in -40..40 step 2) for (w in -6..6 step 2) for (ax in listOf(c.axis, side)) {
+            val o = if (ax == c.axis) side else c.axis
+            val x = c.x + ax.stepX * a + o.stepX * w
+            val z = c.z + ax.stepZ * a + o.stepZ * w
+            val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+            if (idx < 0) continue
+            if (!s.dressed.get(idx) || !s.decorated.get(idx) || !s.furnished.get(idx) || s.wipe.get(idx)) return false
+        }
+        return true
+    }
+
+    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b' || key[0] == 'v' || key[0] == 'r') 8 else 5
 
     /** Tries to build [key]: true if it went up, false if no spot fitted, null if the land there isn't loaded. */
     private fun attempt(ctx: Ctx, zone: String, key: String, t: Int): Boolean? {
@@ -559,11 +641,15 @@ object HabitatUpgrades {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
         if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
-        val need = when (key[0]) { 'p', 'b', 'v' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        val need = when (key[0]) { 'p', 'b', 'v', 'r' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
         if (lv < need) return broke(s, key, "heart level")
         val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
         val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
-        if (key[0] == 'b') {
+        if (key[0] == 'r') {
+            // a spring: its river still rises there
+            val rv = Rivers.rivers(s).getOrNull(key.substringAfter(':').toIntOrNull() ?: -1)
+            if (rv == null || kotlin.math.floor(rv.xs[0]).toInt() != ax || kotlin.math.floor(rv.zs[0]).toInt() != az) return broke(s, key, "river moved")
+        } else if (key[0] == 'b') {
             // a bridge: its river and route still cross there, the same way
             val c = Rivers.crossings(s).firstOrNull { it.key == key }
             if (c == null || p.info.size < 3 || c.x != ax || c.z != az || c.axis.get2DDataValue() != p.info[2]) return broke(s, key, "river moved")
@@ -576,7 +662,9 @@ object HabitatUpgrades {
         for (i in p.blocks.indices) {
             val q = BlockPos.of(p.blocks[i])
             val st = level.getBlockState(q)
-            if (!same(st, p.placed[i])) return broke(s, key, "${p.placed[i].removePrefix("minecraft:")} now ${id(st).removePrefix("minecraft:")} at y${q.y}")
+            // (a spring's water runs down its steps: over its pools, where it was dug out)
+            val running = key[0] == 'r' && p.placed[i] == AIR_ID && st.`is`(Blocks.WATER)
+            if (!running && !same(st, p.placed[i])) return broke(s, key, "${p.placed[i].removePrefix("minecraft:")} now ${id(st).removePrefix("minecraft:")} at y${q.y}")
             if (p.cave) continue
             // the land under it changed height
             val target = BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS)
@@ -816,7 +904,7 @@ object HabitatUpgrades {
             }
             for (i in p.spots.indices) if (s.props[p.spots[i]] != p.spotKinds[i]) { val q = BlockPos.of(p.spots[i]); find("habitat spot missing", q.x, q.y, q.z, "$key ${p.spotKinds[i]}") }
             // the waterfall really falls
-            for (f in p.flow) {
+            if (key[0] == 'f') for (f in p.flow) {
                 val fx = (f shr 32).toInt()
                 val fz = f.toInt()
                 if (!level.getBlockState(BlockPos(fx, W + 1, fz)).`is`(Blocks.WATER)) find("waterfall not falling", fx, W + 1, fz, key)
@@ -833,6 +921,125 @@ object HabitatUpgrades {
         return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${byWave['v'] ?: 0} lava channels, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
             "features $features; $bridges; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+    }
+
+    // ================================================================== springs
+
+    /**
+     * Where a river rises at the foot of a mountain: its water comes down from a little way up the slope, in a stream
+     * cut into the ground that steps down a block every few, from a spring among rocks. (Nothing where the land
+     * doesn't climb there.)
+     */
+    private fun attemptSpring(ctx: Ctx, key: String): Boolean? {
+        val s = ctx.s
+        val rv = Rivers.rivers(s).getOrNull(key.substringAfter(':').toIntOrNull() ?: return false) ?: return false
+        val sx = rv.xs[0]
+        val sz = rv.zs[0]
+        val x0 = kotlin.math.floor(sx).toInt()
+        val z0 = kotlin.math.floor(sz).toInt()
+        for (dx in listOf(-28, 28)) for (dz in listOf(-28, 28)) if (!ctx.level.hasChunk((x0 + dx) shr 4, (z0 + dz) shr 4)) return null
+        // up the river's own line, from its start
+        val k = rv.along.indexOfFirst { it >= 6.0 }.takeIf { it > 0 } ?: return false
+        var ux = sx - rv.xs[k]
+        var uz = sz - rv.zs[k]
+        val ul = kotlin.math.sqrt(ux * ux + uz * uz).takeIf { it > 1e-6 } ?: return false
+        ux /= ul; uz /= ul
+        val zone = ZoneLayout.locate(s, x0, z0)?.zone ?: return false
+        val b = Build(ctx, zone, bridge = true)
+        val r = Random(x0 * 31L + z0)
+        // the stream's cells, each with the height of its water: the first few at the river's own level, then a
+        // block up every three
+        class Cell(val x: Int, val z: Int, val water: Int, val ground: Int)
+        val cells = ArrayList<Cell>()
+        var px = sx
+        var pz = sz
+        var i = 0
+        val seen = HashSet<Long>()
+        while (i < 26) {
+            i++
+            // (it bends a little toward the steeper way up)
+            val cx0 = kotlin.math.floor(px).toInt()
+            val cz0 = kotlin.math.floor(pz).toInt()
+            val gx = (ctx.target(cx0 + 2, cz0) - ctx.target(cx0 - 2, cz0)).toDouble()
+            val gz = (ctx.target(cx0, cz0 + 2) - ctx.target(cx0, cz0 - 2)).toDouble()
+            val gl = kotlin.math.sqrt(gx * gx + gz * gz)
+            if (gl > 0.5) { ux += 0.12 * gx / gl; uz += 0.12 * gz / gl; val l = kotlin.math.sqrt(ux * ux + uz * uz); ux /= l; uz /= l }
+            px += ux
+            pz += uz
+            val x = kotlin.math.floor(px).toInt()
+            val z = kotlin.math.floor(pz).toInt()
+            if (!seen.add(pack(x, z))) continue
+            val water = W + maxOf(0, (cells.size - 1) / 3)
+            if (water > W + 6) break
+            val g = ctx.target(x, z)
+            // (it stops short of a route, a cave, another piece, or where the slope gives out)
+            if (ctx.route(x, z) < 4.5 || Caves.at(s, x, z) != null || pack(x, z) in ctx.pieceCols || !b.column(x, z)) break
+            if (g < water + 1) { if (water == W) continue else break }
+            // (nothing standing on it: a tree, a rock)
+            if (!Build.isFree(ctx.level.getBlockState(BlockPos(x, g + 1, z))) || ctx.level.getBlockState(BlockPos(x, g, z)).let { !BiomeDresser.isNatural(it) || !it.fluidState.isEmpty }) break
+            cells += Cell(x, z, water, g)
+        }
+        val top = cells.lastOrNull()?.water ?: return b.no("flat")
+        // worth it only where it comes down a slope (two steps at least)
+        if (top < W + 2) return b.no("flat")
+        // its last full step (the spring sits at the top of one)
+        while (cells.size > 1 && cells[cells.size - 1].water == cells[cells.size - 2].water && cells.size % 3 != 1) cells.removeAt(cells.size - 1)
+        val stone = when (zone) {
+            "ice" -> listOf(bs(Blocks.STONE), bs(Blocks.PACKED_ICE), bs(Blocks.COBBLESTONE))
+            "fire", "dragon" -> listOf(bs(Blocks.BLACKSTONE), bs(Blocks.BASALT), bs(Blocks.STONE))
+            "ground" -> listOf(bs(Blocks.SANDSTONE), bs(Blocks.SMOOTH_SANDSTONE), bs(Blocks.STONE))
+            else -> listOf(bs(Blocks.STONE), bs(Blocks.MOSSY_COBBLESTONE), bs(Blocks.COBBLESTONE))
+        }
+        fun rock() = stone[r.nextInt(stone.size)]
+        // two wide: the line and the cell beside it
+        val wide = ArrayList<Cell>()
+        for ((n, c) in cells.withIndex()) {
+            wide += c
+            val sx2 = c.x + if (kotlin.math.abs(uz) > kotlin.math.abs(ux)) 1 else 0
+            val sz2 = c.z + if (kotlin.math.abs(uz) > kotlin.math.abs(ux)) 0 else 1
+            if (n < cells.size - 1 && seen.add(pack(sx2, sz2)) && b.column(sx2, sz2) && ctx.route(sx2, sz2) >= 4.5 && Caves.at(s, sx2, sz2) == null) {
+                val g2 = ctx.target(sx2, sz2)
+                if (g2 >= c.water + 1 && Build.isFree(ctx.level.getBlockState(BlockPos(sx2, g2 + 1, sz2)))) wide += Cell(sx2, sz2, c.water, g2)
+            }
+        }
+        val inStream = wide.mapTo(HashSet()) { pack(it.x, it.z) }
+        for (c in wide) {
+            val bed = BlockPos(c.x, c.water - 1, c.z)
+            if (!b.ground(bed, if (r.nextInt(3) == 0) bs(Blocks.GRAVEL) else rock())) return b.no("bed: ${b.why}")
+            if (!b.ground(BlockPos(c.x, c.water, c.z), bs(Blocks.WATER))) return b.no("water: ${b.why}")
+            // dug out above it, to the top of the ground (and whatever grew on it)
+            for (y in c.water + 1..c.ground) if (!b.ground(BlockPos(c.x, y, c.z), bs(Blocks.AIR))) return b.no("dig: ${b.why}")
+            val above = BlockPos(c.x, c.ground + 1, c.z)
+            if (!b.level.getBlockState(above).isAir) b.put(above, bs(Blocks.AIR), optional = true)
+            // its banks hold the water running over its pools (a block over its own)
+            for (d in Direction.Plane.HORIZONTAL) {
+                val nx = c.x + d.stepX
+                val nz = c.z + d.stepZ
+                if (pack(nx, nz) in inStream) continue
+                val ng = ctx.target(nx, nz)
+                if (ng < W) continue // the river beside it: it runs in
+                for (y in ng + 1..c.water + 1) {
+                    val q = BlockPos(nx, y, nz)
+                    if (!b.put(q, rock())) return b.no("bank: ${b.why}")
+                }
+                // a few stones along it
+                if (ng >= c.water + 1 && r.nextInt(5) == 0) b.put(BlockPos(nx, ng + 1, nz), if (zone == "ice") bs(Blocks.SNOW_BLOCK) else rock(), optional = true)
+            }
+            b.flow += pack(c.x, c.z)
+        }
+        // the spring: rocks round the top of the stream, the water welling up from under them
+        val head = cells.last()
+        val back = BlockPos(head.x + kotlin.math.round(ux).toInt(), head.ground + 1, head.z + kotlin.math.round(uz).toInt())
+        b.put(back, rock(), optional = true)
+        b.put(back.above(), rock(), optional = true)
+        for (d in Direction.Plane.HORIZONTAL) {
+            val q = BlockPos(back.x + d.stepX, ctx.target(back.x + d.stepX, back.z + d.stepZ) + 1, back.z + d.stepZ)
+            if (pack(q.x, q.z) !in inStream && r.nextInt(2) == 0) b.put(q, if (zone == "ice") bs(Blocks.SNOW_BLOCK) else rock(), optional = true)
+        }
+        // (the water running down the steps reaches out over the river's start)
+        for (dx in -6..6) for (dz in -6..6) b.flow += pack(x0 + dx, z0 + dz)
+        if (!b.ok) return false
+        return commit(ctx, key, b, intArrayOf(x0, z0, 0, 0), null) != null
     }
 
     // ================================================================== bridges
@@ -913,7 +1120,10 @@ object HabitatUpgrades {
         // blocks clear (one on a short one) and over everything under it; ramps on both sides down to the path
         var top = 2 * W + (if (span >= 5) 8 else 6)
         for (a in a0..a1) top = maxOf(top, 2 * highest(a) + 2)
-        if (top > 2 * W + 18) return b.no("banks too high")
+        // and level with the path where it reaches the water on either side (the higher of the two: it ramps down
+        // to the lower one), so the path never ends at a drop
+        top = maxOf(top, 2 * t(a0 - 1, 0) + 2, 2 * t(a1 + 1, 0) + 2)
+        if (top > 2 * W + 24) return b.no("banks too high")
         val plane = HashMap<Int, Int>()
         for (a in a0..a1) plane[a] = top
         fun ramp(dir: Int): Int? {
@@ -925,7 +1135,7 @@ object HabitatUpgrades {
                 p = maxOf(p - 1, floor)
                 plane[a] = p
                 if (p <= floor) return a
-                if (++n > 12) return null
+                if (++n > 20) return null
                 a += dir
             }
         }

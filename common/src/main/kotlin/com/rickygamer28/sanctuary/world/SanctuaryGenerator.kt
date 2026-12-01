@@ -961,6 +961,8 @@ object SanctuaryGenerator {
         if (!s.planned) return
         val now = level.gameTime
         pocketsMoved(s)
+        // while it's being built: bridges go up where the land around a crossing is finished
+        if ((s.generationDirty || cursors.containsKey(s.id)) && now % 40L == 25L) com.rickygamer28.sanctuary.Perf.time("bridges.early") { HabitatUpgrades.earlyBridges(level, s) }
         if (now % 10L == 0L) com.rickygamer28.sanctuary.Perf.time("painter") { BiomePainter.tick(level, s) }
         if (now % 40L == 0L) com.rickygamer28.sanctuary.Perf.time("landmarks.maintain") { Landmarks.maintain(level, s) }
         if (!s.generationDirty && !cursors.containsKey(s.id)) {
