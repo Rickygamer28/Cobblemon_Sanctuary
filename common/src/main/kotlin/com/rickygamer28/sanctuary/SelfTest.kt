@@ -63,6 +63,7 @@ object SelfTest {
         Trace.tick = server.tickCount.toLong()
         if (!announced) { announced = true; CobblemonSanctuary.LOGGER.info("[selftest] active, size {}, dimension {}", sizeArg, if (level == null) "MISSING" else "ok") }
         if (level == null) return
+        if (sizeArg == "SHOWCASE") { Showcase.tick(server, level); return }
         val data = SanctuaryData.get(server)
         val now = level.gameTime
         val sanctuary = s ?: create(server, level, data, now).also { s = it }

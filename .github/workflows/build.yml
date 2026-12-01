@@ -154,6 +154,7 @@ jobs:
             ls -la mods > "$OUT/mods.txt"; props 25566
             timeout 42m java -Xmx4G -Dsanctuary.selftest="$SIZE" -Dsanctuary.selftest.seed="$SEED" -jar fabric-server.jar nogui > "$OUT/server.log" 2>&1
             echo "exit=$?" > "$OUT/exit.txt"; finish "$OUT"
+            rm -f "$OUT"/selftest-show-*.png
           }
           ( neo_test ) &
           ( fabric_test ) &

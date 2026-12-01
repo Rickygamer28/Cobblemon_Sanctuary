@@ -152,6 +152,13 @@ object Landmarks {
         return false
     }
 
+    /** The zones with a landmark of their own (for the showcase pictures). */
+    fun showcaseZones(): List<String> = NAMES.keys.filter { it != "fire" }
+
+    /** Builds [zone]'s landmark at [base] (for the showcase pictures, outside any valley). */
+    fun showcase(level: ServerLevel, zone: String, base: BlockPos, seed: Long) =
+        build(level, null, zone, 0, base, RandomSource.create(seed xor zone.hashCode().toLong()))
+
     // ------------------------------------------------------------------ helpers
 
     private class B(val level: ServerLevel, val base: BlockPos, val random: RandomSource) {
@@ -211,7 +218,7 @@ object Landmarks {
 
     // ------------------------------------------------------------------ the landmarks
 
-    private fun build(level: ServerLevel, @Suppress("UNUSED_PARAMETER") s: Sanctuary, zone: String, variant: Int, base: BlockPos, random: RandomSource) {
+    private fun build(level: ServerLevel, @Suppress("UNUSED_PARAMETER") s: Sanctuary?, zone: String, variant: Int, base: BlockPos, random: RandomSource) {
         val c = B(level, base, random)
         when (zone) {
             "water" -> palmIsland(c)

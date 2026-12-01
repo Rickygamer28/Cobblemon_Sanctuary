@@ -1,0 +1,208 @@
+package com.rickygamer28.sanctuary
+
+import com.rickygamer28.sanctuary.world.Landmarks
+import net.minecraft.core.BlockPos
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.material.MapColor
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.Font
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Pictures of the sanctuary's structures, for development only: with `-Dsanctuary.selftest=SHOWCASE`, each landmark
+ * is built on a plot of uneven ground far from any valley and drawn from two sides (isometric, each block in its
+ * map colour), into `selftest-show-*.png`. Then the server stops.
+ */
+object Showcase {
+    private var done = false
+    private val report = StringBuilder()
+
+    private fun log(line: String) {
+        report.appendLine(line)
+        CobblemonSanctuary.LOGGER.info("[selftest] {}", line)
+    }
+
+    fun tick(server: MinecraftServer, level: ServerLevel) {
+        if (done) return
+        done = true
+        val t0 = System.currentTimeMillis()
+        try { landmarks(level) } catch (e: Throwable) { log("EXCEPTION in showcase: $e"); CobblemonSanctuary.LOGGER.error("[selftest] showcase failed", e) }
+        log("showcase took ${(System.currentTimeMillis() - t0) / 1000} s")
+        File("selftest-report.txt").writeText(report.toString())
+        CobblemonSanctuary.LOGGER.info("[selftest] done, report written")
+        server.halt(false)
+    }
+
+    // ------------------------------------------------------------------ plots
+
+    private const val PLOT_X = 40000
+    private const val PLOT_Z = 40000
+    private const val PLOT_R = 26
+
+    /** Uneven ground: a slope with some swell, as a habitat's middle might be. */
+    private fun plotHeight(dx: Int, dz: Int): Int =
+        (64 + 2.2 * sin(dx / 7.0) + 1.6 * cos(dz / 6.0) + dx * 0.10 - dz * 0.06).roundToInt()
+
+    private fun plot(level: ServerLevel, cx: Int, cz: Int, grass: Boolean = true) {
+        val air = Blocks.AIR.defaultBlockState()
+        for (dx in -PLOT_R..PLOT_R) for (dz in -PLOT_R..PLOT_R) {
+            val h = plotHeight(dx, dz)
+            val x = cx + dx
+            val z = cz + dz
+            for (y in 40..h) {
+                val st = when {
+                    y == h -> if (grass) Blocks.GRASS_BLOCK else Blocks.STONE
+                    y > h - 4 -> Blocks.DIRT
+                    else -> Blocks.STONE
+                }.defaultBlockState()
+                level.setBlock(BlockPos(x, y, z), st, Block.UPDATE_CLIENTS)
+            }
+            for (y in h + 1..h + 60) level.setBlock(BlockPos(x, y, z), air, Block.UPDATE_CLIENTS)
+        }
+    }
+
+    private fun landmarks(level: ServerLevel) {
+        val zones = Landmarks.showcaseZones()
+        for ((i, zone) in zones.withIndex()) {
+            val cx = PLOT_X + (i % 6) * 96
+            val cz = PLOT_Z + (i / 6) * 96
+            plot(level, cx, cz)
+            val base = BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz) - 1, cz)
+            val r = runCatching { Landmarks.showcase(level, zone, base, 12345L) }
+            r.exceptionOrNull()?.let { log("landmark $zone failed: $it") }
+            render(level, cx, cz, 16, base.y - 8, base.y + 34, "selftest-show-landmark-$zone.png", "landmark: $zone")
+            log("landmark $zone drawn")
+        }
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    private const val A = 7
+
+    /** Draws the box around (cx, cz) from two opposite corners, side by side. */
+    fun render(level: ServerLevel, cx: Int, cz: Int, r: Int, y0: Int, y1: Int, file: String, title: String) {
+        val views = (0..1).map { view(level, cx, cz, r, y0, y1, it) }
+        val w = views.sumOf { it.width } + 12
+        val h = views.maxOf { it.height } + 22
+        val out = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+        val g = out.createGraphics()
+        g.color = Color(0xE9EEF2); g.fillRect(0, 0, w, h)
+        var x = 0
+        for (v in views) { g.drawImage(v, x, 22, null); x += v.width + 12 }
+        runCatching {
+            g.color = Color(0x303840)
+            g.font = Font(Font.SANS_SERIF, Font.BOLD, 14)
+            g.drawString(title, 6, 16)
+        }
+        g.dispose()
+        ImageIO.write(out, "png", File(file))
+    }
+
+    private fun view(level: ServerLevel, cx: Int, cz: Int, r: Int, y0: Int, y1: Int, v: Int): BufferedImage {
+        val w = 2 * r + 1
+        val hgt = y1 - y0 + 1
+        val imgW = 2 * w * A + 2 * A
+        val imgH = w * A + hgt * A + 2 * A
+        val img = BufferedImage(imgW, imgH, BufferedImage.TYPE_INT_ARGB)
+        val g = img.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF)
+        g.stroke = BasicStroke(1f)
+        val ox = w * A + A
+        val oy = hgt * A + A
+        fun pos(i: Int, j: Int, k: Int) = BlockPos(if (v == 0) cx - r + i else cx + r - i, y0 + j, if (v == 0) cz - r + k else cz + r - k)
+        val cache = HashMap<Long, BlockState>()
+        fun state(i: Int, j: Int, k: Int): BlockState {
+            if (i !in 0 until w || k !in 0 until w || j !in 0 until hgt) return Blocks.AIR.defaultBlockState()
+            val p = pos(i, j, k)
+            return cache.getOrPut(p.asLong()) { level.getBlockState(p) }
+        }
+        var minX = imgW; var minY = imgH; var maxX = 0; var maxY = 0
+        fun px(x: Double, y: Double, z: Double) = intArrayOf((ox + (x - z) * A).roundToInt(), (oy + (x + z) * A / 2.0 - y * A).roundToInt())
+        fun face(pts: List<DoubleArray>, col: Int, f: Double, alpha: Int) {
+            val xs = IntArray(4)
+            val ys = IntArray(4)
+            for ((n, p) in pts.withIndex()) { val q = px(p[0], p[1], p[2]); xs[n] = q[0]; ys[n] = q[1] }
+            val c = shade(col, f)
+            g.color = Color((c shr 16) and 255, (c shr 8) and 255, c and 255, alpha)
+            g.fillPolygon(xs, ys, 4)
+            g.color = Color(((c shr 16) and 255) * 4 / 5, ((c shr 8) and 255) * 4 / 5, (c and 255) * 4 / 5, alpha)
+            g.drawPolygon(xs, ys, 4)
+            for (n in 0 until 4) { minX = minOf(minX, xs[n]); maxX = maxOf(maxX, xs[n]); minY = minOf(minY, ys[n]); maxY = maxOf(maxY, ys[n]) }
+        }
+        fun box(i: Int, j: Int, k: Int, x0: Double, y0b: Double, z0: Double, x1: Double, y1b: Double, z1: Double, col: Int, alpha: Int, top: Boolean, east: Boolean, south: Boolean) {
+            val X0 = i + x0; val X1 = i + x1; val Y0 = j + y0b; val Y1 = j + y1b; val Z0 = k + z0; val Z1 = k + z1
+            if (east) face(listOf(doubleArrayOf(X1, Y0, Z0), doubleArrayOf(X1, Y1, Z0), doubleArrayOf(X1, Y1, Z1), doubleArrayOf(X1, Y0, Z1)), col, 0.76, alpha)
+            if (south) face(listOf(doubleArrayOf(X0, Y0, Z1), doubleArrayOf(X1, Y0, Z1), doubleArrayOf(X1, Y1, Z1), doubleArrayOf(X0, Y1, Z1)), col, 0.6, alpha)
+            if (top) face(listOf(doubleArrayOf(X0, Y1, Z0), doubleArrayOf(X1, Y1, Z0), doubleArrayOf(X1, Y1, Z1), doubleArrayOf(X0, Y1, Z1)), col, 1.0, alpha)
+        }
+        for (sum in 0..(2 * (w - 1) + hgt - 1)) for (j in 0 until hgt) for (i in 0 until w) {
+            val k = sum - i - j
+            if (k !in 0 until w) continue
+            val st = state(i, j, k)
+            if (st.isAir) continue
+            val p = pos(i, j, k)
+            val fluid = st.fluidState
+            if (!fluid.isEmpty) {
+                val above = state(i, j + 1, k)
+                val col = if (st.`is`(Blocks.LAVA)) 0xE0661A else 0x3F76E4
+                val h = if (above.fluidState.isEmpty) 0.875 else 1.0
+                box(i, j, k, 0.0, 0.0, 0.0, 1.0, h, 1.0, col, 170, above.fluidState.isEmpty, !state(i + 1, j, k).let { it.isSolidRender(level, p) || !it.fluidState.isEmpty },
+                    !state(i, j, k + 1).let { it.isSolidRender(level, p) || !it.fluidState.isEmpty })
+                if (fluid.isSource || st.`is`(Blocks.WATER) || st.`is`(Blocks.LAVA)) continue
+            }
+            val full = st.isSolidRender(level, p)
+            val e = state(i + 1, j, k).isSolidRender(level, p)
+            val u = state(i, j + 1, k).isSolidRender(level, p)
+            val so = state(i, j, k + 1).isSolidRender(level, p)
+            if (full && e && u && so) continue
+            val col = colour(level, st, p)
+            val shape = st.getShape(level, p)
+            if (shape.isEmpty) {
+                // (a flower, a torch: a little post)
+                box(i, j, k, 0.35, 0.0, 0.35, 0.65, 0.6, 0.65, col, 255, true, true, true)
+                continue
+            }
+            for (bb in shape.toAabbs()) {
+                val x0 = if (v == 0) bb.minX else 1 - bb.maxX
+                val x1 = if (v == 0) bb.maxX else 1 - bb.minX
+                val z0 = if (v == 0) bb.minZ else 1 - bb.maxZ
+                val z1 = if (v == 0) bb.maxZ else 1 - bb.minZ
+                val alpha = if (st.`is`(net.minecraft.tags.BlockTags.IMPERMEABLE) || st.`is`(Blocks.ICE)) 150 else 255
+                box(i, j, k, x0, bb.minY, z0, x1, bb.maxY, z1, col, alpha, !(full && u && bb.maxY >= 1.0), !(full && e && x1 >= 1.0), !(full && so && z1 >= 1.0))
+            }
+        }
+        g.dispose()
+        if (maxX <= minX || maxY <= minY) return BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB)
+        val m = 4
+        val sx = maxOf(0, minX - m)
+        val sy = maxOf(0, minY - m)
+        return img.getSubimage(sx, sy, minOf(imgW, maxX + m) - sx, minOf(imgH, maxY + m) - sy)
+    }
+
+    private fun colour(level: ServerLevel, st: BlockState, p: BlockPos): Int {
+        val mc = st.getMapColor(level, p)
+        if (mc == MapColor.NONE) return 0xC9DCE6
+        // (grass and leaves in the plains' greens, not the map's flat ones)
+        if (st.`is`(Blocks.GRASS_BLOCK)) return 0x6FA544
+        if (st.`is`(net.minecraft.tags.BlockTags.LEAVES)) return shade(mc.col, 0.9)
+        return mc.col
+    }
+
+    private fun shade(c: Int, f: Double): Int {
+        val r = (((c shr 16) and 255) * f).toInt().coerceIn(0, 255)
+        val g = (((c shr 8) and 255) * f).toInt().coerceIn(0, 255)
+        val b = ((c and 255) * f).toInt().coerceIn(0, 255)
+        return (r shl 16) or (g shl 8) or b
+    }
+}
