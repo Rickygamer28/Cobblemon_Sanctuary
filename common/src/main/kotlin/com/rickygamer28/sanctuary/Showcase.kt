@@ -128,7 +128,7 @@ object Showcase {
             plot(level, cx, cz)
             val base = BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz) - 1, cz)
             val r = runCatching { Landmarks.showcase(level, zone, base, 12345L) }
-            r.exceptionOrNull()?.let { log("landmark $zone failed: $it") }
+            r.exceptionOrNull()?.let { log("landmark $zone failed: $it"); CobblemonSanctuary.LOGGER.error("[selftest] landmark failed", it) }
             render(level, cx, cz, 16, base.y - 8, base.y + 34, "selftest-show-landmark-$zone.png", "landmark: $zone")
             log("landmark $zone drawn")
         }

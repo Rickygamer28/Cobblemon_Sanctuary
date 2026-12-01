@@ -969,13 +969,13 @@ object HabitatUpgrades {
             val x = kotlin.math.floor(px).toInt()
             val z = kotlin.math.floor(pz).toInt()
             if (!seen.add(pack(x, z))) continue
-            val water = W + maxOf(0, (cells.size - 1) / 3)
+            val water = W + maxOf(0, (cells.size - 1) / 2)
             if (water > W + 6) break
             val g = ctx.target(x, z)
             // (it stops short of a route, a cave, another piece, or where the slope gives out)
             val stop = when {
                 ctx.route(x, z) < 4.5 -> "route"
-                Caves.at(s, x, z) != null -> "cave"
+                Caves.at(s, x, z)?.let { cv -> cv.mouth || cv.ceil >= water - 4 } == true -> "cave"
                 pack(x, z) in ctx.pieceCols -> "piece"
                 !b.column(x, z) -> "column"
                 g < water + 1 && water == W -> "low"
@@ -988,11 +988,11 @@ object HabitatUpgrades {
             if (stop != null) { whyNot[s.id to key] = "stopped at $i: $stop"; break }
             cells += Cell(x, z, water, g)
         }
-        val top = cells.lastOrNull()?.water ?: return b.no("flat").also { whyNot[s.id to key] = "flat (no cells; went $i)" }
+        val top = cells.lastOrNull()?.water ?: return b.no("flat").also { whyNot[s.id to key] = "flat (no cells; ${whyNot[s.id to key]})" }
         // worth it only where it comes down a slope (two steps at least)
-        if (top < W + 2) return b.no("flat").also { whyNot[s.id to key] = "flat (${cells.size} cells, top ${top - W})" }
+        if (top < W + 2) return b.no("flat").also { whyNot[s.id to key] = "flat (${cells.size} cells, top ${top - W}; ${whyNot[s.id to key]})" }
         // its last full step (the spring sits at the top of one)
-        while (cells.size > 1 && cells[cells.size - 1].water == cells[cells.size - 2].water && cells.size % 3 != 1) cells.removeAt(cells.size - 1)
+        while (cells.size > 1 && cells[cells.size - 1].water == cells[cells.size - 2].water && cells.size % 2 != 1) cells.removeAt(cells.size - 1)
         val stone = when (zone) {
             "ice" -> listOf(bs(Blocks.STONE), bs(Blocks.PACKED_ICE), bs(Blocks.COBBLESTONE))
             "fire", "dragon" -> listOf(bs(Blocks.BLACKSTONE), bs(Blocks.BASALT), bs(Blocks.STONE))
@@ -1006,7 +1006,7 @@ object HabitatUpgrades {
             wide += c
             val sx2 = c.x + if (kotlin.math.abs(uz) > kotlin.math.abs(ux)) 1 else 0
             val sz2 = c.z + if (kotlin.math.abs(uz) > kotlin.math.abs(ux)) 0 else 1
-            if (n < cells.size - 1 && seen.add(pack(sx2, sz2)) && b.column(sx2, sz2) && ctx.route(sx2, sz2) >= 4.5 && Caves.at(s, sx2, sz2) == null) {
+            if (n < cells.size - 1 && seen.add(pack(sx2, sz2)) && b.column(sx2, sz2) && ctx.route(sx2, sz2) >= 4.5 && Caves.at(s, sx2, sz2)?.let { cv -> cv.mouth || cv.ceil >= c.water - 4 } != true) {
                 val g2 = ctx.target(sx2, sz2)
                 if (g2 >= c.water + 1 && Build.isFree(ctx.level.getBlockState(BlockPos(sx2, g2 + 1, sz2)))) wide += Cell(sx2, sz2, c.water, g2)
             }

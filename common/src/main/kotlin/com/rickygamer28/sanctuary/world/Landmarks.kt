@@ -79,7 +79,7 @@ object Landmarks {
             val base = BlockPos(ax, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ax, az) - 1, az)
             val random = RandomSource.create(s.seed xor zone.hashCode().toLong())
             if (zone == "fire") { s.landmarks[zone] = NONE; continue } // the volcano is the landmark
-            runCatching { build(level, s, zone, variant, base, random) }
+            runCatching { build(level, s, zone, variant, base, random) }.onFailure { com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: landmark {} failed: {}", zone, it.toString()) }
             s.landmarks[zone] = base.asLong()
             NAMES[zone]?.let { s.logEvent("${it.replaceFirstChar { c -> c.uppercase() }} rose in the ${com.rickygamer28.sanctuary.life.Residents.zoneName(zone)}.") }
             return
@@ -918,7 +918,7 @@ object Landmarks {
         // two pylons, each four legs to a cross-arm, insulators hanging, cables sagging between
         for (side in listOf(-5, 5)) {
             for ((sx, sz) in listOf(1 to 1, -1 to 1, 1 to -1, -1 to -1)) {
-                c.line(side + sx * 1.6 + 0.5, 1.0, sz * 1.6 + 0.5, side + sx * 0.6 + 0.5, 9.0, sz * 0.6 + 0.5, b(Blocks.EXPOSED_COPPER))
+                c.line(side + sx * 1.6 + 0.5, 1.0, sz * 1.6 + 0.5, side + sx * 0.6 + 0.5, 9.0, sz * 0.6 + 0.5, b(Blocks.WAXED_EXPOSED_COPPER_GRATE))
                 c.down(Math.floor(side + sx * 1.6 + 0.5).toInt(), 0, Math.floor(sz * 1.6 + 0.5).toInt(), b(Blocks.POLISHED_ANDESITE))
             }
             for (dz in -3..3) c.set(side, 10, dz, b(Blocks.WAXED_CUT_COPPER))
