@@ -344,8 +344,8 @@ object SelfTest {
         Blocks.EXPOSED_COPPER, Blocks.RAW_IRON_BLOCK, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SNOW_BLOCK,
         // (the ruined plateaus' broken pillars)
         Blocks.STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS,
-        // (the tuff mountain's dripstone clusters)
-        Blocks.DRIPSTONE_BLOCK) +
+        // (the tuff mountain's dripstone clusters, the dragon outcrops' crags)
+        Blocks.DRIPSTONE_BLOCK, Blocks.TERRACOTTA) +
         // (the custom types' outcrops and spires)
         com.rickygamer28.sanctuary.world.CustomTypes.DECOR
 
@@ -512,7 +512,7 @@ object SelfTest {
             // an open cave mouth is dug down to the cave floor (a roofed one keeps its ground)
             val expected = if (cave != null && cave.mouth && target - cave.ceil < 4) cave.floor - 1 else target
             // decorations standing on the ground (boulders, spikes, pylons, basalt columns) aren't ground
-            val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.let { bl ->
+            val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.filter { it != Blocks.AIR }.let { bl ->
                 // (a short column of plain rock on other ground is a decoration too: the blackstone volcano's columns)
                 bl.all { it in DECOR_ROCK } && (bl.any { it !in PLAIN_ROCK } || bl.size <= 3) }
             val diff = if (decorOnly) 0 else ground - expected
@@ -552,7 +552,13 @@ object SelfTest {
                     if (p.asLong() in seenLeaves) continue
                     if (!leavesHaveTrunk(level, p, seenLeaves)) find("leaves with no trunk").add(s, x, p.y, z)
                 } else if (p.asLong() !in seenFloating && floating(level, p)) {
-                    find("floating piece").add(s, x, p.y, z, st.block.name.string)
+                    // (for a mushroom's cap: is there a stem near it, and how big is the piece?)
+                    val note = if (st.`is`(Blocks.RED_MUSHROOM_BLOCK) || st.`is`(Blocks.BROWN_MUSHROOM_BLOCK)) {
+                        var stems = 0
+                        for (ox in -3..3) for (oz in -3..3) for (oy in -8..4) if (level.getBlockState(p.offset(ox, oy, oz)).`is`(Blocks.MUSHROOM_STEM)) stems++
+                        " (stems near: $stems)"
+                    } else ""
+                    find("floating piece").add(s, x, p.y, z, st.block.name.string + note)
                 }
             }
             // something standing in a lake that doesn't belong there (a post, a lantern, a log…)

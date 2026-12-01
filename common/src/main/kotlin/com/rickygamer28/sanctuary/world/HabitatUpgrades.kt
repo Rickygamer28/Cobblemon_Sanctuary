@@ -880,6 +880,8 @@ object HabitatUpgrades {
             val b = Build(ctx, zone, bridge = true)
             if (bridge(b, c, axis) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0, axis.get2DDataValue()), null) != null
             reasons += b.why.ifEmpty { "no room" }
+            // a tree standing where it goes: the whole tree comes down (the next try builds it)
+            b.treeAt?.let { t -> BiomeDresser.removeTreesIn(ctx.level, t, 3, t.y - 8, t.y + 24); reasons += "tree taken down" }
         }
         whyNot[s.id to c.key] = reasons.joinToString(" / ")
         return false
@@ -952,15 +954,17 @@ object HabitatUpgrades {
                 clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z) -> { clearStack(p); b.put(p, state, optional) }
                 BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && p.y <= b.ctx.target(p.x, p.z) -> b.ground(p, state)
                 optional -> false
-                else -> b.no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
+                else -> { noteTree(p); b.no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}") }
             }
         }
         /** Room to walk: air (or what may be taken down) over the deck. */
+        fun noteTree(p: BlockPos) { if (b.level.getBlockState(p).`is`(BlockTags.LOGS)) b.treeAt = p }
         fun room(p: BlockPos): Boolean {
             if (b.plan.containsKey(p.asLong())) return false
             val cur = b.level.getBlockState(p)
             if (Build.isFree(cur)) return true
             if (clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z)) { clearStack(p); return true }
+            noteTree(p)
             return false
         }
         val pierEvery = 4
@@ -1046,6 +1050,8 @@ object HabitatUpgrades {
         var ok = true
         var why = ""
         var cave = false
+        /** A tree's log found where a bridge goes (the tree can be taken down). */
+        var treeAt: BlockPos? = null
         /** How far from the routes its blocks keep. */
         var minRoute = 2.5
         private val cols = HashMap<Long, Boolean>()

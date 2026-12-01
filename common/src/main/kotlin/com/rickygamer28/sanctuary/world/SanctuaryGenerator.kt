@@ -344,7 +344,7 @@ object SanctuaryGenerator {
             if (atLandmark || upgraded) continue
             looseBlocks(level, x, z)
             floatingBits(level, s, x, z)
-            orphanLeaves(level, x, z)
+            orphanLeaves(level, s, x, z)
             waterHole(level, s, x, z)
             strayWater(level, s, x, z)
             if (s.meadow.get(idx)) continue
@@ -584,6 +584,11 @@ object SanctuaryGenerator {
             val st = level.getBlockState(p)
             y--
             if (st.isAir || st.`is`(BlockTags.LEAVES) || st.`is`(BlockTags.LOGS)) continue
+            // (hanging plants are checked one by one from the top: a vine hangs from the one above it, so only the
+            // lowest of a column left hanging would look held up)
+            val hanging = st.`is`(net.minecraft.world.level.block.Blocks.VINE) || st.`is`(net.minecraft.world.level.block.Blocks.CAVE_VINES) ||
+                st.`is`(net.minecraft.world.level.block.Blocks.CAVE_VINES_PLANT) || st.`is`(net.minecraft.world.level.block.Blocks.HANGING_ROOTS)
+            if (hanging) { if (!st.canSurvive(level, p)) level.setBlock(p, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS); continue }
             if (!level.getBlockState(p.below()).isAir) continue
             val cob = BiomeDresser.isCobblemonDecor(st)
             val floating = if (cob) level.getBlockState(p.above()).isAir else (BiomeDresser.isClutter(st) && !st.canSurvive(level, p))
@@ -734,7 +739,7 @@ object SanctuaryGenerator {
      * So from the lowest leaves of the column, the leaves joined to them are followed; if no log is found among or
      * next to them, they all go. Leaves placed on purpose (persistent ones) are left alone.
      */
-    private fun orphanLeaves(level: ServerLevel, x: Int, z: Int) {
+    private fun orphanLeaves(level: ServerLevel, s: Sanctuary, x: Int, z: Int) {
         val ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
         val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1
         if (top <= ground) return
@@ -744,8 +749,8 @@ object SanctuaryGenerator {
             if (st.`is`(BlockTags.LEAVES)) { start = BlockPos(x, y, z); break }
         }
         val first = start ?: return
-        val firstState = level.getBlockState(first)
-        if (firstState.getOptionalValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT).orElse(true)) return
+        // (persistent leaves too, unless they're part of one of the sanctuary's own pieces: a palm, a treehouse)
+        if (HabitatUpgrades.isPiece(s, first)) return
         val seen = HashSet<Long>()
         val queue = ArrayDeque<BlockPos>()
         val leaves = ArrayList<BlockPos>()
@@ -760,7 +765,7 @@ object SanctuaryGenerator {
                 if (!level.hasChunk(n.x shr 4, n.z shr 4)) return
                 val st = level.getBlockState(n)
                 if (st.`is`(BlockTags.LOGS)) return // still has its tree
-                if (st.`is`(BlockTags.LEAVES)) queue += n
+                if (st.`is`(BlockTags.LEAVES)) { if (HabitatUpgrades.isPiece(s, n)) return; queue += n }
             }
         }
         val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
