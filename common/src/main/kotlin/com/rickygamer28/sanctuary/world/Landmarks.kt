@@ -191,10 +191,9 @@ object Landmarks {
         fun ground(dx: Int, dz: Int): Int? {
             val x = base.x + dx
             val z = base.z + dz
-            var y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
-            var st = level.getBlockState(BlockPos(x, y, z))
-            var n = 0
-            while (!BiomeDresser.isNatural(st) && st.fluidState.isEmpty && n++ < 6) { y--; st = level.getBlockState(BlockPos(x, y, z)) }
+            val y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            val st = level.getBlockState(BlockPos(x, y, z))
+            // (only bare ground: never under a route's lamp or paving)
             if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return null
             return y - base.y
         }

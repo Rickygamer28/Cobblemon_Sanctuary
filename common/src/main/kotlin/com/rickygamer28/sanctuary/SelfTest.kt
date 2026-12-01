@@ -202,12 +202,16 @@ object SelfTest {
             var bridges = 0
             for ((key, p) in s.habitatPieces) {
                 val isSpring = key.startsWith("r:")
-                if (!isSpring && !(key.startsWith("b:") && bridges++ < 6)) continue
+                val feature = key.startsWith("f:") && name == "stage4"
+                if (!isSpring && !feature && !(key.startsWith("b:") && bridges++ < 6)) continue
                 val cx = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
                 val cz = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
                 // (a spring's middle: half way up its stream)
-                val (mx, mz) = if (isSpring) p.blocks.map { BlockPos.of(it) }.let { bl -> (bl.sumOf { it.x } / bl.size) to (bl.sumOf { it.z } / bl.size) } else (cx to cz)
-                Showcase.render(level, mx, mz, if (isSpring) 18 else 20, BiomeDresser.WATER_Y - 5, BiomeDresser.WATER_Y + 22,
+                val (mx, mz) = if (isSpring || feature) p.blocks.map { BlockPos.of(it) }.let { bl -> (bl.sumOf { it.x } / bl.size) to (bl.sumOf { it.z } / bl.size) } else (cx to cz)
+                val ys = p.blocks.map { BlockPos.of(it).y }
+                val y0 = if (feature) ys.min() - 4 else BiomeDresser.WATER_Y - 5
+                val y1 = if (feature) ys.max() + 6 else BiomeDresser.WATER_Y + 22
+                Showcase.render(level, mx, mz, if (isSpring) 18 else if (feature) 12 else 20, y0, y1,
                     "selftest-show-$name-${key.replace(':', '_')}.png", "$name $key in ${p.zone}")
             }
         }.onFailure { log("pictures of pieces failed: $it") }

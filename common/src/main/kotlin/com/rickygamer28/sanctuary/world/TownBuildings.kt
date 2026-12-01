@@ -279,6 +279,7 @@ object TownBuildings {
                 if (st.isAir || !st.fluidState.isEmpty || !st.isSolid) level.setBlock(p, Blocks.DIRT.defaultBlockState(), FLAGS) else break
             }
         }
+        blend(level, base, half)
         val c = B(level, base, facing)
         when (kind) {
             "basket" -> basketPost(c, s)
@@ -290,6 +291,46 @@ object TownBuildings {
             "spring" -> hotSpring(c)
             "ruins" -> { ruins(c); s.stats["ruinStage"] = 0; s.stats["ruinDay"] = -1 }
             else -> restHouse(c, s)
+        }
+    }
+
+    /**
+     * The land round the levelled floor slopes back to its own height by the building's edge (no step cut into the
+     * high side, no ledge on the low side). Only natural ground is moved; it keeps its own top (grass, sand, snow…).
+     */
+    private fun blend(level: ServerLevel, base: BlockPos, half: Int) {
+        val r = Landmarks.RADIUS
+        val inner = half + 1
+        if (inner >= r) return
+        for (dx in -r..r) for (dz in -r..r) {
+            val cheb = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dz))
+            val d = kotlin.math.sqrt((dx * dx + dz * dz).toDouble())
+            if (cheb <= inner || d > r) continue
+            val x = base.x + dx
+            val z = base.z + dz
+            val g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            val st = level.getBlockState(BlockPos(x, g, z))
+            // (only bare ground: never under a path's paving, a lamp, another building)
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty || st.`is`(Blocks.DIRT_PATH)) continue
+            // (from the floor's height at the floor's edge to the land's own at the circle's)
+            val t = BiomeDresser.smoothstep(((maxOf(cheb.toDouble(), d) - inner) / (r - inner)).coerceIn(0.0, 1.0))
+            val want = Math.round(base.y + (g - base.y) * t).toInt()
+            if (want == g) continue
+            val top = st
+            val under = level.getBlockState(BlockPos(x, g - 1, z)).let { if (BiomeDresser.isNatural(it) && it.fluidState.isEmpty && !it.`is`(Blocks.GRASS_BLOCK)) it else Blocks.DIRT.defaultBlockState() }
+            if (want > g) {
+                for (y in g until want) level.setBlock(BlockPos(x, y, z), under, FLAGS)
+                level.setBlock(BlockPos(x, want, z), top, FLAGS)
+                val above = BlockPos(x, want + 1, z)
+                if (!level.getBlockState(above).isAir && level.getBlockState(above).canBeReplaced()) level.setBlock(above, Blocks.AIR.defaultBlockState(), FLAGS)
+            } else {
+                for (y in want + 1..g + 2) {
+                    val q = BlockPos(x, y, z)
+                    val cur = level.getBlockState(q)
+                    if (y <= g || cur.canBeReplaced() && cur.fluidState.isEmpty) level.setBlock(q, Blocks.AIR.defaultBlockState(), FLAGS)
+                }
+                level.setBlock(BlockPos(x, want, z), top, FLAGS)
+            }
         }
     }
 

@@ -948,46 +948,70 @@ object HabitatUpgrades {
         val b = Build(ctx, zone, bridge = true)
         val r = Random(x0 * 31L + z0)
         // the stream's cells, each with the height of its water: the first few at the river's own level, then a
-        // block up every three
+        // block up every two
         class Cell(val x: Int, val z: Int, val water: Int, val ground: Int)
-        val cells = ArrayList<Cell>()
-        var px = sx
-        var pz = sz
-        var i = 0
-        val seen = HashSet<Long>()
-        while (i < 26) {
-            i++
-            // (it bends a little toward the steeper way up)
-            val cx0 = kotlin.math.floor(px).toInt()
-            val cz0 = kotlin.math.floor(pz).toInt()
-            val gx = (ctx.target(cx0 + 2, cz0) - ctx.target(cx0 - 2, cz0)).toDouble()
-            val gz = (ctx.target(cx0, cz0 + 2) - ctx.target(cx0, cz0 - 2)).toDouble()
-            val gl = kotlin.math.sqrt(gx * gx + gz * gz)
-            if (gl > 0.5) { ux += 0.12 * gx / gl; uz += 0.12 * gz / gl; val l = kotlin.math.sqrt(ux * ux + uz * uz); ux /= l; uz /= l }
-            px += ux
-            pz += uz
-            val x = kotlin.math.floor(px).toInt()
-            val z = kotlin.math.floor(pz).toInt()
-            if (!seen.add(pack(x, z))) continue
-            val water = W + maxOf(0, (cells.size - 1) / 2)
-            if (water > W + 6) break
-            val g = ctx.target(x, z)
-            // (it stops short of a route, a cave, another piece, or where the slope gives out)
-            val stop = when {
-                ctx.route(x, z) < 4.5 -> "route"
-                Caves.at(s, x, z)?.let { cv -> cv.mouth || cv.ceil >= water - 4 } == true -> "cave"
-                pack(x, z) in ctx.pieceCols -> "piece"
-                !b.column(x, z) -> "column"
-                g < water + 1 && water == W -> "low"
-                g < water + 1 -> "slope ends"
-                !Build.isFree(ctx.level.getBlockState(BlockPos(x, g + 1, z))) -> "in the way: " + BuiltInRegistries.BLOCK.getKey(ctx.level.getBlockState(BlockPos(x, g + 1, z)).block).path
-                ctx.level.getBlockState(BlockPos(x, g, z)).let { !BiomeDresser.isNatural(it) || !it.fluidState.isEmpty } -> "not ground"
-                else -> null
+        class Walk(val cells: ArrayList<Cell>, val seen: HashSet<Long>, val ux: Double, val uz: Double, val why: String)
+        fun walk(dx0: Double, dz0: Double): Walk {
+            var wx = dx0
+            var wz = dz0
+            val cells = ArrayList<Cell>()
+            var px = sx
+            var pz = sz
+            var i = 0
+            val seen = HashSet<Long>()
+            var why = "went the whole way"
+            while (i < 26) {
+                i++
+                // (it bends a little toward the steeper way up)
+                val cx0 = kotlin.math.floor(px).toInt()
+                val cz0 = kotlin.math.floor(pz).toInt()
+                val gx = (ctx.target(cx0 + 2, cz0) - ctx.target(cx0 - 2, cz0)).toDouble()
+                val gz = (ctx.target(cx0, cz0 + 2) - ctx.target(cx0, cz0 - 2)).toDouble()
+                val gl = kotlin.math.sqrt(gx * gx + gz * gz)
+                if (gl > 0.5) { wx += 0.12 * gx / gl; wz += 0.12 * gz / gl; val l = kotlin.math.sqrt(wx * wx + wz * wz); wx /= l; wz /= l }
+                px += wx
+                pz += wz
+                val x = kotlin.math.floor(px).toInt()
+                val z = kotlin.math.floor(pz).toInt()
+                if (!seen.add(pack(x, z))) continue
+                val water = W + maxOf(0, (cells.size - 1) / 2)
+                if (water > W + 6) break
+                val g = ctx.target(x, z)
+                // (it stops short of a route, a cave, another piece, or where the slope gives out)
+                val stop = when {
+                    ctx.route(x, z) < 4.5 -> "route"
+                    Caves.at(s, x, z)?.let { cv -> cv.mouth || cv.ceil >= water - 4 } == true -> "cave"
+                    pack(x, z) in ctx.pieceCols -> "piece"
+                    !b.column(x, z) -> "column"
+                    g < water + 1 && water == W -> "low"
+                    g < water + 1 -> "slope ends"
+                    !Build.isFree(ctx.level.getBlockState(BlockPos(x, g + 1, z))) -> "in the way: " + BuiltInRegistries.BLOCK.getKey(ctx.level.getBlockState(BlockPos(x, g + 1, z)).block).path
+                    ctx.level.getBlockState(BlockPos(x, g, z)).let { !BiomeDresser.isNatural(it) || !it.fluidState.isEmpty } -> "not ground"
+                    else -> null
+                }
+                if (stop == "low") { if (cells.isEmpty()) continue else { why = "stopped at $i: low"; break } }
+                if (stop != null) { why = "stopped at $i: $stop"; break }
+                cells += Cell(x, z, water, g)
             }
-            if (stop == "low") continue
-            if (stop != null) { whyNot[s.id to key] = "stopped at $i: $stop"; break }
-            cells += Cell(x, z, water, g)
+            return Walk(cells, seen, wx, wz, why)
         }
+        // straight up the river's line, or turned a little either way (round a route, a rock…): the one that climbs best
+        var best: Walk? = null
+        for (turn in listOf(0.0, 0.6, -0.6, 1.1, -1.1)) {
+            val cs = kotlin.math.cos(turn)
+            val sn = kotlin.math.sin(turn)
+            val w = walk(ux * cs - uz * sn, ux * sn + uz * cs)
+            val top = w.cells.lastOrNull()?.water ?: W - 1
+            val bestTop = best?.cells?.lastOrNull()?.water ?: W - 2
+            if (top > bestTop || top == bestTop && w.cells.size > (best?.cells?.size ?: -1)) best = w
+            if (top >= W + 4) break
+        }
+        val chosen = best!!
+        val cells = chosen.cells
+        val seen = chosen.seen
+        ux = chosen.ux
+        uz = chosen.uz
+        whyNot[s.id to key] = chosen.why
         val top = cells.lastOrNull()?.water ?: return b.no("flat").also { whyNot[s.id to key] = "flat (no cells; ${whyNot[s.id to key]})" }
         // worth it only where it comes down a slope (two steps at least)
         if (top < W + 2) return b.no("flat").also { whyNot[s.id to key] = "flat (${cells.size} cells, top ${top - W}; ${whyNot[s.id to key]})" }

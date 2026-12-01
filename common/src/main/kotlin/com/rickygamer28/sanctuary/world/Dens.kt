@@ -294,7 +294,9 @@ object Dens {
         for (dx in -R..R) for (dz in -R..R) {
             val d = Math.sqrt((dx * dx + dz * dz).toDouble())
             if (d > R + 0.4) continue
-            val h = Math.round(Math.sqrt(Math.max(0.0, (R + 0.6) * (R + 0.6) - d * d)) * 0.85).toInt().coerceAtLeast(1)
+            // (not a perfect bowl: a lump of ground, higher here and lower there)
+            val lumpy = 0.86 + 0.28 * Noise.value(center.asLong() xor 0x5EED, dx / 3.0, dz / 3.0)
+            val h = Math.round(Math.sqrt(Math.max(0.0, (R + 0.6) * (R + 0.6) - d * d)) * 0.85 * (if (d < 1.5) 1.0 else lumpy)).toInt().coerceAtLeast(1)
             if (dx == 0 && dz == 0) topY = h
             for (dy in 0 until h) put(base.offset(dx, dy, dz), if (dy == h - 1) st.cap else pick())
             // where the ground dips, fill under it so the dome doesn't float
@@ -312,15 +314,37 @@ object Dens {
             if (i > R && !level.getBlockState(p).isAir && !level.getBlockState(p).canBeReplaced()) continue
             level.setBlock(p, b(Blocks.AIR), FLAGS)
         }
-        // a frame around the way in, so it reads as an entrance
-        for (dy in 0..3) for (w in listOf(-2, 2)) put(base.relative(dir, R).relative(side, w).above(dy), st.cap)
-        for (w in -2..2) put(base.relative(dir, R).relative(side, w).above(3), st.cap)
+        // a rounded arch around the way in, so it reads as an entrance
+        for (dy in 0..2) for (w in listOf(-2, 2)) put(base.relative(dir, R).relative(side, w).above(dy), if (dy == 0) st.accent else st.cap)
+        for (w in -1..1) put(base.relative(dir, R).relative(side, w).above(3), st.cap)
+        // stones of its own lying about its foot (none in front of the way in)
+        for (k in 0 until 3) {
+            val a = random.nextDouble() * Math.PI * 2
+            val px = Math.round(Math.cos(a) * (R + 1.5)).toInt()
+            val pz = Math.round(Math.sin(a) * (R + 1.5)).toInt()
+            val q = BlockPos(center.x + px, 0, center.z + pz)
+            val ahead = (q.x - center.x) * dir.stepX + (q.z - center.z) * dir.stepZ
+            if (ahead > 1) continue
+            val g = groundAt(level, q.x, q.z)
+            val at = BlockPos(q.x, g + 1, q.z)
+            if (abs(g - center.y) <= 2 && level.getBlockState(at).isAir && BiomeDresser.isNatural(level.getBlockState(at.below()))) level.setBlock(at, b(st.accent), FLAGS)
+        }
         // floor
         st.floor?.let { f -> for (dx in -1..1) for (dz in -1..1) level.setBlock(center.offset(dx, 0, dz), b(f), FLAGS) }
         // a little decoration on top
         st.deco?.let { deco ->
             val top = base.above(topY)
             if (level.getBlockState(top).isAir && !level.getBlockState(top.below()).isAir) level.setBlock(top, b(deco), FLAGS)
+            // (a plant or two more over the mound)
+            if (deco is net.minecraft.world.level.block.BushBlock || deco == Blocks.PINK_PETALS || deco == Blocks.SNOW) repeat(3) {
+                val dx = random.nextInt(5) - 2
+                val dz = random.nextInt(5) - 2
+                var y = base.y + 6
+                while (y > base.y && level.getBlockState(BlockPos(center.x + dx, y, center.z + dz)).isAir) y--
+                val on = BlockPos(center.x + dx, y, center.z + dz)
+                val at = on.above()
+                if (y > base.y + 1 && level.getBlockState(at).isAir && b(deco).canSurvive(level, at)) level.setBlock(at, b(deco), FLAGS)
+            }
         }
     }
 }
