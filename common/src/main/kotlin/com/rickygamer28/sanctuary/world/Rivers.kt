@@ -98,7 +98,7 @@ object Rivers {
         // (working it out asks for the land's shape, which never asks for the rivers: but just in case)
         if (!building.add(s.id)) return null
         try {
-            val n = build(s, k)
+            val n = com.rickygamer28.sanctuary.Perf.time("rivers.build") { build(s, k) }
             nets[s.id] = n
             return n
         } finally {

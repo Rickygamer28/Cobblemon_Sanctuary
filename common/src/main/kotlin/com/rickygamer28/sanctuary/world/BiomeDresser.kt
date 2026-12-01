@@ -962,6 +962,10 @@ object BiomeDresser {
         for ((z, hb) in s.habitats) k = k * 31 + z.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() + (hb.along * 3).toLong()
         if (k != routeProfileKey) { routeProfiles.clear(); routeProfileKey = k }
         routeProfiles[zone]?.let { return it }
+        return com.rickygamer28.sanctuary.Perf.time("routeProfile.build") { buildRouteProfile(s, zone, ring) }
+    }
+
+    private fun buildRouteProfile(s: Sanctuary, zone: String, ring: List<String>): RouteProfile? {
         val hb = s.habitats[zone] ?: return null
         val l = routeLine(s, zone, hb)
         val n = (l.end - l.start).toInt() + 1

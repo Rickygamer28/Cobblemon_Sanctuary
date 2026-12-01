@@ -29,7 +29,8 @@ object RegionMap {
     private val cache = HashMap<UUID, Cached>()
 
     private fun key(s: Sanctuary): Long {
-        var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.landmarks.hashCode() + s.looksKey() * 13L
+        var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.landmarks.hashCode() + s.looksKey() * 13L +
+            s.routeStyle * 101L + (if (com.rickygamer28.sanctuary.world.Rivers.enabled(s)) 7_919L else 0L)
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z
         return k
     }
@@ -37,6 +38,10 @@ object RegionMap {
     fun build(s: Sanctuary): CompoundTag {
         val key = key(s)
         cache[s.id]?.takeIf { it.key == key }?.let { return it.tag }
+        return com.rickygamer28.sanctuary.Perf.time("regionMap.build") { buildMap(s, key) }
+    }
+
+    private fun buildMap(s: Sanctuary, key: Long): CompoundTag {
         val zones = ByteArray(N * N)
         val heights = ByteArray(N * N)
         val flags = ByteArray(N * N)

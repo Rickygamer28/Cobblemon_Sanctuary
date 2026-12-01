@@ -421,6 +421,10 @@ object ZoneLayout {
     private fun pocketCache(s: Sanctuary): PocketCache {
         val key = pocketKey(s)
         pocketCache[s.id]?.takeIf { it.key == key }?.let { return it }
+        return com.rickygamer28.sanctuary.Perf.time("pockets.build") { buildPockets(s, key) }
+    }
+
+    private fun buildPockets(s: Sanctuary, key: Long): PocketCache {
         val list = ArrayList<Pocket>()
         // custom types' sub-biomes first (the pockets keep clear of them)
         if (s.planned && s.habitats.isNotEmpty()) list += subBiomes(s)

@@ -84,7 +84,7 @@ object Caves {
         if (keys[s.id] == key) return cache[s.id]
         keys[s.id] = key
         val zones = if (s.caveStyle >= 2) MOUNTAINS.filter { it in s.habitats } else listOf(ZONE).filter { it in s.habitats }
-        val net = if (zones.isEmpty()) null else build(s, key, zones)
+        val net = if (zones.isEmpty()) null else com.rickygamer28.sanctuary.Perf.time("caves.build") { build(s, key, zones) }
         cache[s.id] = net
         return net
     }

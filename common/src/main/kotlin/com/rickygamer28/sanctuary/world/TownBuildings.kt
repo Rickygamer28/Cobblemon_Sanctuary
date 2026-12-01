@@ -76,6 +76,13 @@ object TownBuildings {
     /** When each missing building may look for room again. */
     private val nextTry = HashMap<Pair<java.util.UUID, String>, Long>()
 
+    /**
+     * A search for room spread over several calls (a few milliseconds each, so it never stalls the server): the
+     * spots already looked at are skipped next time, and the result is the same as looking at them all at once.
+     */
+    private class Budget(val skip: Int, val deadline: Long) { var seen = 0; var outOfTime = false }
+    private val searchedUpTo = HashMap<Pair<java.util.UUID, String>, Int>()
+
     /** The town is being rebuilt: its buildings come down and go up again on the new ground. */
     fun rebuildAll(s: Sanctuary) {
         for (k in s.landmarks.keys.filter { isBuilding(it) }) {
@@ -122,7 +129,14 @@ object TownBuildings {
             val key = s.id to kind
             if (level.gameTime < (nextTry[key] ?: 0L)) continue
             nextTry[key] = level.gameTime + 600L
-            val spot = find(level, s, kind) ?: continue
+            val budget = Budget(searchedUpTo[key] ?: 0, System.nanoTime() + 4_000_000L)
+            val spot = find(level, s, kind, budget)
+            if (spot == null) {
+                // (out of time: on from there next time; looked everywhere: again in half a minute)
+                if (budget.outOfTime) { searchedUpTo[key] = budget.seen - 1; nextTry[key] = level.gameTime } else searchedUpTo.remove(key)
+                return
+            }
+            searchedUpTo.remove(key)
             nextTry.remove(key)
             runCatching { build(level, s, kind, spot.first, spot.second) }.onFailure {
                 com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't build the town's $kind", it)
@@ -156,7 +170,7 @@ object TownBuildings {
     }
 
     /** A flat, dry spot in the town, off its paths and away from everything else, with the door facing the middle. */
-    private fun find(level: ServerLevel, s: Sanctuary, kind: String): Pair<BlockPos, Direction>? {
+    private fun find(level: ServerLevel, s: Sanctuary, kind: String, budget: Budget): Pair<BlockPos, Direction>? {
         // the Guardian's Rise goes in its guardian's own habitat (by the town while there's none, or no room)
         if (kind == "rise") {
             val g = com.rickygamer28.sanctuary.life.Guardian.of(s, com.rickygamer28.sanctuary.life.Residents.runtime(s))
@@ -168,7 +182,8 @@ object TownBuildings {
                     val a = step * Math.PI * 2 / 24
                     spots += (ax + (cos(a) * r).toInt()) to (az + (sin(a) * r).toInt())
                 }
-                search(level, s, kind, home, spots, maxSlope = 6)?.let { return it }
+                search(level, s, kind, home, spots, maxSlope = 6, budget)?.let { return it }
+                if (budget.outOfTime) return null
             }
         }
         SITES[kind]?.let { zone ->
@@ -178,7 +193,7 @@ object TownBuildings {
                 val a = (step + (kind.hashCode() and 7) * 0.4) * Math.PI * 2 / 24
                 spots += (ax + (cos(a) * r).toInt()) to (az + (sin(a) * r).toInt())
             }
-            return search(level, s, kind, zone, spots, maxSlope = if (kind == "spring") 3 else 4)
+            return search(level, s, kind, zone, spots, maxSlope = if (kind == "spring") 3 else 4, budget)
         }
         val hub = s.size.hubRadius
         val half = HALF[kind] ?: 4
@@ -191,14 +206,16 @@ object TownBuildings {
             if (r < half + 6 || (frac < 1 && r > hub - half - 1) || r > s.size.radius - half - 8) continue
             spots += (s.center.x + (cos(a) * r).toInt()) to (s.center.z + (sin(a) * r).toInt())
         }
-        return search(level, s, kind, ZoneLayout.HUB, spots, maxSlope = 4)
+        return search(level, s, kind, ZoneLayout.HUB, spots, maxSlope = 4, budget)
     }
 
     /** The first of [spots] that's flat and dry enough, all in [zone], off its paths and away from everything else. */
-    private fun search(level: ServerLevel, s: Sanctuary, kind: String, zone: String, spots: List<Pair<Int, Int>>, maxSlope: Int): Pair<BlockPos, Direction>? {
+    private fun search(level: ServerLevel, s: Sanctuary, kind: String, zone: String, spots: List<Pair<Int, Int>>, maxSlope: Int, budget: Budget): Pair<BlockPos, Direction>? {
         val half = HALF[kind] ?: 4
         val ring = ZoneLayout.ring(s)
         for ((cx, cz) in spots) {
+            if (budget.seen++ < budget.skip) continue
+            if (System.nanoTime() > budget.deadline) { budget.outOfTime = true; return null }
             // apart from the landmarks and the other buildings
             if (s.landmarks.values.any { it != Landmarks.NONE && BlockPos.of(it).let { p -> (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < 15 * 15 } }) continue
             // clear of the rivers and their banks (and far enough that the rivers never need to move for it)
