@@ -1248,6 +1248,16 @@ object BiomeDresser {
         }
         val air = b(Blocks.AIR)
         Trace.note(x, z, "carve ${spot.floor}..$top target=$target cave=${Caves.network(s)?.key}")
+        // sand or gravel left in the roof (an older surface under raised ground) would drop into the cave and leave a hole
+        if (roofed) for (y in top + 1..minOf(top + 3, target - 1)) {
+            val p = BlockPos(x, y, z)
+            val st = level.getBlockState(p)
+            if (st.block is net.minecraft.world.level.block.FallingBlock) level.setBlock(p, when {
+                st.`is`(Blocks.SAND) -> b(Blocks.SANDSTONE)
+                st.`is`(Blocks.RED_SAND) -> b(Blocks.RED_SANDSTONE)
+                else -> b(Blocks.STONE)
+            }, BULK)
+        }
         for (y in spot.floor..top) {
             val p = BlockPos(x, y, z)
             if (!level.getBlockState(p).isAir) level.setBlock(p, air, if (y >= top - 1) FLAGS else BULK)

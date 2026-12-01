@@ -493,7 +493,10 @@ object SelfTest {
             columns++
             val hit = ZoneLayout.locate(s, x, z) ?: continue
             if (Landmarks.near(s, x, z) || Dens.covers(s, x, z)) continue
-            val target = BiomeDresser.targetHeight(s, x, z, ZoneLayout.HABITATS)
+            // (a sleeping habitat is a flat meadow at the valley floor, unless a river runs through it)
+            val asleep = hit.zone !in s.unlocked && hit.dist <= s.size.radius - 1.6
+            val target = BiomeDresser.targetHeight(s, x, z, ZoneLayout.HABITATS).let {
+                if (asleep && com.rickygamer28.sanctuary.world.Rivers.at(s, x, z)?.water != true) maxOf(it, com.rickygamer28.sanctuary.SanctuaryDimension.GROUND_Y) else it }
             val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
             now[BlockPos.asLong(x, 0, z)] = "$top " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(BlockPos(x, top, z)).block).path +
                 "/" + (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1)
@@ -506,13 +509,15 @@ object SelfTest {
                 val st = level.getBlockState(BlockPos(x, ground, z))
                 // (ice on a river or tarn isn't ground: the water's under it)
                 if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty && !piece(ground) && !(st.`is`(Blocks.ICE) && ground == water && target < water)) break
+                // (a custom type's spire stone standing in for its ground)
+                if (ground <= target && st.block in com.rickygamer28.sanctuary.world.CustomTypes.DECOR) break
                 ground--
             }
             val cave = Caves.at(s, x, z)
             // an open cave mouth is dug down to the cave floor (a roofed one keeps its ground)
             val expected = if (cave != null && cave.mouth && target - cave.ceil < 4) cave.floor - 1 else target
             // decorations standing on the ground (boulders, spikes, pylons, basalt columns) aren't ground
-            val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.filter { it != Blocks.AIR }.let { bl ->
+            val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)) }.filter { !it.isAir && !it.canBeReplaced() }.map { it.block }.let { bl ->
                 // (a short column of plain rock on other ground is a decoration too: the blackstone volcano's columns)
                 bl.all { it in DECOR_ROCK } && (bl.any { it !in PLAIN_ROCK } || bl.size <= 3) }
             val diff = if (decorOnly) 0 else ground - expected
@@ -550,7 +555,11 @@ object SelfTest {
                 checks++
                 if (st.`is`(BlockTags.LEAVES)) {
                     if (p.asLong() in seenLeaves) continue
-                    if (!leavesHaveTrunk(level, p, seenLeaves)) find("leaves with no trunk").add(s, x, p.y, z)
+                    // (a stray leaf or two of a tree's own crown, joined to it only at a corner, as azaleas grow them,
+                    // isn't a crown left without its trunk)
+                    val before = seenLeaves.size
+                    if (!leavesHaveTrunk(level, p, seenLeaves) && !(seenLeaves.size - before <= 4 && logNear(level, p, 4)))
+                        find("leaves with no trunk").add(s, x, p.y, z)
                 } else if (p.asLong() !in seenFloating && floating(level, p)) {
                     // (for a mushroom's cap: is there a stem near it, and how big is the piece?)
                     val note = if (st.`is`(Blocks.RED_MUSHROOM_BLOCK) || st.`is`(Blocks.BROWN_MUSHROOM_BLOCK)) {
@@ -722,6 +731,11 @@ object SelfTest {
         }
     }
 
+    private fun logNear(level: ServerLevel, p: BlockPos, r: Int): Boolean {
+        for (ox in -r..r) for (oy in -r..r) for (oz in -r..r) if (level.getBlockState(p.offset(ox, oy, oz)).`is`(BlockTags.LOGS)) return true
+        return false
+    }
+
     private fun leavesHaveTrunk(level: ServerLevel, start: BlockPos, seen: HashSet<Long>): Boolean {
         val queue = ArrayDeque<BlockPos>()
         val visited = HashSet<Long>()
@@ -744,6 +758,9 @@ object SelfTest {
     private val seenFloating = HashSet<Long>()
 
     /** Is the piece of blocks joined to [start] small and touching nothing else (hanging in the air)? */
+    private fun cornerJoined(st: net.minecraft.world.level.block.state.BlockState) = st.`is`(BlockTags.LOGS) ||
+        st.`is`(Blocks.MUSHROOM_STEM) || st.`is`(Blocks.RED_MUSHROOM_BLOCK) || st.`is`(Blocks.BROWN_MUSHROOM_BLOCK)
+
     private fun floating(level: ServerLevel, start: BlockPos): Boolean {
         val queue = ArrayDeque<BlockPos>()
         val seen = HashSet<Long>()
@@ -759,11 +776,12 @@ object SelfTest {
                 if (!st.fluidState.isEmpty) return false
                 seen += n.asLong(); queue += n
             }
-            // (a tree's logs may join only at a corner: a bent trunk, a branch)
-            if (level.getBlockState(p).`is`(BlockTags.LOGS)) for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
+            // (a tree's logs may join only at a corner: a bent trunk, a branch; a red mushroom's cap hangs from its top
+            // at the edges)
+            if (cornerJoined(level.getBlockState(p))) for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
                 if (kotlin.math.abs(ox) + kotlin.math.abs(oy) + kotlin.math.abs(oz) < 2) continue
                 val n = p.offset(ox, oy, oz)
-                if (n.asLong() in seen || !level.getBlockState(n).`is`(BlockTags.LOGS)) continue
+                if (n.asLong() in seen || !cornerJoined(level.getBlockState(n))) continue
                 seen += n.asLong(); queue += n
             }
         }

@@ -341,6 +341,8 @@ object SanctuaryGenerator {
             if (!atLandmark && riverToDig(level, s, x, z) && mayCut(s, idx)) { digRiver(s, x, z); Trace.rebuild("river dug", x, z); s.generationDirty = true; continue }
             // and the water an older river (or an older layout) left where the land is dry now
             if (!atLandmark && !inDen && !upgraded && strandedWater(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); s.wipe.set(idx); Trace.rebuild("water where land should be", x, z); s.generationDirty = true; continue }
+            // (a crown left without its trunk by a piece's footprint is still taken away: the pieces' own leaves stay)
+            if (upgraded && !atLandmark) orphanLeaves(level, s, x, z)
             if (atLandmark || upgraded) continue
             looseBlocks(level, x, z)
             floatingBits(level, s, x, z)
@@ -351,6 +353,20 @@ object SanctuaryGenerator {
             Dens.maybeBuild(level, s, x, z, ring)
             val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
             val target = BiomeDresser.targetHeight(s, x, z, ring)
+            // old ground left standing a few blocks over the land all around (what raised it moved away: a look
+            // changed, a pocket went elsewhere): the column is built again at its height
+            if (!inDen && staleHigh(level, s, x, z, ring, top, target) && Caves.at(s, x, z) == null &&
+                EIGHT.count { (ox, oz) ->
+                    val nx = x + ox
+                    val nz = z + oz
+                    level.hasChunk(nx shr 4, nz shr 4) && !Landmarks.near(s, nx, nz) &&
+                        staleHigh(level, s, nx, nz, ring, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, nz) - 1, BiomeDresser.targetHeight(s, nx, nz, ring))
+                } >= 4 && mayCut(s, idx)) {
+                Trace.note(x, z, "ground too high $top->$target")
+                s.dressed.clear(idx)
+                run { Trace.rebuild("ground too high", x, z); s.generationDirty = true }
+                continue
+            }
             // leftovers standing in a lake (an old post, lantern or log from before it was a lake): the floating check
             // leaves alone whatever touches water, so they're looked for here
             if (target < BiomeDresser.WATER_Y && !inDen) {
@@ -770,6 +786,17 @@ object SanctuaryGenerator {
         }
         val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
         for (p in leaves.sortedByDescending { it.y }) level.setBlock(p, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+        // and the vines that hung from them (from the top down: each one hangs from the one above)
+        for (p in leaves.sortedByDescending { it.y }) for (d in net.minecraft.core.Direction.entries) {
+            if (d == net.minecraft.core.Direction.UP) continue
+            var q = p.relative(d)
+            var n = 0
+            while (n++ < 32 && level.getBlockState(q).`is`(net.minecraft.world.level.block.Blocks.VINE)) {
+                if (level.getBlockState(q).canSurvive(level, q)) break
+                level.setBlock(q, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+                q = q.below()
+            }
+        }
     }
 
     private fun isHugeMushroom(st: net.minecraft.world.level.block.state.BlockState) =
@@ -789,8 +816,10 @@ object SanctuaryGenerator {
             if (out.size > 800) return null
             val below = level.getBlockState(p.below())
             if (!below.isAir && !isHugeMushroom(below) && !below.`is`(BlockTags.LEAVES) && below.fluidState.isEmpty && !BiomeDresser.isClutter(below)) return null
-            for (d in net.minecraft.core.Direction.entries) {
-                val n = p.relative(d)
+            // (a red mushroom's cap hangs from its top at the edges: corners join too)
+            for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
+                if (ox == 0 && oy == 0 && oz == 0) continue
+                val n = p.offset(ox, oy, oz)
                 if (seen.add(n.asLong()) && isHugeMushroom(level.getBlockState(n))) queue += n
             }
         }
@@ -826,11 +855,11 @@ object SanctuaryGenerator {
             }
             // a tree's trunk can bend (an azalea's, an acacia's): its logs may only touch at a corner, and the top of
             // it isn't a floating lump on its own
-            if (level.getBlockState(p).`is`(BlockTags.LOGS)) for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
+            if (level.getBlockState(p).let { it.`is`(BlockTags.LOGS) || isHugeMushroom(it) }) for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
                 if (kotlin.math.abs(ox) + kotlin.math.abs(oy) + kotlin.math.abs(oz) < 2) continue
                 val n = p.offset(ox, oy, oz)
                 if (n.asLong() in seen) continue
-                if (!level.getBlockState(n).`is`(BlockTags.LOGS)) continue
+                if (!level.getBlockState(n).let { it.`is`(BlockTags.LOGS) || isHugeMushroom(it) }) continue
                 seen += n.asLong(); queue += n
             }
         }
@@ -858,6 +887,29 @@ object SanctuaryGenerator {
     }
 
     /** Solid natural ground standing more than 10 blocks above where the terrain should be (not a floating island). */
+    private val EIGHT = listOf(3 to 0, -3 to 0, 0 to 3, 0 to -3, 2 to 2, -2 to 2, 2 to -2, -2 to -2)
+
+    /** Natural ground (solid, no water, nothing built in it) reaching 4 or more blocks over the column's height. */
+    private fun staleHigh(level: ServerLevel, s: Sanctuary, x: Int, z: Int, ring: List<String>, top: Int, target: Int): Boolean {
+        if (top < target + 4) return false
+        // (the highest natural block: plants and snow on it don't count)
+        var g = top
+        while (g >= target + 4) {
+            val st = level.getBlockState(BlockPos(x, g, z))
+            if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty) break
+            if (!st.canBeReplaced() && !st.`is`(net.minecraft.world.level.block.Blocks.SNOW)) return false
+            g--
+        }
+        if (g < target + 4) return false
+        for (y in target + 1..g) {
+            val st = level.getBlockState(BlockPos(x, y, z))
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return false
+        }
+        @Suppress("UNUSED_VARIABLE") val r = ring
+        @Suppress("UNUSED_VARIABLE") val q = s
+        return true
+    }
+
     private fun tooTall(level: ServerLevel, s: Sanctuary, x: Int, z: Int, ring: List<String>, top: Int, target: Int): Boolean {
         if (top <= target + 10) return false
         if (Landmarks.near(s, x, z)) return false
