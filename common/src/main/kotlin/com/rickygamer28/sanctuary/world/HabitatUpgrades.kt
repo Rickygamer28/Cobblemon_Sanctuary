@@ -933,6 +933,7 @@ object HabitatUpgrades {
         val aEnd = ramp(1) ?: return b.no("no bank for the ramp")
         fun deckY(p: Int) = if (p % 2 == 0) p / 2 - 1 else (p - 1) / 2
         fun deckBlock(p: Int): BlockState = if (p % 2 == 0) bs(st.deck) else bs(st.slab)
+        fun noteTree(p: BlockPos) { if (b.level.getBlockState(p).`is`(BlockTags.LOGS)) b.treeAt = p }
         /** Takes away what's at [p] for the bridge, and whatever stands on it (a post's lamp, a rod: nothing left hanging). */
         fun clearStack(p: BlockPos) {
             b.wipe(p)
@@ -958,7 +959,6 @@ object HabitatUpgrades {
             }
         }
         /** Room to walk: air (or what may be taken down) over the deck. */
-        fun noteTree(p: BlockPos) { if (b.level.getBlockState(p).`is`(BlockTags.LOGS)) b.treeAt = p }
         fun room(p: BlockPos): Boolean {
             if (b.plan.containsKey(p.asLong())) return false
             val cur = b.level.getBlockState(p)
