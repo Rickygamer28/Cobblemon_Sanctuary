@@ -86,7 +86,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -923,11 +923,34 @@ object SanctuaryGenerator {
         return true
     }
 
+    /** The pockets the valley was last seen with (to notice when they move). */
+    private val builtPockets = HashMap<UUID, List<ZoneLayout.Pocket>>()
+
+    /**
+     * The pockets moved (a habitat's new look changed the lie of the land they're placed by): the ground where they
+     * were and where they are now is built again (it was left as it was, a pocket's mound or pond with none there).
+     */
+    private fun pocketsMoved(s: Sanctuary) {
+        val list = ZoneLayout.pockets(s)
+        val old = builtPockets[s.id]
+        if (old === list) return
+        builtPockets[s.id] = list
+        if (old == null) return
+        fun sig(p: ZoneLayout.Pocket) = "${p.x},${p.z},${p.r},${p.zone},${p.host},${p.sub}"
+        val was = old.associateBy { sig(it) }
+        val now = list.associateBy { sig(it) }
+        var n = 0
+        for ((k, p) in was) if (k !in now) { s.rebuildZones += "circle:${p.x},${p.z},${p.r + 6}"; n++ }
+        for ((k, p) in now) if (k !in was) { s.rebuildZones += "circle:${p.x},${p.z},${p.r + 6}"; n++ }
+        if (n > 0) { Trace.rebuild("pockets moved"); s.generationDirty = true }
+    }
+
     fun tick(level: ServerLevel, data: SanctuaryData, s: Sanctuary) {
         if (s.state != SanctuaryState.ACTIVE) return
         // the region map is laid out once the residents are counted: wait for it
         if (!s.planned) return
         val now = level.gameTime
+        pocketsMoved(s)
         if (now % 10L == 0L) com.rickygamer28.sanctuary.Perf.time("painter") { BiomePainter.tick(level, s) }
         if (now % 40L == 0L) com.rickygamer28.sanctuary.Perf.time("landmarks.maintain") { Landmarks.maintain(level, s) }
         if (!s.generationDirty && !cursors.containsKey(s.id)) {

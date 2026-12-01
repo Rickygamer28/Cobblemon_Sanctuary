@@ -269,6 +269,9 @@ object Rivers {
     // ------------------------------------------------------------------ working the rivers out
 
     /** What a river must keep clear of (with room for its banks), and the caves it mustn't cut into. */
+    private val COS = DoubleArray(12) { cos(it * Math.PI / 6) }
+    private val SIN = DoubleArray(12) { sin(it * Math.PI / 6) }
+
     private class Forbid(val s: Sanctuary, val maxHalf: Double) {
         private val spots = ArrayList<DoubleArray>()
 
@@ -291,6 +294,13 @@ object Rivers {
             for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 12.0 else 8.0) * sc + reach)
         }
 
+        // (the columns looked at overlap a lot from one step to the next: each is asked of the caves once)
+        private val caveMemo = HashMap<Long, Boolean>()
+        private fun caveIn(x: Int, z: Int): Boolean = caveMemo.getOrPut(pack(x, z)) {
+            Caves.at(s, x, z)?.let { c -> c.mouth || c.ceil > W - 8 } ?: false
+        }
+        private val rings = doubleArrayOf(0.0, maxHalf + 2, maxHalf + 7)
+
         fun at(x: Double, z: Double): Boolean {
             for (sp in spots) {
                 val dx = x - sp[0]
@@ -298,10 +308,8 @@ object Rivers {
                 if (dx * dx + dz * dz < sp[2] * sp[2]) return true
             }
             // (a ring all round, close in and further out, so no passage slips between the points looked at)
-            for (k in listOf(0.0, maxHalf + 2, maxHalf + 7)) for (i in 0 until (if (k == 0.0) 1 else 12)) {
-                val a = i * Math.PI / 6
-                val c = Caves.at(s, floor(x + cos(a) * k).toInt(), floor(z + sin(a) * k).toInt()) ?: continue
-                if (c.mouth || c.ceil > W - 8) return true
+            for (k in rings) for (i in 0 until (if (k == 0.0) 1 else 12)) {
+                if (caveIn(floor(x + COS[i] * k).toInt(), floor(z + SIN[i] * k).toInt())) return true
             }
             return Caves.apron(s, floor(x).toInt(), floor(z).toInt(), only = null) > 0.0
         }

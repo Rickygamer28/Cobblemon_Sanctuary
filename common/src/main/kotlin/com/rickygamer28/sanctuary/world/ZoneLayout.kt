@@ -407,6 +407,9 @@ object ZoneLayout {
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() * 7L + hb.x * 131L + hb.z
         for (t in s.customPockets) k = k * 37 + t.hashCode() + CustomTypes.zoneFor(s, t).hashCode() * 3L
         for ((t, g) in s.customSubs) k = k * 41 + t.hashCode() + (g * 100).toLong() + CustomTypes.zoneFor(s, t).hashCode() * 5L
+        // (the lie of the land they're placed by depends on the habitats' looks: a new look is worked out at once)
+        for (zone in s.habitats.keys.sorted()) k = k * 43 + BiomeDresser.variantOf(s, zone)
+        k = k * 43 + BiomeDresser.variantOf(s, HUB)
         return k
     }
 

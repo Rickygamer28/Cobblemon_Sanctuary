@@ -1949,6 +1949,51 @@ object BiomeDresser {
             if (m !in leaves && level.getBlockState(m).`is`(BlockTags.LEAVES)) leaves += m
         }
         for (p in (logs + leaves).sortedByDescending { it.y }) level.setBlock(p, air, FLAGS)
+        clearOrphans(level, logs + leaves)
+    }
+
+    /**
+     * After a tree came down: the rest of its crown (a big tree's reaches further than its trunk's neighbourhood)
+     * that no longer touches any log goes too, and the vines left hanging from what was taken away.
+     */
+    fun clearOrphans(level: ServerLevel, removed: Collection<BlockPos>) {
+        val air = b(Blocks.AIR)
+        val checked = HashSet<BlockPos>()
+        val vines = ArrayList<BlockPos>()
+        for (r in removed) for (d in Direction.entries) {
+            val start = r.relative(d)
+            val st0 = level.getBlockState(start)
+            if (st0.`is`(Blocks.VINE)) { vines += start; continue }
+            if (start in checked || !st0.`is`(BlockTags.LEAVES)) continue
+            val cluster = ArrayList<BlockPos>()
+            val queue = ArrayDeque<BlockPos>()
+            queue += start; checked += start
+            var held = false
+            while (queue.isNotEmpty() && !held) {
+                val q = queue.removeFirst()
+                cluster += q
+                if (cluster.size > 2000) { held = true; break }
+                for (dd in Direction.entries) {
+                    val n = q.relative(dd)
+                    if (!level.hasChunk(n.x shr 4, n.z shr 4)) { held = true; break }
+                    val st = level.getBlockState(n)
+                    if (st.`is`(BlockTags.LOGS)) { held = true; break }
+                    if (st.`is`(Blocks.VINE)) vines += n
+                    if (st.`is`(BlockTags.LEAVES) && checked.add(n)) queue += n
+                }
+            }
+            if (held) continue
+            for (q in cluster.sortedByDescending { it.y }) level.setBlock(q, air, BULK)
+        }
+        // the vines: from the top of each one down, while it has nothing left to hang from
+        for (v in vines.sortedByDescending { it.y }) {
+            var q = v
+            var n = 0
+            while (n++ < 32 && level.getBlockState(q).`is`(Blocks.VINE) && !level.getBlockState(q).canSurvive(level, q)) {
+                level.setBlock(q, air, BULK)
+                q = q.below()
+            }
+        }
     }
 
     private fun nearbyLog(level: ServerLevel, from: BlockPos): BlockPos? {
