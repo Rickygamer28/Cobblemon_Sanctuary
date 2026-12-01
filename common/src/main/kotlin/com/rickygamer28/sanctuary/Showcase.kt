@@ -37,7 +37,7 @@ object Showcase {
         if (done) return
         done = true
         val t0 = System.currentTimeMillis()
-        try { if (mode == "RIVERS") rivers() else landmarks(level) } catch (e: Throwable) { log("EXCEPTION in showcase: $e"); CobblemonSanctuary.LOGGER.error("[selftest] showcase failed", e) }
+        try { if (mode == "RIVERS") rivers() else { landmarks(level); buildings(level) } } catch (e: Throwable) { log("EXCEPTION in showcase: $e"); CobblemonSanctuary.LOGGER.error("[selftest] showcase failed", e) }
         log("showcase took ${(System.currentTimeMillis() - t0) / 1000} s")
         File("selftest-report.txt").writeText(report.toString())
         CobblemonSanctuary.LOGGER.info("[selftest] done, report written")
@@ -131,6 +131,22 @@ object Showcase {
             r.exceptionOrNull()?.let { log("landmark $zone failed: $it"); CobblemonSanctuary.LOGGER.error("[selftest] landmark failed", it) }
             render(level, cx, cz, 16, base.y - 8, base.y + 34, "selftest-show-landmark-$zone.png", "landmark: $zone")
             log("landmark $zone drawn")
+        }
+    }
+
+    private fun buildings(level: ServerLevel) {
+        val s = SelfTest.planFor(com.rickygamer28.sanctuary.data.SanctuarySize.MEDIUM, 12345L, 950)
+        s.heart = 1000
+        for ((i, kind) in com.rickygamer28.sanctuary.world.TownBuildings.showcaseKinds().withIndex()) {
+            val cx = PLOT_X + (i % 6) * 96
+            val cz = PLOT_Z + 600 + (i / 6) * 96
+            plot(level, cx, cz)
+            val base = BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz) - 1, cz)
+            runCatching { com.rickygamer28.sanctuary.world.TownBuildings.showcase(level, s, kind, base) }.exceptionOrNull()?.let {
+                log("building $kind failed: $it"); CobblemonSanctuary.LOGGER.error("[selftest] building failed", it)
+            }
+            render(level, cx, cz, 14, base.y - 8, base.y + 26, "selftest-show-building-$kind.png", "building: $kind")
+            log("building $kind drawn")
         }
     }
 

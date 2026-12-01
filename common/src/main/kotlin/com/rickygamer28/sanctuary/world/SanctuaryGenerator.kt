@@ -1147,6 +1147,9 @@ object SanctuaryGenerator {
                     (pocket != null && (pocket.zone in s.rebuildZones || pocket.host in s.rebuildZones || "pocket:${pocket.x},${pocket.z}" in s.rebuildZones)) ||
                     inRebuildCircle(s, x, z))
                 if (!touched || meadowDone) continue
+                // (a landmark or town building standing there stays: one that must go is taken down on its own, and
+                // its ground built again then; wiped here, it would be left half there)
+                if (Landmarks.near(s, x, z)) continue
                 val done = redone.getOrPut(s.id) { java.util.BitSet() }
                 if (done.get(idx)) continue // rebuilt already in this rebuild
                 done.set(idx)

@@ -152,6 +152,12 @@ object TownBuildings {
         }
     }
 
+    /** The kinds of building (for the showcase pictures). */
+    fun showcaseKinds(): List<String> = HALF.keys.filter { it != "rise" }
+
+    /** Builds a [kind] at [base], its door to the north (for the showcase pictures, outside any valley). */
+    fun showcase(level: ServerLevel, s: Sanctuary, kind: String, base: BlockPos) = build(level, s, kind, base, Direction.NORTH)
+
     private fun floorBlock(kind: String): Block = when (kind) {
         "tower" -> Blocks.STONE_BRICKS; "market" -> Blocks.POLISHED_ANDESITE; "basket" -> Blocks.SPRUCE_PLANKS; "shrine" -> Blocks.CHISELED_QUARTZ_BLOCK
         "rise" -> Blocks.SMOOTH_STONE; "garden" -> Blocks.DIRT_PATH; "spring" -> Blocks.WATER

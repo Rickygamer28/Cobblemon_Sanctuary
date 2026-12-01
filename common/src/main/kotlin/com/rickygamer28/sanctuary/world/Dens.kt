@@ -41,6 +41,9 @@ object Dens {
     )
     private val CUSTOM = Style(Blocks.STONE, Blocks.COBBLESTONE, Blocks.STONE)
 
+    /** Every block the dens are built of (they belong in the valley). */
+    val BLOCKS: Set<Block> by lazy { (STYLES.values + CUSTOM).flatMap { listOfNotNull(it.main, it.accent, it.cap, it.floor, it.deco) }.toSet() }
+
     /** A custom type's dens, from its palette: its rock, its filler, its ground on top, and a glow or a plant up there. */
     private fun customStyle(zone: String): Style {
         val p = CustomTypes.palette(zone)
