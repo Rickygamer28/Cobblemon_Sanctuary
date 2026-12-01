@@ -1749,7 +1749,8 @@ object BiomeDresser {
         Trace.note(x, z, "meadow ${found.y}->$h")
         val surface = reshape(level, found, h, placed[s.id])
         // (an older layout's cave or pond under it is filled, as under any other land: open, it would flood)
-        if (rv == null || !rv.water) fillHollows(level, x, z, h)
+        // (under a river's bed too: the bed is its ground)
+        fillHollows(level, x, z, h)
         val c = Ctx(level, s, surface, randomFor(s, x, z), 0, hit, exposure(s, x, z, h, ring))
         // a river running through the meadow
         if (rv != null && (rv.water || (rv.dist < rv.half + 2.5 && h <= WATER_Y + 1))) {
