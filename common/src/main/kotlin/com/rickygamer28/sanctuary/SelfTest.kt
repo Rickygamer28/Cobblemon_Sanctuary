@@ -216,6 +216,36 @@ object SelfTest {
                 }
                 javax.imageio.ImageIO.write(pic, "png", File("selftest-bridge-$name-${c.route}-${c.index}.png"))
             }
+            // each route where it passes a cave mouth, from the side along it (its middle line and behind)
+            for (zone in s.habitats.keys.filter { it in s.unlocked }) {
+                val pts = BiomeDresser.routePoints(s, zone, 1.0)
+                val pi = pts.indexOfFirst { Caves.at(s, kotlin.math.floor(it.x).toInt(), kotlin.math.floor(it.z).toInt())?.mouth == true }
+                if (pi < 0) continue
+                val rp = pts[pi]
+                val ax = if (kotlin.math.abs(rp.dx) >= kotlin.math.abs(rp.dz)) (if (rp.dx > 0) Direction.EAST else Direction.WEST) else (if (rp.dz > 0) Direction.SOUTH else Direction.NORTH)
+                val side = ax.clockWise
+                val cx = kotlin.math.floor(rp.x).toInt()
+                val cz = kotlin.math.floor(rp.z).toInt()
+                val y0 = BiomeDresser.targetHeight(s, cx, cz, ZoneLayout.HABITATS) - 12
+                val k = 8
+                val rows = 28
+                val pic = java.awt.image.BufferedImage(49 * k, rows * k, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                for (a in -24..24) for (yy in 0 until rows) {
+                    val y = y0 + rows - 1 - yy
+                    var col = 0x9BC3E6
+                    for (w in 0..6) {
+                        val p = BlockPos(cx + ax.stepX * a + side.stepX * w, y, cz + ax.stepZ * a + side.stepZ * w)
+                        val st = level.getBlockState(p)
+                        if (st.isAir) continue
+                        col = st.getMapColor(level, p).col
+                        if (st.`is`(Blocks.DIRT_PATH) || st.`is`(Blocks.GRAVEL) && BiomeDresser.routeDistance(s, p.x, p.z) < 1.3) col = 0xC08040
+                        if (w > 0) col = (col shr 1) and 0x7F7F7F
+                        break
+                    }
+                    for (px in 0 until k) for (py in 0 until k) pic.setRGB((a + 24) * k + px, yy * k + py, if (px == 0 || py == 0) (col shr 1) and 0x7F7F7F else col)
+                }
+                javax.imageio.ImageIO.write(pic, "png", File("selftest-route-$name-$zone.png"))
+            }
         }.onFailure { log("pictures $name: $it") }
     }
 
