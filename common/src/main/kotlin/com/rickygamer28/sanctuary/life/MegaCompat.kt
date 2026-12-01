@@ -181,6 +181,7 @@ object MegaCompat {
         val add = p.startsWith(ADD)
         if (!add && !p.startsWith(REMOVE)) return false
         val aspect = p.substring(if (add) ADD.length else REMOVE.length)
+        if (add == (aspect in pokemon.forcedAspects)) return true // already so
         runCatching {
             pokemon.forcedAspects = if (add) pokemon.forcedAspects + aspect else pokemon.forcedAspects - aspect
             pokemon.updateAspects()
@@ -191,18 +192,37 @@ object MegaCompat {
 
     private fun applyAll(entity: PokemonEntity, props: List<String>) = applyTo(entity.pokemon, entity, props)
 
+    /**
+     * Is "feature=value" already so? Every real form change also rewrites the Pokémon's moves and sends them to its
+     * trainer; changes that change nothing are skipped, so a Pokémon is changed as few times as possible in a row.
+     * (Cobblemon can crash while sending moves that are changed again in the same moment.)
+     */
+    private fun already(pokemon: Pokemon, p: String): Boolean {
+        val key = p.substringBefore('=', "").trim()
+        val value = p.substringAfter('=', "").trim()
+        if (key.isEmpty() || key.contains(' ') || value.isEmpty() || value.contains(' ')) return false
+        return when (val f = pokemon.features.firstOrNull { it.name.equals(key, true) }) {
+            is StringSpeciesFeature -> f.value.equals(value, true)
+            is FlagSpeciesFeature -> f.enabled == value.toBooleanStrictOrNull()
+            else -> false
+        }
+    }
+
     /** Applies form properties to the Pokémon (through its entity while it's out, so everyone sees it). */
     private fun applyTo(pokemon: Pokemon, entity: PokemonEntity?, props: List<String>) {
         for (p in props) {
             if (p.isBlank() || ownAspect(pokemon, p)) continue
             if (p.startsWith(FORCED)) {
+                val forced = p.removePrefix(FORCED).split(',').filter { it.isNotBlank() }.toSet()
+                if (forced == pokemon.forcedAspects.toSet()) continue // already so
                 runCatching {
-                    pokemon.forcedAspects = p.removePrefix(FORCED).split(',').filter { it.isNotBlank() }.toSet()
+                    pokemon.forcedAspects = forced
                     pokemon.updateAspects()
                     pokemon.updateForm()
                 }.onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't restore forced aspects", it) }
                 continue
             }
+            if (already(pokemon, p)) continue
             runCatching {
                 val props = PokemonProperties.parse(p)
                 if (entity != null && !entity.isRemoved && entity.pokemon === pokemon) props.apply(entity) else props.apply(pokemon)
@@ -300,7 +320,9 @@ object MegaCompat {
      * time is up; one timed through an old entity is timed through the new one.
      */
     fun sweep(entities: Collection<PokemonEntity>, now: Long) {
+        var budget = 3
         for (e in entities) {
+            if (budget <= 0) return
             if (e.isRemoved) continue
             val pokemon = e.pokemon
             val a = active[pokemon.uuid]
@@ -312,7 +334,7 @@ object MegaCompat {
             if (saved.isEmpty()) continue
             val until = runCatching { pokemon.persistentData.getLong(SAVED_UNTIL) }.getOrDefault(0L)
             if (until in (now + 1)..(now + 20L * 3600)) active[pokemon.uuid] = Active(until, saved.split('\n'), e)
-            else putBack(pokemon, e, saved.split('\n'))
+            else { putBack(pokemon, e, saved.split('\n')); budget-- }
         }
     }
 
@@ -361,11 +383,8 @@ object MegaCompat {
     fun cleanStale(pokemon: Pokemon) {
         val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
         val a = active.remove(pokemon.uuid)
-        when {
-            saved.isNotEmpty() || a != null -> putBack(pokemon, null, a?.revert ?: saved.split('\n'))
-            // a Mega from before these were remembered (but not one its trainer made with Mega Showdown's own toggle)
-            megaShowdownLoaded && isMega(pokemon) && !runCatching { pokemon.persistentData.getBoolean("is_mega") }.getOrDefault(false) -> unMega(pokemon, null)
-        }
+        // (only ones the sanctuary changed: a Mega its trainer made or got some other way is left as it is)
+        if (saved.isNotEmpty() || a != null) putBack(pokemon, null, a?.revert ?: saved.split('\n'))
     }
 
     fun revertAll() {
