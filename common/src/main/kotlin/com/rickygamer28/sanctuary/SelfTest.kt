@@ -52,6 +52,9 @@ object SelfTest {
 
     private var announced = false
 
+    /** The first valley is built without rivers, then they come (as they do to a world made before them). */
+    var riversOff = active
+
     /** Called every server tick (while active). */
     fun tick(server: MinecraftServer) {
         if (!active) return
@@ -82,7 +85,18 @@ object SelfTest {
         val secs = (now - stageStart) / 20.0
         when (stage) {
             0 -> {
-                log("== build 1 (fresh valley) finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
+                log("== build 1 (fresh valley, no rivers yet) finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
+                scan(level, sanctuary)
+                // the rivers come to the finished valley, as an update brings them to an older world: the check at
+                // the next server start digs them in
+                riversOff = false
+                sanctuary.needsCheck = true
+                stage = 6
+                stageStart = now
+                idleSince = -1L
+            }
+            6 -> {
+                log("== after the rivers came (as in an updated world), finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
                 scan(level, sanctuary)
                 // reshape and build again over it
                 sanctuary.reshape()
@@ -552,7 +566,8 @@ object SelfTest {
         log("scanned $columns columns ($unloaded loaded from disk); ${s.landmarks.count { it.value != Landmarks.NONE }} landmarks, $dens dens, ${ZoneLayout.pockets(s).count { it.live(s) }} pockets, ${s.decor.size} route decorations (${s.decor.values.groupingBy { it }.eachCount()}), ${s.litLandmarks.size} lit landmarks, town buildings ${s.landmarks.keys.filter { it.startsWith("building:") }}")
         val rv = com.rickygamer28.sanctuary.world.Rivers
         log("rivers: " + rv.rivers(s).mapIndexed { i, r -> "#$i ${r.length.toInt()} blocks through ${r.zones.distinct()} (up to ${"%.0f".format(2 * r.half.max())} wide)" } +
-            "; crossings: " + rv.crossings(s).map { "${it.key}@(${it.x - s.center.x}, ${it.z - s.center.z}) ${it.axis}" })
+            "; crossings: " + rv.crossings(s).map { "${it.key}@(${it.x - s.center.x}, ${it.z - s.center.z}) ${it.axis}" } +
+            (if (rv.why.isEmpty()) "" else "; not traced: ${rv.why}"))
         pictures(level, s, "stage$stage")
         if (f.isEmpty()) log("  no problems found")
         for (finding in f.values) {

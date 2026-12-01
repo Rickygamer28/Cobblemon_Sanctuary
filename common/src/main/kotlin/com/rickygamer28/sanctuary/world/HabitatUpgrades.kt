@@ -847,7 +847,7 @@ object HabitatUpgrades {
     private fun attemptBridge(ctx: Ctx, c: Rivers.Crossing): Boolean? {
         val s = ctx.s
         // (the land along its line, both ways, must be loaded)
-        for (a in -32..32 step 8) for (w in listOf(-3, 3)) {
+        for (a in -48..48 step 8) for (w in listOf(-3, 3)) {
             val x = c.x + c.axis.stepX * a + c.axis.clockWise.stepX * w
             val z = c.z + c.axis.stepZ * a + c.axis.clockWise.stepZ * w
             if (!ctx.level.hasChunk(x shr 4, z shr 4)) return null
@@ -882,9 +882,9 @@ object HabitatUpgrades {
         // the water along its line
         var a0 = (-3..3).firstOrNull { wet(it) } ?: return b.no("no water")
         var a1 = a0
-        while (a0 > -24 && wet(a0 - 1)) a0--
-        while (a1 < 24 && wet(a1 + 1)) a1++
-        if (a1 - a0 + 1 > 22) return b.no("too long")
+        while (a0 > -34 && wet(a0 - 1)) a0--
+        while (a1 < 34 && wet(a1 + 1)) a1++
+        if (a1 - a0 + 1 > 32) return b.no("too long")
         val span = a1 - a0 + 1
         // how high it walks (in half blocks: the top of a full block at y is 2y+2, of a slab 2y+1): over the water two
         // blocks clear (one on a short one) and over everything under it; ramps on both sides down to the path
@@ -977,7 +977,7 @@ object HabitatUpgrades {
             }
         }
         // rails, with lamp posts where it leaves each bank (and over the middle of a long one)
-        val posts = setOf(a0 - 1, a1 + 1) + (if (span >= 10) setOf((a0 + a1) / 2) else emptySet())
+        val posts = setOf(a0 - 1, a1 + 1) + (if (span >= 10) ((a0 + 5)..(a1 - 5) step 10).toSet().ifEmpty { setOf((a0 + a1) / 2) } else emptySet())
         for (a in aStart..aEnd) {
             val y = deckY(plane[a]!!)
             for (w in listOf(-2, 2)) {

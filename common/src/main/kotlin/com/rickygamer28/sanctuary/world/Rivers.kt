@@ -59,6 +59,9 @@ object Rivers {
     private class Net(val key: Long, val rivers: List<River>, val cols: HashMap<Long, Long>, val byZone: Map<String, IntArray>)
 
     private val nets = HashMap<java.util.UUID, Net>()
+
+    /** Why a river couldn't be traced, last time (for the self-test). */
+    val why = HashMap<String, String>()
     private val building = HashSet<java.util.UUID>()
 
     fun forget(id: java.util.UUID) { nets.remove(id); crossingCache.remove(id) }
@@ -66,7 +69,7 @@ object Rivers {
     private fun pack(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
 
     /** Rivers are on (the config), the land is shaped, and the lake is awake for them to run into. */
-    fun enabled(s: Sanctuary): Boolean =
+    fun enabled(s: Sanctuary): Boolean = !com.rickygamer28.sanctuary.SelfTest.riversOff &&
         runCatching { SanctuaryConfig.rivers.get() && SanctuaryConfig.reshapeTerrain.get() }.getOrDefault(true) &&
             s.planned && "water" in s.unlocked && s.habitats.containsKey("water")
 
@@ -261,10 +264,11 @@ object Rivers {
             // (the river stops a few blocks into the lake, so the lake's own only needs its own room)
             for (zone in s.habitats.keys) {
                 val (ax, az) = ZoneLayout.anchor(s, zone)
-                spots += doubleArrayOf(ax + 0.5, az + 0.5, if (zone == "water") Landmarks.RADIUS + 6.0 else reach + Landmarks.RADIUS + 3)
+                spots += doubleArrayOf(ax + 0.5, az + 0.5, if (zone == "water") Landmarks.RADIUS + 6.0 else reach + Landmarks.RADIUS + 6)
             }
-            for (v in s.landmarks.values + s.staleLandmarks.values) {
-                if (v == Landmarks.NONE) continue
+            // the town's buildings that stand out in the meadows (not old spots waiting to be taken down: those go)
+            for ((k, v) in s.landmarks) {
+                if (v == Landmarks.NONE || !TownBuildings.isBuilding(k) || s.staleLandmarks.containsKey(k)) continue
                 val p = BlockPos.of(v)
                 spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + Landmarks.RADIUS + 3)
             }
@@ -364,7 +368,7 @@ object Rivers {
         val cz = s.center.z + 0.5
         val rMin = s.size.hubRadius + 18.0
         val rMax = s.size.radius - 28.0
-        if (rMax - rMin < 24) return null
+        if (rMax - rMin < 24) { why["river $salt"] = "valley too small"; return null }
         val rMid = (rMin + rMax) / 2
         val m = ((rMax - rMin) / DR).toInt() + 1
         val n = max(12, (span * rMid / DS).roundToInt() + 1)
@@ -407,7 +411,12 @@ object Rivers {
             acc = next
         }
         var j = (0 until m).minByOrNull { acc[it] } ?: return null
-        if (acc[j] >= INF) return null
+        if (acc[j] >= INF) {
+            // (where the way was blocked: the first step along the ring with nowhere to go)
+            val blocked = (0 until n).firstOrNull { i -> cost[i].all { it >= INF } }
+            why["river $salt"] = if (blocked != null) "blocked at step $blocked/$n (${"%.0f".format(Math.toDegrees(theta(blocked) - from) * dir)} deg from the spring)" else "no way through"
+            return null
+        }
         val js = IntArray(n)
         js[n - 1] = j
         for (i in n - 1 downTo 1) { j -= back[i][j]; js[i - 1] = j }
@@ -448,7 +457,8 @@ object Rivers {
         val along = DoubleArray(end)
         for (i in 1 until end) along[i] = along[i - 1] + sqrt((ax[i] - ax[i - 1]) * (ax[i] - ax[i - 1]) + (az[i] - az[i - 1]) * (az[i] - az[i - 1]))
         val len = along[end - 1]
-        if (len < 48) return null
+        if (len < 48) { why["river $salt"] = "too short ($len)"; return null }
+        why.remove("river $salt")
         // narrow at the spring, a proper river by a third of the way, a little wider again where it meets the lake
         val half = DoubleArray(end) { i ->
             val grow = BiomeDresser.smoothstep(along[i] / min(len * 0.3, 90.0))
