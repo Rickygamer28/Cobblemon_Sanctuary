@@ -56,19 +56,36 @@ object TypeLogic {
     fun canFlyInFlocks(pokemon: Pokemon) = FLYING in currentTypes(pokemon)
 
     /** Pokémon that can't go on land (Sharpedo, Wailord, Magikarp…), from Cobblemon's own movement data. */
-    fun waterOnly(pokemon: Pokemon): Boolean = runCatching {
-        val moving = pokemon.form.behaviour.moving
+    fun waterOnly(pokemon: Pokemon): Boolean = waterOnly(pokemon.form)
+
+    fun waterOnly(form: FormData): Boolean = runCatching {
+        val moving = form.behaviour.moving
         val landless = !moving.walk.canWalk || moving.walk.avoidsLand
-        // a Water type that can't get around on land: fish and whales, but also sea-floor dwellers like Shellos or
-        // Corsola. Pokémon that fly or float (Pelipper, Jellicent) can cross land, and non-Water floaters like
-        // Doublade aren't sea creatures at all.
-        landless && !moving.fly.canFly && pokemon.form.types.any { it.name.equals("water", ignoreCase = true) }
+        // one that can't get around on land and lives in the water: a Water type (fish and whales, but also sea-floor
+        // dwellers like Shellos or Corsola), or one of another type that breathes under water. Pokémon that fly or
+        // float (Pelipper, Jellicent) can cross land, and floaters like Doublade, which can't breathe under water,
+        // aren't water creatures at all.
+        landless && !moving.fly.canFly && moving.swim.canSwimInWater &&
+            (form.types.any { it.name.equals("water", ignoreCase = true) } || moving.swim.canBreatheUnderwater)
     }.getOrDefault(false)
+
+    fun isWaterType(pokemon: Pokemon): Boolean = pokemon.form.types.any { it.name.equals("water", ignoreCase = true) }
+
+    /**
+     * Does a swim-only Pokémon live in the big lake? Water types do; one of another type lives in the water of its
+     * own habitat (a pond or pool there), and only goes to the lake while its habitat has none.
+     */
+    fun livesInLake(pokemon: Pokemon, home: String?): Boolean = home == null || home == "water"
 
     /** The zone this Pokémon calls home, or null for a traveler that hasn't settled anywhere. */
     /** The habitat a Pokémon lives in; [ring] is the habitats on the map (a habitat that isn't there yet → meadows). */
     fun homeZone(pokemon: Pokemon, data: ResidentData?, ring: List<String>, s: com.rickygamer28.sanctuary.data.Sanctuary? = null): String? {
-        if ("water" in ring && waterOnly(pokemon)) return "water"
+        if (waterOnly(pokemon)) {
+            // a Water type lives in the lake; another swimmer in its own habitat's water (a Poison one in the swamp)
+            val own = zoneTypes(pokemon, s).filter { it != ZoneLayout.HUB && it != "water" && it in ring }
+            if (isWaterType(pokemon) || own.isEmpty()) { if ("water" in ring) return "water" }
+            else { val choice = data?.homeChoice; return if (choice != null && choice in own) choice else own.first() }
+        }
         val all = zoneTypes(pokemon, s)
         val options = all.filter { it == ZoneLayout.HUB || it in ring }.ifEmpty { if (all.isEmpty()) all else listOf(ZoneLayout.HUB) }
         val choice = data?.homeChoice

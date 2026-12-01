@@ -155,6 +155,13 @@ object SelfTest {
         log("== compatibility")
         val ids = listOf("jade", "wthit", "pastureloot", "cobbreeding", "fightorflight", "accessories", "curios", "rctmod", "cobblemon_expeditions")
         log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
+        // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
+        runCatching {
+            val swimmers = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }
+                .filter { (_, f) -> com.rickygamer28.sanctuary.world.TypeLogic.waterOnly(f) }
+            val other = swimmers.filter { (_, f) -> f.types.none { it.name.equals("water", true) } }
+            log("swim-only: ${swimmers.size} forms; not Water type: ${other.map { (sp, f) -> sp.name + (if (f.name != "Normal") "-" + f.name else "") + " " + f.types.joinToString("/") { it.name } }}")
+        }.onFailure { log("swim-only: couldn't list (${it.message})") }
         // structures: none in the valley, and the guard did its job
         var starts = 0
         var chunks = 0

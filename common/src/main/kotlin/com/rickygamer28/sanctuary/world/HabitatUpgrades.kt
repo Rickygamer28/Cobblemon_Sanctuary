@@ -191,6 +191,7 @@ object HabitatUpgrades {
         Blocks.COBBLED_DEEPSLATE, Blocks.AMETHYST_BLOCK, Blocks.AMETHYST_CLUSTER, Blocks.PEARLESCENT_FROGLIGHT, Blocks.VERDANT_FROGLIGHT,
         Blocks.POLISHED_ANDESITE, Blocks.AZALEA_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES, Blocks.CHERRY_LEAVES, Blocks.OAK_LEAVES,
         Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.OAK_LOG, Blocks.JACK_O_LANTERN, Blocks.WATER, Blocks.LAVA,
+        Blocks.MUD, Blocks.CLAY, Blocks.GRAVEL, Blocks.SAND,
     )
 
     // ================================================================== the waves
@@ -232,6 +233,8 @@ object HabitatUpgrades {
         )
     }
 
+    private val POND: Feature by lazy { Feature("pond", Where.LAND, false, ::pond) }
+
     private val LIGHTS: Map<String, Detail> by lazy {
         mapOf(
             "grass" to Detail("toadstool", ::toadstool), "water" to Detail("sea_pickles", ::seaPickles),
@@ -250,12 +253,63 @@ object HabitatUpgrades {
 
     /** Every piece a habitat gets at this level of the Valley Heart, by key. */
     private fun keys(s: Sanctuary, zone: String, lv: Int): List<String> = buildList {
+        // a pond for swim-only residents of this habitat, when it has no water of its own (at any level of the Heart)
+        val pond = "p:$zone:pond"
+        if (pond in s.habitatPieces || zone in swimmerHomes(s) && hasWater[s.id to zone] == false) add(pond)
         if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
         if (lv >= Requests.BLOOM_LEVEL) for (f in FEATURES[zone].orEmpty()) add("f:$zone:${f.name}")
         if (lv >= Requests.LANTERNS_LEVEL) {
             for (f in FEATURES[zone].orEmpty()) if (f.lit) add("a:$zone:${f.name}")
             for (i in 0 until lights(s, zone)) add("l:$zone:$i")
         }
+    }
+
+    // ------------------------------------------------------------------ swimmers' ponds
+
+    /** Habitats (not the lake's) that swim-only residents of other types than Water call home. */
+    fun swimmerHomes(s: Sanctuary): Set<String> {
+        val rt = com.rickygamer28.sanctuary.life.Residents.runtime(s)
+        val ring = ZoneLayout.ring(s)
+        val out = HashSet<String>()
+        for (e in rt.roster) {
+            val pk = e.pokemon
+            if (!TypeLogic.waterOnly(pk) || TypeLogic.isWaterType(pk)) continue
+            val home = TypeLogic.homeZone(pk, s.residents[pk.uuid], ring, s) ?: continue
+            if (home != "water" && home in ZONES) out += home
+        }
+        // (the self-test has no residents: it has ponds made in a few habitats, to see them built)
+        if (com.rickygamer28.sanctuary.SelfTest.active) out += listOf("fire", "electric", "rock", "grass").filter { it in s.unlocked }
+        return out
+    }
+
+    /** Whether a habitat has water of its own (a pond pocket, pools), once found out. */
+    private val hasWater = HashMap<Pair<java.util.UUID, String>, Boolean>()
+
+    /** Finds out whether [zone] has water of its own; null while too little of it is loaded to tell. */
+    private fun findWater(level: ServerLevel, s: Sanctuary, zone: String): Boolean? {
+        if (ZoneLayout.pockets(s).any { it.host == zone && (it.zone == "water" || it.zone == "poison") && it.live(s) }) return true
+        val rs = RandomSource.create(s.seed + zone.hashCode())
+        var loaded = 0
+        var wet = 0
+        repeat(80) {
+            val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+            if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
+            loaded++
+            if (com.rickygamer28.sanctuary.life.Behaviour.isWater(level, x, z)) wet++
+        }
+        if (loaded < 30) return null
+        // a few drops here and there aren't somewhere to live
+        return wet >= 3
+    }
+
+    /** The water a pond (or the oasis) put in [zone], where its swimmers can be. */
+    fun pondWater(s: Sanctuary, zone: String): List<Long> {
+        val out = ArrayList<Long>()
+        for ((key, p) in s.habitatPieces) {
+            if (p.zone != zone || !(key.startsWith("p:") || key == "f:ground:oasis")) continue
+            for (i in p.blocks.indices) if (p.placed[i] == WATER_ID) out += p.blocks[i]
+        }
+        return out
     }
 
     /** Keys that didn't work out after a few tries (until the next server start or rebuild), and the tries so far. */
@@ -272,6 +326,7 @@ object HabitatUpgrades {
     /** A rebuild starts over: everything may be tried again. */
     fun forget(id: java.util.UUID) {
         given.remove(id)
+        hasWater.keys.removeIf { it.first == id }
         tries.keys.removeIf { it.first == id }
         mended.keys.removeIf { it.first == id }
     }
@@ -285,12 +340,12 @@ object HabitatUpgrades {
         }
     }
 
-    fun busy(s: Sanctuary): Boolean = Requests.level(s) >= Requests.DECOR_LEVEL && pending(s) > 0
+    fun busy(s: Sanctuary): Boolean = pending(s) > 0
 
     /** Called every two seconds once the valley is built and checked. */
     fun tick(level: ServerLevel, s: Sanctuary) {
         val lv = Requests.level(s)
-        if (lv < Requests.DECOR_LEVEL && s.habitatPieces.isEmpty()) return
+        if (lv < Requests.DECOR_LEVEL && s.habitatPieces.isEmpty() && swimmerHomes(s).isEmpty()) return
         BiomeDresser.beginHeights(s)
         try { pass(level, s, lv) } finally { BiomeDresser.endHeights() }
     }
@@ -309,7 +364,8 @@ object HabitatUpgrades {
         if (heal(level, s, lv)) Sanctuaries.data(level).setDirty()
         bulbs(level, s, lv)
         sparks(level, s)
-        if (lv < Requests.DECOR_LEVEL) return
+        // which swimmers' habitats have no water of their own
+        for (zone in swimmerHomes(s)) if (!hasWater.containsKey(s.id to zone) && zone in s.unlocked) findWater(level, s, zone)?.let { hasWater[s.id to zone] = it }
         val test = com.rickygamer28.sanctuary.SelfTest.active
         var budget = if (test) 40 else 3
         var searches = if (test) 30 else 4
@@ -320,7 +376,7 @@ object HabitatUpgrades {
             for (key in keys(s, zone, lv)) {
                 if (key in s.habitatPieces || key in gone) continue
                 if (key.startsWith("a:") && "f:" + key.removePrefix("a:") !in s.habitatPieces) continue
-                if (key.startsWith("f:") || key.startsWith("a:")) { if (searches-- <= 0) break@outer }
+                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p') { if (searches-- <= 0) break@outer }
                 val t = (tries[s.id to key] ?: 0)
                 val result = runCatching { attempt(ctx, zone, key, t) }.getOrElse {
                     com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat piece {} failed: {}", key, it.toString())
@@ -336,7 +392,7 @@ object HabitatUpgrades {
         if (placed > 0) { changed(s); Sanctuaries.data(level).setDirty() }
     }
 
-    private fun maxTries(key: String) = if (key.startsWith("f:")) 8 else 5
+    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p') 8 else 5
 
     /** Tries to build [key]: true if it went up, false if no spot fitted, null if the land there isn't loaded. */
     private fun attempt(ctx: Ctx, zone: String, key: String, t: Int): Boolean? {
@@ -361,8 +417,8 @@ object HabitatUpgrades {
                 }
                 return if (loaded == 0) null else false
             }
-            'f', 'a' -> {
-                val feature = FEATURES[zone]?.firstOrNull { it.name == kind } ?: return false
+            'f', 'a', 'p' -> {
+                val feature = (if (key[0] == 'p') POND else FEATURES[zone]?.firstOrNull { it.name == kind }) ?: return false
                 if (key[0] == 'a') {
                     val base = s.habitatPieces["f:$zone:$kind"] ?: return false
                     if (base.info.size < 3) return false
@@ -463,7 +519,7 @@ object HabitatUpgrades {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
         if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
-        val need = when (key[0]) { 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        val need = when (key[0]) { 'p' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
         if (lv < need) return broke(s, key, "heart level")
         val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
         val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
@@ -496,6 +552,8 @@ object HabitatUpgrades {
         val now = id(st)
         if (now == placed) return true
         // a brushed block of the fossil wall is plain gravel (or sand) now: that's how it should be
+        // (a pond in the snow freezes over: still the pond)
+        if (placed == WATER_ID && now == "minecraft:ice") return true
         return placed == "minecraft:suspicious_gravel" && now == "minecraft:gravel" || placed == "minecraft:suspicious_sand" && now == "minecraft:sand"
     }
 
@@ -1759,6 +1817,76 @@ object HabitatUpgrades {
         }
         b.put(BlockPos(site.x + 1, low + 1, site.z), bs(Blocks.LILY_PAD), optional = true)
         b.spot(BlockPos(site.x + 2, low, site.z), "oasis")
+        return b.ok
+    }
+
+    /**
+     * A pond for the habitat's swim-only residents: dug at most a block into the land, two deep in the middle, its
+     * banks in the habitat's own ground, with lily pads and reeds where they grow.
+     */
+    private fun pond(b: Build, site: Site, lights: Boolean): Boolean {
+        if (lights) return false
+        val level = b.level
+        val pond = ArrayList<Pair<Int, Int>>()
+        val rim = ArrayList<Pair<Int, Int>>()
+        for (dx in -5..5) for (dz in -5..5) {
+            // a little uneven at the edge, so it isn't a perfect circle
+            val d2 = dx * dx + dz * dz + (Noise.value(b.s.seed + 77, (site.x + dx) / 2.5, (site.z + dz) / 2.5) * 4).toInt() - 2
+            if (d2 <= 11) pond += dx to dz else if (d2 <= 20) rim += dx to dz
+        }
+        if (pond.size < 20) return false
+        val tops = HashMap<Pair<Int, Int>, Int>()
+        var low = Int.MAX_VALUE
+        for (c in pond + rim) {
+            val g = b.dry(site.x + c.first, site.z + c.second) ?: return b.no("not dry")
+            tops[c] = g
+            if (c in pond) low = minOf(low, g)
+        }
+        for (c in pond) if (tops[c]!! > low + 1) return b.no("not level")
+        for (c in rim) if (tops[c]!! < low || tops[c]!! > low + 2) return b.no("not level")
+        val pondSet = pond.toHashSet()
+        for (c in pond) {
+            val x = site.x + c.first
+            val z = site.z + c.second
+            val g = tops[c]!!
+            if (!b.canPut(BlockPos(x, g + 1, z))) return b.no("in the way")
+            for (y in low + 1..g) b.ground(BlockPos(x, y, z), Blocks.AIR.defaultBlockState())
+            b.ground(BlockPos(x, low, z), bs(Blocks.WATER))
+            // deeper in the middle (only where it wasn't dug, so it's never more than two under the land)
+            val deep = c.first * c.first + c.second * c.second <= 5 && g == low
+            if (deep) b.ground(BlockPos(x, low - 1, z), bs(Blocks.WATER))
+            val under = level.getBlockState(BlockPos(x, if (deep) low - 2 else low - 1, z))
+            if (!BiomeDresser.isNatural(under) || !under.fluidState.isEmpty) return b.no("no bed")
+        }
+        // held in: the rim's ground at the water's level
+        for (c in rim) {
+            val st = level.getBlockState(BlockPos(site.x + c.first, low, site.z + c.second))
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return b.no("rim")
+        }
+        // banks of the habitat's own ground by the water
+        val bank = when (b.zone) {
+            "poison" -> Blocks.MUD; "fire" -> Blocks.SMOOTH_BASALT; "rock", "dragon", "electric" -> Blocks.GRAVEL
+            "ground" -> Blocks.SAND; "ice" -> Blocks.SNOW_BLOCK; "ghost" -> Blocks.PODZOL; else -> Blocks.CLAY
+        }
+        val r = Random(site.x * 31L + site.z)
+        val shore = rim.filter { c -> tops[c] == low && HORIZONTAL.any { d -> (c.first + d.stepX to c.second + d.stepZ) in pondSet } }
+        for (c in shore) if (r.nextInt(3) != 0) b.ground(BlockPos(site.x + c.first, low, site.z + c.second), bs(bank))
+        // lily pads and reeds (not where it's too hot or cold for them)
+        if (b.zone != "fire" && b.zone != "ice") {
+            var pads = 0
+            for (c in pond.shuffled(r)) {
+                if (pads >= 3) break
+                if (b.put(BlockPos(site.x + c.first, low + 1, site.z + c.second), bs(Blocks.LILY_PAD), optional = true)) pads++
+            }
+            var reeds = 0
+            for (c in shore.shuffled(r)) {
+                if (reeds >= 2) break
+                val p = BlockPos(site.x + c.first, low, site.z + c.second)
+                val gst = b.state(p)
+                if (!gst.`is`(BlockTags.DIRT) && !gst.`is`(BlockTags.SAND) && !gst.`is`(Blocks.CLAY) && !gst.`is`(Blocks.MUD)) continue
+                if ((1..3).all { b.canPut(p.above(it)) }) { for (h in 1..3) b.put(p.above(h), bs(Blocks.SUGAR_CANE)); reeds++ }
+            }
+        }
         return b.ok
     }
 

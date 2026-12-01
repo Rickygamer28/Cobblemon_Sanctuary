@@ -18,6 +18,36 @@ object Behaviour {
         return level.getFluidState(BlockPos(x, y, z)).`is`(net.minecraft.tags.FluidTags.WATER)
     }
 
+    /**
+     * Somewhere in the water of [zone] for a swim-only resident living there (not in the lake): its pond, a pond or
+     * bog pocket in it, or any water found in it. With the pocket it's in, if any; null if there's no water there.
+     */
+    fun waterSpotIn(level: ServerLevel, s: Sanctuary, zone: String, random: net.minecraft.util.RandomSource): Pair<Pair<Int, Int>, ZoneLayout.Pocket?>? {
+        val pond = com.rickygamer28.sanctuary.world.HabitatUpgrades.pondWater(s, zone)
+        if (pond.isNotEmpty() && random.nextInt(3) != 0) {
+            val p = BlockPos.of(pond[random.nextInt(pond.size)])
+            if (level.hasChunk(p.x shr 4, p.z shr 4) && isWater(level, p.x, p.z)) return (p.x to p.z) to null
+        }
+        val pools = ZoneLayout.pockets(s).filter { it.host == zone && (it.zone == "water" || it.zone == "poison") && it.live(s) }
+        if (pools.isNotEmpty()) repeat(4) {
+            val p = pools[random.nextInt(pools.size)]
+            val ang = random.nextDouble() * 2 * Math.PI
+            val d = Math.sqrt(random.nextDouble()) * p.r * 0.6
+            val x = (p.x + Math.cos(ang) * d).toInt()
+            val z = (p.z + Math.sin(ang) * d).toInt()
+            if (level.hasChunk(x shr 4, z shr 4) && isWater(level, x, z)) return (x to z) to p
+        }
+        repeat(16) {
+            val (x, z) = ZoneLayout.randomPoint(s, zone, random, front = false) ?: return@repeat
+            if (level.hasChunk(x shr 4, z shr 4) && isWater(level, x, z)) return (x to z) to null
+        }
+        if (pond.isNotEmpty()) {
+            val p = BlockPos.of(pond[random.nextInt(pond.size)])
+            if (level.hasChunk(p.x shr 4, p.z shr 4) && isWater(level, p.x, p.z)) return (p.x to p.z) to null
+        }
+        return null
+    }
+
     private fun wet(level: net.minecraft.world.level.Level, pos: BlockPos) =
         level.getFluidState(pos).`is`(net.minecraft.tags.FluidTags.WATER) || level.getFluidState(pos.below()).`is`(net.minecraft.tags.FluidTags.WATER)
 
@@ -174,6 +204,9 @@ object Behaviour {
             val pt = when {
                 near -> (r.entity.blockX + random.nextInt(25) - 12) to (r.entity.blockZ + random.nextInt(25) - 12)
                 p != null -> (p.x + random.nextInt(p.r * 2 + 1) - p.r) to (p.z + random.nextInt(p.r * 2 + 1) - p.r)
+                // a swimmer of another type keeps to its own habitat's water (the lake only while there's none)
+                !TypeLogic.livesInLake(r.pokemon, r.home) && "water" !in s.unlocked || !TypeLogic.livesInLake(r.pokemon, r.home) && random.nextInt(8) != 0 ->
+                    waterSpotIn(level, s, r.home!!, random)?.first ?: ZoneLayout.randomPoint(s, "water", random) ?: return@repeat
                 else -> ZoneLayout.randomPoint(s, "water", random) ?: return@repeat
             }
             if (!level.hasChunk(pt.first shr 4, pt.second shr 4) || !isWater(level, pt.first, pt.second)) return@repeat

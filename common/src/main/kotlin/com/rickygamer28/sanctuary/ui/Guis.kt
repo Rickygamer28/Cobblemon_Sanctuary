@@ -491,7 +491,9 @@ object SanctuaryGuis {
         t.put("children", ListTag().also { l ->
             s.families.entries.filter { it.value.first == id || it.value.second == id }.take(6).forEach { l.add(StringTag.valueOf(nameOf(it.key))) }
         })
-        val options = if (TypeLogic.waterOnly(pk) && "water" in ring) listOf("water") else TypeLogic.zoneTypes(pk, s).ifEmpty { listOf(ZoneLayout.HUB) + ring.filter { it in s.unlocked } }.distinct()
+        val swimHomes = if (TypeLogic.waterOnly(pk)) (if (TypeLogic.isWaterType(pk)) listOf("water") else TypeLogic.zoneTypes(pk, s).filter { it != ZoneLayout.HUB && it != "water" && it in ring })
+            .filter { it in ring } else emptyList()
+        val options = if (swimHomes.isNotEmpty()) swimHomes else TypeLogic.zoneTypes(pk, s).ifEmpty { listOf(ZoneLayout.HUB) + ring.filter { it in s.unlocked } }.distinct()
         t.put("homes", ListTag().also { l -> options.forEach { l.add(StringTag.valueOf(it)) } })
         return t
     }

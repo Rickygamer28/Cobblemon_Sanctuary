@@ -601,14 +601,26 @@ object Residents {
         val ring = ZoneLayout.ring(s)
         val home = TypeLogic.homeZone(pokemon, s.residents[pokemon.uuid], ring, s)
         val swimmer = TypeLogic.waterOnly(pokemon)
-        val spawnZone = if (swimmer) "water" else home ?: s.unlocked.random()
-        if (swimmer && "water" !in s.unlocked) return null
+        var spawnZone = if (swimmer && TypeLogic.livesInLake(pokemon, home)) "water" else home ?: s.unlocked.random()
+        if (swimmer && spawnZone == "water" && "water" !in s.unlocked) return null
         var fromDen: com.rickygamer28.sanctuary.world.Dens.Den? = null
         var inPocket: ZoneLayout.Pocket? = null
         var inCave = false
         val pos = at ?: run {
             val range = SanctuaryConfig.spawnRange.get().toDouble()
             fun nearPlayer(x: Int, z: Int) = players.isEmpty() || players.any { val dx = it.x - x; val dz = it.z - z; dx * dx + dz * dz < range * range }
+            // a swimmer of another type than Water: in its own habitat's water (its pond, a pool there); while that
+            // has none, in the lake
+            if (swimmer && spawnZone != "water") {
+                repeat(8) {
+                    val (pt, pool) = Behaviour.waterSpotIn(level, s, spawnZone, level.random) ?: return@repeat
+                    if (!level.hasChunk(pt.first shr 4, pt.second shr 4) || !unseen(players, pt.first, pt.second)) return@repeat
+                    inPocket = pool
+                    return@run BlockPos(pt.first, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pt.first, pt.second), pt.second)
+                }
+                if ("water" !in s.unlocked) return null
+                spawnZone = "water"
+            }
             // some of the mountain habitats' residents live down in their part of the caves
             if (home != null && com.rickygamer28.sanctuary.world.Caves.hasSection(s, home) && !swimmer && !pokemon.form.behaviour.moving.fly.canFly &&
                 level.random.nextDouble() < SanctuaryConfig.caveShare.get()) {
