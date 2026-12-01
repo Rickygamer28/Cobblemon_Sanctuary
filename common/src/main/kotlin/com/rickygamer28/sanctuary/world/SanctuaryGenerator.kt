@@ -86,7 +86,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -296,7 +296,7 @@ object SanctuaryGenerator {
         if (n > 0) { Trace.rebuild("caves changed"); s.generationDirty = true }
     }
 
-    fun scheduleCheck(id: UUID) { repairCursor[id] = 0; repaired[id] = 0 }
+    fun scheduleCheck(id: UUID) { repairCursor[id] = 0; repaired[id] = 0; heldLeaves.remove(id) }
 
     /**
      * Safety net: walks over the finished valley and cuts down any column that stands far above where the terrain
@@ -755,46 +755,56 @@ object SanctuaryGenerator {
      * So from the lowest leaves of the column, the leaves joined to them are followed; if no log is found among or
      * next to them, they all go. Leaves placed on purpose (persistent ones) are left alone.
      */
+    /** Leaves found joined to a tree in this sweep (so a crown spread over many columns is followed only once). */
+    private val heldLeaves = HashMap<UUID, HashSet<Long>>()
+
     private fun orphanLeaves(level: ServerLevel, s: Sanctuary, x: Int, z: Int) {
         val ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
         val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1
         if (top <= ground) return
-        var start: BlockPos? = null
-        for (y in ground + 1..top) {
-            val st = level.getBlockState(BlockPos(x, y, z))
-            if (st.`is`(BlockTags.LEAVES)) { start = BlockPos(x, y, z); break }
-        }
-        val first = start ?: return
-        // (persistent leaves too, unless they're part of one of the sanctuary's own pieces: a palm, a treehouse)
-        if (HabitatUpgrades.isPiece(s, first)) return
-        val seen = HashSet<Long>()
-        val queue = ArrayDeque<BlockPos>()
-        val leaves = ArrayList<BlockPos>()
-        seen += first.asLong(); queue += first
-        while (queue.isNotEmpty()) {
-            val p = queue.removeFirst()
-            leaves += p
-            if (leaves.size > 4000) return // huge: leave it be
-            for (d in net.minecraft.core.Direction.entries) {
-                val n = p.relative(d)
-                if (!seen.add(n.asLong())) continue
-                if (!level.hasChunk(n.x shr 4, n.z shr 4)) return
-                val st = level.getBlockState(n)
-                if (st.`is`(BlockTags.LOGS)) return // still has its tree
-                if (st.`is`(BlockTags.LEAVES)) { if (HabitatUpgrades.isPiece(s, n)) return; queue += n }
-            }
-        }
+        val held = heldLeaves.getOrPut(s.id) { HashSet() }
         val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
-        for (p in leaves.sortedByDescending { it.y }) level.setBlock(p, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
-        // and the vines that hung from them (from the top down: each one hangs from the one above)
-        for (p in leaves.sortedByDescending { it.y }) for (d in net.minecraft.core.Direction.entries) {
-            if (d == net.minecraft.core.Direction.UP) continue
-            var q = p.relative(d)
-            var n = 0
-            while (n++ < 32 && level.getBlockState(q).`is`(net.minecraft.world.level.block.Blocks.VINE)) {
-                if (level.getBlockState(q).canSurvive(level, q)) break
-                level.setBlock(q, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
-                q = q.below()
+        var clusters = 0
+        // every crown in the column (a lone bit of an old tree can hang over another tree's)
+        for (y in ground + 1..top) {
+            val first = BlockPos(x, y, z)
+            if (first.asLong() in held || !level.getBlockState(first).`is`(BlockTags.LEAVES)) continue
+            // (persistent leaves too, unless they're part of one of the sanctuary's own pieces: a palm, a treehouse)
+            if (HabitatUpgrades.isPiece(s, first)) continue
+            if (++clusters > 4) return
+            val seen = HashSet<Long>()
+            val queue = ArrayDeque<BlockPos>()
+            val leaves = ArrayList<BlockPos>()
+            seen += first.asLong(); queue += first
+            var joined = false
+            search@ while (queue.isNotEmpty()) {
+                val p = queue.removeFirst()
+                leaves += p
+                if (leaves.size > 4000) { joined = true; break } // huge: leave it be
+                for (d in net.minecraft.core.Direction.entries) {
+                    val n = p.relative(d)
+                    if (!seen.add(n.asLong())) continue
+                    if (!level.hasChunk(n.x shr 4, n.z shr 4)) { joined = true; break@search }
+                    val st = level.getBlockState(n)
+                    if (st.`is`(BlockTags.LOGS)) { joined = true; break@search } // still has its tree
+                    if (st.`is`(BlockTags.LEAVES)) {
+                        if (n.asLong() in held || HabitatUpgrades.isPiece(s, n)) { joined = true; break@search }
+                        queue += n
+                    }
+                }
+            }
+            if (joined) { if (held.size < 2_000_000) for (p in leaves) held += p.asLong(); continue }
+            for (p in leaves.sortedByDescending { it.y }) level.setBlock(p, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+            // and the vines that hung from them (from the top down: each one hangs from the one above)
+            for (p in leaves.sortedByDescending { it.y }) for (d in net.minecraft.core.Direction.entries) {
+                if (d == net.minecraft.core.Direction.UP) continue
+                var q = p.relative(d)
+                var n = 0
+                while (n++ < 32 && level.getBlockState(q).`is`(net.minecraft.world.level.block.Blocks.VINE)) {
+                    if (level.getBlockState(q).canSurvive(level, q)) break
+                    level.setBlock(q, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+                    q = q.below()
+                }
             }
         }
     }
