@@ -261,6 +261,18 @@ object SelfTest {
             val other = swimmers.filter { (_, f) -> f.types.none { it.name.equals("water", true) } }
             log("swim-only: ${swimmers.size} forms; not Water type: ${other.map { (sp, f) -> sp.name + (if (f.name != "Normal") "-" + f.name else "") + " " + f.types.joinToString("/") { it.name } }}")
         }.onFailure { log("swim-only: couldn't list (${it.message})") }
+        // an alpha whose trainer picked another mark: saved and loaded again (as at a server start), what comes back?
+        runCatching {
+            val pk = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName("pidgey")!!.create(20)
+            pk.isAlpha = true
+            val jumbo = com.cobblemon.mod.common.api.mark.Marks.getByIdentifier(com.cobblemon.mod.common.util.cobblemonResource("mark_jumbo"))
+                ?: com.cobblemon.mod.common.api.mark.Marks.getByIdentifier(com.cobblemon.mod.common.util.cobblemonResource("mark_mightiest"))
+            if (jumbo != null) { pk.exchangeMark(jumbo, true); pk.activeMark = jumbo }
+            val before = "alpha ${pk.isAlpha}, mark ${pk.activeMark?.identifier}, aspects ${pk.aspects.filter { "alpha" in it }}"
+            val nbt = pk.saveToNBT(level.registryAccess(), net.minecraft.nbt.CompoundTag())
+            val back = com.cobblemon.mod.common.pokemon.Pokemon().loadFromNBT(level.registryAccess(), nbt)
+            log("alpha mark round trip: before [$before] -> after load [alpha ${back.isAlpha}, mark ${back.activeMark?.identifier}, aspects ${back.aspects.filter { "alpha" in it }}]; nbt keys ${nbt.allKeys.filter { it.contains("lpha", true) || it.contains("ark", true) }}")
+        }.onFailure { log("alpha mark round trip: couldn't test (${it})") }
         // structures: none in the valley, and the guard did its job
         var starts = 0
         var chunks = 0
