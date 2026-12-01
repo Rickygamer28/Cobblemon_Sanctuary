@@ -91,6 +91,8 @@ object RouteDecor {
     private fun spot(level: ServerLevel, s: Sanctuary, x: Int, z: Int): BlockPos? {
         if (!level.hasChunk(x shr 4, z shr 4)) return null
         if (BiomeDresser.routeDistance(s, x, z) < 2.2 || Landmarks.near(s, x, z)) return null
+        // not by a river's water, nor where a bridge meets the bank
+        if (Rivers.at(s, x, z)?.let { it.dist < it.half + 7 } == true) return null
         val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
         if (idx < 0 || !s.dressed.get(idx)) return null
         val pos = BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z)

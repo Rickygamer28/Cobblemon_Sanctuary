@@ -110,6 +110,10 @@ object SanctuaryConfig {
         .comment("Reshape the terrain to fit each biome (volcano, lakes, dunes, mesas, peaks, flat hub).")
         .define("reshapeTerrain", true)
 
+    val rivers: ModConfigSpec.BooleanValue = builder
+        .comment("Rivers: two rivers wind through the habitats into the lake, with bridges where the routes cross them (needs reshapeTerrain and an awake lake).")
+        .define("rivers", true)
+
     val clearTrees: ModConfigSpec.BooleanValue = builder
         .comment("Clear natural trees inside the sanctuary so the biomes can grow their own plants. Player builds are never touched.")
         .define("clearTrees", true)

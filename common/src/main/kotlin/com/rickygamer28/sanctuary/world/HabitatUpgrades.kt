@@ -28,6 +28,10 @@ import net.minecraft.world.level.block.LiquidBlock
 import net.minecraft.world.level.block.SugarCaneBlock
 import net.minecraft.world.level.block.WaterlilyBlock
 import net.minecraft.world.level.block.SnowLayerBlock
+import net.minecraft.world.level.block.StairBlock
+import net.minecraft.world.level.block.WallBlock
+import net.minecraft.world.level.block.state.properties.Half
+import net.minecraft.world.level.block.state.properties.WallSide
 import net.minecraft.world.level.block.entity.BrushableBlockEntity
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
@@ -168,6 +172,17 @@ object HabitatUpgrades {
         return false
     }
 
+    /** What the bridges are made of. */
+    private val BRIDGE_BLOCKS: Set<Block> = setOf(
+        Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_LOG, Blocks.CHERRY_LOG, Blocks.MANGROVE_LOG, Blocks.DARK_OAK_LOG,
+        Blocks.MUD_BRICKS, Blocks.MUD_BRICK_STAIRS, Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.POLISHED_ANDESITE_STAIRS,
+        Blocks.CUT_SANDSTONE, Blocks.CUT_SANDSTONE_SLAB, Blocks.CHISELED_SANDSTONE, Blocks.SANDSTONE_STAIRS,
+        Blocks.CUT_RED_SANDSTONE, Blocks.CUT_RED_SANDSTONE_SLAB, Blocks.CHISELED_RED_SANDSTONE, Blocks.RED_SANDSTONE_STAIRS,
+        Blocks.STONE_BRICK_SLAB, Blocks.STONE_BRICK_WALL, Blocks.STONE_BRICK_STAIRS,
+        Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICK_SLAB, Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
+        Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Blocks.CHISELED_POLISHED_BLACKSTONE,
+    )
+
     /** Blocks the pieces are made of (so the cleanup knows they belong). */
     val BLOCKS: Set<Block> = setOf(
         Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS, Blocks.JUNGLE_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.MANGROVE_PLANKS,
@@ -194,7 +209,7 @@ object HabitatUpgrades {
         Blocks.POLISHED_ANDESITE, Blocks.AZALEA_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES, Blocks.CHERRY_LEAVES, Blocks.OAK_LEAVES,
         Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.OAK_LOG, Blocks.JACK_O_LANTERN, Blocks.WATER, Blocks.LAVA,
         Blocks.MUD, Blocks.CLAY, Blocks.GRAVEL, Blocks.SAND,
-    )
+    ) + BRIDGE_BLOCKS
 
     // ================================================================== the waves
 
@@ -290,6 +305,7 @@ object HabitatUpgrades {
     /** Finds out whether [zone] has water of its own; null while too little of it is loaded to tell. */
     private fun findWater(level: ServerLevel, s: Sanctuary, zone: String): Boolean? {
         if (ZoneLayout.pockets(s).any { it.host == zone && (it.zone == "water" || it.zone == "poison") && it.live(s) }) return true
+        if (zone in Rivers.zones(s)) return true
         val rs = RandomSource.create(s.seed + zone.hashCode())
         var loaded = 0
         var wet = 0
@@ -339,7 +355,7 @@ object HabitatUpgrades {
         val gone = given[s.id].orEmpty()
         return awake(s).sumOf { z ->
             keys(s, z, lv).count { it !in s.habitatPieces && it !in gone && (!it.startsWith("a:") || "f:" + it.removePrefix("a:") in s.habitatPieces) }
-        }
+        } + Rivers.crossings(s).count { it.key !in s.habitatPieces && it.key !in gone }
     }
 
     fun busy(s: Sanctuary): Boolean = pending(s) > 0
@@ -347,7 +363,7 @@ object HabitatUpgrades {
     /** Called every two seconds once the valley is built and checked. */
     fun tick(level: ServerLevel, s: Sanctuary) {
         val lv = Requests.level(s)
-        if (lv < Requests.DECOR_LEVEL && s.habitatPieces.isEmpty() && swimmerHomes(s).isEmpty()) return
+        if (lv < Requests.DECOR_LEVEL && s.habitatPieces.isEmpty() && swimmerHomes(s).isEmpty() && Rivers.rivers(s).isEmpty()) return
         BiomeDresser.beginHeights(s)
         try { pass(level, s, lv) } finally { BiomeDresser.endHeights() }
     }
@@ -374,6 +390,22 @@ object HabitatUpgrades {
         val ctx = Ctx(level, s)
         val gone = given.getOrPut(s.id) { HashSet() }
         var placed = 0
+        // bridges where the routes cross the rivers (whatever the Valley Heart's level)
+        for (c in Rivers.crossings(s)) {
+            val key = c.key
+            if (key in s.habitatPieces || key in gone) continue
+            if (searches-- <= 0) break
+            val t = (tries[s.id to key] ?: 0)
+            val result = runCatching { attemptBridge(ctx, c) }.getOrElse {
+                com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: bridge {} failed: {}", key, it.toString())
+                false
+            }
+            when (result) {
+                true -> { tries.remove(s.id to key); placed++; budget-- }
+                false -> { if (t + 1 >= maxTries(key)) { gone += key; tries.remove(s.id to key) } else tries[s.id to key] = t + 1 }
+                null -> {}
+            }
+        }
         outer@ for (zone in awake(s)) {
             for (key in keys(s, zone, lv)) {
                 if (key in s.habitatPieces || key in gone) continue
@@ -394,7 +426,7 @@ object HabitatUpgrades {
         if (placed > 0) { changed(s); Sanctuaries.data(level).setDirty() }
     }
 
-    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p') 8 else 5
+    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b') 8 else 5
 
     /** Tries to build [key]: true if it went up, false if no spot fitted, null if the land there isn't loaded. */
     private fun attempt(ctx: Ctx, zone: String, key: String, t: Int): Boolean? {
@@ -521,13 +553,20 @@ object HabitatUpgrades {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
         if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
-        val need = when (key[0]) { 'p' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        val need = when (key[0]) { 'p', 'b' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
         if (lv < need) return broke(s, key, "heart level")
         val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
         val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
-        // the habitat moved, fell asleep or got another look
-        if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return broke(s, key, "habitat moved")
-        if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
+        if (key[0] == 'b') {
+            // a bridge: its river and route still cross there, the same way
+            val c = Rivers.crossings(s).firstOrNull { it.key == key }
+            if (c == null || p.info.size < 3 || c.x != ax || c.z != az || c.axis.get2DDataValue() != p.info[2]) return broke(s, key, "river moved")
+            if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
+        } else {
+            // the habitat moved, fell asleep or got another look
+            if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return broke(s, key, "habitat moved")
+            if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
+        }
         for (i in p.blocks.indices) {
             val q = BlockPos.of(p.blocks[i])
             val st = level.getBlockState(q)
@@ -580,7 +619,7 @@ object HabitatUpgrades {
             // one that keeps breaking by itself (something keeps undoing it) is left be until the next start; the
             // land changing under it, a new look or the habitat moving just has it built again
             val why = brokeWhy[s.id to key].orEmpty()
-            val changedLand = why.startsWith("habitat moved") || why.startsWith("new look") || why.startsWith("land ") ||
+            val changedLand = why.startsWith("habitat moved") || why.startsWith("river moved") || why.startsWith("new look") || why.startsWith("land ") ||
                 why.startsWith("lake bed") || why.startsWith("ground under") || why.startsWith("feature gone") || why.startsWith("heart level")
             val m = (mended[s.id to key] ?: 0) + (if (changedLand) 0 else 1)
             mended[s.id to key] = m
@@ -745,7 +784,7 @@ object HabitatUpgrades {
                     }
                     burnable?.let { find("habitat lava by something that burns", q.x, q.y, q.z, "$key $it") }
                 }
-                if (!p.cave && p.placed[i] != AIR_ID && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
+                if (!p.cave && key[0] != 'b' && p.placed[i] != AIR_ID && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
                     q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS) + 3) find("habitat piece on a route", q.x, q.y, q.z, key)
             }
             for (i in p.spots.indices) if (s.props[p.spots[i]] != p.spotKinds[i]) { val q = BlockPos.of(p.spots[i]); find("habitat spot missing", q.x, q.y, q.z, "$key ${p.spotKinds[i]}") }
@@ -760,9 +799,166 @@ object HabitatUpgrades {
         val features = pieces.entries.filter { it.key.startsWith("f:") }.map { "${it.key.removePrefix("f:")}@(${it.value.info[0] - s.center.x}, ${it.value.info[1] - s.center.z})" }
         val mends = mended.entries.filter { it.key.first == s.id && it.value > 0 }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
         val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { it.startsWith("f:") && it !in pieces } }
+        val crossings = Rivers.crossings(s)
+        for (c in crossings) if (c.key !in pieces) find("bridge missing", c.x, W, c.z, "${c.key} (${whyNot[s.id to c.key] ?: "-"})")
+        val bridges = "bridges ${crossings.count { it.key in pieces }}/${crossings.size} " +
+            crossings.filter { it.key in pieces }.map { "${it.key}@(${it.x - s.center.x}, ${it.z - s.center.z}) ${pieces[it.key]!!.zone} ${pieces[it.key]!!.blocks.size} blocks" }
         return "habitat upgrades: ${byWave['d'] ?: 0} details, ${byWave['f'] ?: 0} features, ${(byWave['a'] ?: 0) + (byWave['l'] ?: 0)} lights " +
             "($blocks blocks, ${pending(s)} still to come); details by habitat ${pieces.keys.filter { it.startsWith("d:") }.groupingBy { it.split(':')[1] }.eachCount()}; " +
-            "features $features; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+            "features $features; $bridges; mended $mends; not placed: ${missing.map { "$it (${whyNot[s.id to it] ?: "-"})" }}; lights by habitat ${pieces.keys.filter { it.startsWith("l:") }.groupingBy { it.split(':')[1] }.eachCount()}"
+    }
+
+    // ================================================================== bridges
+
+    /** A bridge's blocks: its deck (and half-block slab for the ramps), rails, piers, the bank built up under it, posts. */
+    private class BridgeStyle(val deck: Block, val slab: Block, val stairs: Block, val rail: Block, val pier: Block, val base: Block, val post: Block, val soul: Boolean)
+
+    private fun bridgeStyle(zone: String, variant: Int): BridgeStyle = when (zone) {
+        "grass", "bug" -> BridgeStyle(Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_FENCE, Blocks.STRIPPED_SPRUCE_LOG, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_LOG, false)
+        "fairy", "psychic" -> BridgeStyle(Blocks.CHERRY_PLANKS, Blocks.CHERRY_SLAB, Blocks.CHERRY_STAIRS, Blocks.CHERRY_FENCE, Blocks.CALCITE, Blocks.CALCITE, Blocks.CHERRY_LOG, false)
+        "poison" -> BridgeStyle(Blocks.MANGROVE_PLANKS, Blocks.MANGROVE_SLAB, Blocks.MANGROVE_STAIRS, Blocks.MANGROVE_FENCE, Blocks.MANGROVE_LOG, Blocks.MUD_BRICKS, Blocks.MANGROVE_LOG, false)
+        "ghost", "dark" -> BridgeStyle(Blocks.DARK_OAK_PLANKS, Blocks.DARK_OAK_SLAB, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_FENCE, Blocks.COBBLED_DEEPSLATE, Blocks.COBBLED_DEEPSLATE, Blocks.DARK_OAK_LOG, true)
+        "electric", "steel" -> BridgeStyle(Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.POLISHED_ANDESITE_STAIRS, Blocks.IRON_BARS, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_ANDESITE, false)
+        "ground" -> if (variant == 1) BridgeStyle(Blocks.CUT_RED_SANDSTONE, Blocks.CUT_RED_SANDSTONE_SLAB, Blocks.RED_SANDSTONE_STAIRS, Blocks.RED_SANDSTONE_WALL, Blocks.RED_SANDSTONE, Blocks.RED_SANDSTONE, Blocks.CHISELED_RED_SANDSTONE, false)
+            else BridgeStyle(Blocks.CUT_SANDSTONE, Blocks.CUT_SANDSTONE_SLAB, Blocks.SANDSTONE_STAIRS, Blocks.SANDSTONE_WALL, Blocks.SANDSTONE, Blocks.SANDSTONE, Blocks.CHISELED_SANDSTONE, false)
+        "rock", "fighting" -> BridgeStyle(Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_WALL, Blocks.STONE_BRICKS, Blocks.STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS, false)
+        "dragon", "fire" -> BridgeStyle(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICK_SLAB, Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS,
+            Blocks.POLISHED_BLACKSTONE_BRICK_WALL, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.CHISELED_POLISHED_BLACKSTONE, false)
+        "ice" -> BridgeStyle(Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_FENCE, Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.SPRUCE_LOG, false)
+        else -> BridgeStyle(Blocks.OAK_PLANKS, Blocks.OAK_SLAB, Blocks.OAK_STAIRS, Blocks.OAK_FENCE, Blocks.STONE_BRICKS, Blocks.STONE_BRICKS, Blocks.OAK_LOG, false)
+    }
+
+    /** What may stand where a bridge goes, taken down for it: a route's lamp post or sign, reeds, a tree's leaves. */
+    private fun clearable(st: BlockState): Boolean =
+        st.`is`(Blocks.SPRUCE_FENCE) || st.`is`(Blocks.LANTERN) || st.`is`(Blocks.SOUL_LANTERN) || st.`is`(Blocks.OAK_SIGN) || st.`is`(Blocks.OAK_WALL_SIGN) ||
+            st.`is`(Blocks.SPRUCE_STAIRS) || st.`is`(Blocks.SUGAR_CANE) || st.`is`(BlockTags.LEAVES)
+
+    /** Builds the bridge at [c] (in the style of the habitat it stands in): true if it went up, null if it isn't all loaded. */
+    private fun attemptBridge(ctx: Ctx, c: Rivers.Crossing): Boolean? {
+        val s = ctx.s
+        for (ox in listOf(-26, 26)) for (oz in listOf(-26, 26)) if (!ctx.level.hasChunk((c.x + ox) shr 4, (c.z + oz) shr 4)) return null
+        val zone = ZoneLayout.locate(s, c.x, c.z)?.zone?.takeIf { it != ZoneLayout.HUB && it in s.unlocked } ?: c.route
+        val b = Build(ctx, zone, bridge = true)
+        if (bridge(b, c) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0), null) != null
+        whyNot[s.id to c.key] = b.why.ifEmpty { "no room" }
+        return false
+    }
+
+    /**
+     * A bridge carrying a route over a river: a deck five wide (a three-block walk between rails), two blocks clear
+     * of the water so swimmers pass under it, ramps of half blocks down to the path on either bank with the bank
+     * built up under them, piers in the river every few blocks with corbels under the deck between them, and lamp
+     * posts at both ends (and in the middle of a long one).
+     */
+    private fun bridge(b: Build, c: Rivers.Crossing): Boolean {
+        val s = b.s
+        val st = bridgeStyle(b.zone, BiomeDresser.variantOf(s, b.zone))
+        val d = c.axis
+        val side = d.clockWise
+        fun cx(a: Int, w: Int) = c.x + d.stepX * a + side.stepX * w
+        fun cz(a: Int, w: Int) = c.z + d.stepZ * a + side.stepZ * w
+        fun t(a: Int, w: Int) = b.ctx.target(cx(a, w), cz(a, w))
+        fun wet(a: Int) = (-2..2).any { w -> t(a, w) < W }
+        fun highest(a: Int) = (-2..2).maxOf { w -> t(a, w) }
+        // the water along its line
+        var a0 = (-3..3).firstOrNull { wet(it) } ?: return b.no("no water")
+        var a1 = a0
+        while (a0 > -20 && wet(a0 - 1)) a0--
+        while (a1 < 20 && wet(a1 + 1)) a1++
+        if (a1 - a0 + 1 > 18) return b.no("too long")
+        val span = a1 - a0 + 1
+        // how high it walks (in half blocks: the top of a full block at y is 2y+2, of a slab 2y+1): over the water two
+        // blocks clear (one on a short one) and over everything under it; ramps on both sides down to the path
+        var top = 2 * W + (if (span >= 5) 8 else 6)
+        for (a in a0..a1) top = maxOf(top, 2 * highest(a) + 2)
+        if (top > 2 * W + 18) return b.no("banks too high")
+        val plane = HashMap<Int, Int>()
+        for (a in a0..a1) plane[a] = top
+        fun ramp(dir: Int): Int? {
+            var p = top
+            var a = if (dir < 0) a0 - 1 else a1 + 1
+            var n = 0
+            while (true) {
+                val floor = 2 * highest(a) + 2
+                p = maxOf(p - 1, floor)
+                plane[a] = p
+                if (p <= floor) return a
+                if (++n > 12) return null
+                a += dir
+            }
+        }
+        val aStart = ramp(-1) ?: return b.no("no bank for the ramp")
+        val aEnd = ramp(1) ?: return b.no("no bank for the ramp")
+        fun deckY(p: Int) = if (p % 2 == 0) p / 2 - 1 else (p - 1) / 2
+        fun deckBlock(p: Int): BlockState = if (p % 2 == 0) bs(st.deck) else bs(st.slab)
+        /** Sets a block: into open air or water, over a lamp or sign in the way, or into the ground (the path it meets). */
+        fun set(p: BlockPos, state: BlockState, optional: Boolean = false): Boolean {
+            if (b.plan.containsKey(p.asLong())) { b.plan[p.asLong()] = state; return true }
+            val cur = b.level.getBlockState(p)
+            return when {
+                Build.isWater(cur) -> b.inWater(p, state)
+                Build.isFree(cur) -> b.put(p, state, optional)
+                clearable(cur) && !isPiece(s, p) -> { b.wipe(p); b.put(p, state, optional) }
+                BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && p.y <= b.ctx.target(p.x, p.z) -> b.ground(p, state)
+                optional -> false
+                else -> b.no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
+            }
+        }
+        /** Room to walk: air (or what may be taken down) over the deck. */
+        fun room(p: BlockPos): Boolean {
+            if (b.plan.containsKey(p.asLong())) return false
+            val cur = b.level.getBlockState(p)
+            if (Build.isFree(cur)) return true
+            if (clearable(cur) && !isPiece(s, p)) { b.wipe(p); return true }
+            return false
+        }
+        val pierEvery = 4
+        fun pier(a: Int) = a in (a0 + 1)..(a1 - 1) && (a - a0) % pierEvery == pierEvery / 2
+        for (a in aStart..aEnd) {
+            val p = plane[a]!!
+            val y = deckY(p)
+            for (w in -2..2) {
+                val x = cx(a, w)
+                val z = cz(a, w)
+                val g = t(a, w)
+                if (!set(BlockPos(x, y, z), deckBlock(p))) return false
+                if (g >= W) {
+                    // on the bank: built up under the deck
+                    for (yy in g + 1 until y) if (!set(BlockPos(x, yy, z), bs(st.base))) return false
+                } else if ((w == -2 || w == 2) && pier(a)) {
+                    // a pier from the river's bed (left out where something grows there)
+                    val ys = (g + 1 until y).toList()
+                    if (ys.all { yy -> val cur = b.level.getBlockState(BlockPos(x, yy, z)); Build.isWater(cur) || Build.isFree(cur) })
+                        for (yy in ys) set(BlockPos(x, yy, z), if (st.pier.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.pier, Direction.Axis.Y) else bs(st.pier), true)
+                }
+                if (w in -1..1) for (h in 1..2) if (!room(BlockPos(x, y + h, z))) return b.no("no room on the deck")
+            }
+        }
+        // corbels under the deck's edges beside each pier: the arches between them
+        for (a in a0..a1) {
+            val y = deckY(plane[a]!!)
+            if (y - 1 <= W + 1) continue
+            for (w in listOf(-2, 2)) {
+                val toward = when { pier(a + 1) -> d; pier(a - 1) -> d.opposite; else -> null } ?: continue
+                if (pier(a)) continue
+                val q = BlockPos(cx(a, w), y - 1, cz(a, w))
+                if (b.level.getBlockState(q).isAir && !b.plan.containsKey(q.asLong()))
+                    set(q, bs(st.stairs).setValue(StairBlock.FACING, toward).setValue(StairBlock.HALF, Half.TOP), true)
+            }
+        }
+        // rails, with lamp posts where it leaves each bank (and over the middle of a long one)
+        val posts = setOf(a0 - 1, a1 + 1) + (if (span >= 10) setOf((a0 + a1) / 2) else emptySet())
+        for (a in aStart..aEnd) {
+            val y = deckY(plane[a]!!)
+            for (w in listOf(-2, 2)) {
+                val q = BlockPos(cx(a, w), y + 1, cz(a, w))
+                if (a in posts) {
+                    if (!set(q, if (st.post.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.post, Direction.Axis.Y) else bs(st.post))) return false
+                    set(q.above(), lantern(st.soul), true)
+                } else if (!set(q, bs(st.rail))) return false
+            }
+        }
+        return b.ok
     }
 
     // ================================================================== building
@@ -786,11 +982,13 @@ object HabitatUpgrades {
     /**
      * A piece being planned: nothing changes in the world until [commit], so a plan that doesn't fit is just dropped.
      */
-    private class Build(val ctx: Ctx, val zone: String, val attach: Boolean = false, val allowLandmark: Boolean = false) {
+    private class Build(val ctx: Ctx, val zone: String, val attach: Boolean = false, val allowLandmark: Boolean = false, val bridge: Boolean = false) {
         val level get() = ctx.level
         val s get() = ctx.s
         val plan = LinkedHashMap<Long, BlockState>()
         private val clears = LinkedHashSet<Long>()
+        /** Blocks taken away first (a route's lamp or sign where a bridge goes). */
+        private val wipes = LinkedHashSet<Long>()
         val spots = LinkedHashMap<Long, String>()
         val flow = LinkedHashSet<Long>()
         val after = ArrayList<(ServerLevel) -> Unit>()
@@ -809,13 +1007,16 @@ object HabitatUpgrades {
         /** Can this piece have blocks in column (x, z)? */
         fun column(x: Int, z: Int): Boolean {
             val base = cols.getOrPut(pack(x, z)) { baseColumn(x, z) }
-            return base && ctx.route(x, z) >= minRoute
+            return base && (bridge || ctx.route(x, z) >= minRoute)
         }
 
         private fun baseColumn(x: Int, z: Int): Boolean {
             if (!level.hasChunk(x shr 4, z shr 4)) return false
             val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
-            if (idx < 0 || !s.dressed.get(idx) || s.meadow.get(idx)) return false
+            if (idx < 0 || !s.dressed.get(idx)) return false
+            // a bridge goes on its route, in any habitat or meadow (but never on a landmark or a den)
+            if (bridge) return !Landmarks.near(s, x, z) && !Dens.covers(s, x, z)
+            if (s.meadow.get(idx)) return false
             val hit = ZoneLayout.locate(s, x, z) ?: return false
             if (hit.zone != zone || hit.edgeDistance < 3) return false
             if (!allowLandmark && Landmarks.near(s, x, z)) return false
@@ -827,7 +1028,10 @@ object HabitatUpgrades {
             return true
         }
 
-        fun state(p: BlockPos): BlockState = plan[p.asLong()] ?: level.getBlockState(p)
+        fun state(p: BlockPos): BlockState = plan[p.asLong()] ?: if (p.asLong() in wipes) Blocks.AIR.defaultBlockState() else level.getBlockState(p)
+
+        /** Takes [p]'s block away first (it's then free for the piece). */
+        fun wipe(p: BlockPos) { wipes += p.asLong() }
 
         /** Could a block go at [p] (the spot is open, or only has a plant or snow in it)? */
         fun canPut(p: BlockPos): Boolean = column(p.x, p.z) && !plan.containsKey(p.asLong()) && isFree(level.getBlockState(p))
@@ -839,7 +1043,7 @@ object HabitatUpgrades {
             if (plan.containsKey(k)) { plan[k] = st; return true }
             if (!column(p.x, p.z)) return if (optional) false else no("column")
             val cur = level.getBlockState(p)
-            if (!isFree(cur)) return if (optional) false else no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
+            if (!isFree(cur) && k !in wipes) return if (optional) false else no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
             if (cur.block is DoublePlantBlock) {
                 val other = if (cur.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) p.above() else p.below()
                 if (!plan.containsKey(other.asLong())) clears += other.asLong()
@@ -853,7 +1057,7 @@ object HabitatUpgrades {
             if (!ok) return false
             if (!column(p.x, p.z)) return no()
             val cur = level.getBlockState(p)
-            if (!cur.`is`(Blocks.WATER) || !cur.fluidState.isSource) return no("not water")
+            if (!isWater(cur)) return no("not water")
             plan[p.asLong()] = st
             return true
         }
@@ -901,9 +1105,23 @@ object HabitatUpgrades {
 
         fun spot(p: BlockPos, kind: String) { spots[p.asLong()] = kind }
 
-        /** Fences and bars joined to their neighbours in the plan (they're set without block updates). */
+        /** Fences, bars and walls joined to their neighbours in the plan (they're set without block updates). */
         private fun connect() {
             for ((k, st) in plan.entries.toList()) {
+                if (st.block is WallBlock) {
+                    val p = BlockPos.of(k)
+                    var out = st
+                    val joined = HashSet<Direction>()
+                    for ((d, prop) in listOf(Direction.NORTH to BlockStateProperties.NORTH_WALL, Direction.EAST to BlockStateProperties.EAST_WALL,
+                        Direction.SOUTH to BlockStateProperties.SOUTH_WALL, Direction.WEST to BlockStateProperties.WEST_WALL)) {
+                        val n = plan[p.relative(d).asLong()] ?: continue
+                        if (n.block is WallBlock || n.isFaceSturdy(level, p.relative(d), d.opposite)) { out = out.setValue(prop, WallSide.LOW); joined += d }
+                    }
+                    // a post where it doesn't run straight on
+                    val straight = joined.size == 2 && (Direction.NORTH in joined && Direction.SOUTH in joined || Direction.EAST in joined && Direction.WEST in joined)
+                    plan[k] = out.setValue(BlockStateProperties.UP, !straight)
+                    continue
+                }
                 val fence = st.block is FenceBlock
                 if (!fence && st.block !is IronBarsBlock) continue
                 val p = BlockPos.of(k)
@@ -911,7 +1129,7 @@ object HabitatUpgrades {
                 for ((d, prop) in listOf(Direction.NORTH to BlockStateProperties.NORTH, Direction.EAST to BlockStateProperties.EAST,
                     Direction.SOUTH to BlockStateProperties.SOUTH, Direction.WEST to BlockStateProperties.WEST)) {
                     val n = plan[p.relative(d).asLong()] ?: continue
-                    val joins = if (fence) n.block is FenceBlock else n.block is IronBarsBlock
+                    val joins = (if (fence) n.block is FenceBlock else n.block is IronBarsBlock) || (bridge && n.isFaceSturdy(level, p.relative(d), d.opposite))
                     if (joins && out.hasProperty(prop)) out = out.setValue(prop, true)
                 }
                 plan[k] = out
@@ -925,6 +1143,7 @@ object HabitatUpgrades {
                 val p = BlockPos.of(c)
                 if (level.getBlockState(p).block is DoublePlantBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS)
             }
+            for (c in wipes) level.setBlock(BlockPos.of(c), Blocks.AIR.defaultBlockState(), FLAGS)
             // solid blocks first, from the bottom up; water and lava next, once what holds them is there; and last the
             // plants that need that water (lily pads on it, reeds beside it), which would pop off before it's there
             val order = plan.entries.sortedWith(compareBy<Map.Entry<Long, BlockState>>({ when (it.value.block) { is LiquidBlock -> 1; is WaterlilyBlock, is SugarCaneBlock -> 2; else -> 0 } }, { BlockPos.of(it.key).y }))
@@ -936,7 +1155,7 @@ object HabitatUpgrades {
                 val cur = level.getBlockState(p)
                 orig += when {
                     isFree(cur) -> AIR_ID
-                    cur.`is`(Blocks.WATER) -> WATER_ID
+                    isWater(cur) -> WATER_ID
                     else -> id(cur)
                 }
                 level.setBlock(p, st, FLAGS)
@@ -957,6 +1176,10 @@ object HabitatUpgrades {
         }
 
         companion object {
+            /** Still water (or a water plant growing in it, which goes with it). */
+            fun isWater(st: BlockState): Boolean = st.fluidState.isSource && st.fluidState.`is`(FluidTags.WATER) &&
+                (st.`is`(Blocks.WATER) || st.`is`(Blocks.SEAGRASS))
+
             /** Open air, or something a piece may take the place of (a plant, a flower, snow). */
             fun isFree(st: BlockState): Boolean {
                 if (st.isAir) return true

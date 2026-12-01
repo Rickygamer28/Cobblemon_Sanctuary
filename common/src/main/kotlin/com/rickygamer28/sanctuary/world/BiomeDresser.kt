@@ -901,7 +901,7 @@ object BiomeDresser {
     fun beginHeights(s: Sanctuary) {
         // (the habitats' looks shape their ground too)
         var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() + s.looksKey() * 13L +
-            (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0)
+            (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (SanctuaryConfig.rivers.get()) 4 else 0)
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong()
         if (k != hcKey || s.id != hcFor) { hcKey = k; hcFor = s.id; stamp++ }
         hcOn = true
@@ -926,15 +926,17 @@ object BiomeDresser {
      */
     private fun computeHeight(s: Sanctuary, x: Int, z: Int, ring: List<String>): Int {
         val h = shapedHeight(s, x, z, ring)
-        if (h < WATER_Y + 1) return h
-        val r = routeAt(s, x, z) ?: return h
-        if (r.dist >= ROUTE_BANK) return h
-        val graded = routeProfile(s, r.zone, ring)?.at(r.along) ?: return h
-        val w = smooth((ROUTE_BANK - r.dist) / (ROUTE_BANK - 1.5))
-        var v = mix(h.toDouble(), graded, w).roundToInt().coerceAtLeast(WATER_Y + 1)
-        // (a cutting stops well above a cave under it, never opening it to the sky; a cave mouth is left as it is)
-        if (v < h) Caves.at(s, x, z)?.let { c -> v = if (c.mouth) h else max(v, min(h, c.ceil + 4)) }
-        return v
+        val r = if (h < WATER_Y + 1) null else routeAt(s, x, z)
+        var v = h
+        val graded = if (r != null && r.dist < ROUTE_BANK) routeProfile(s, r.zone, ring)?.at(r.along) else null
+        if (r != null && graded != null) {
+            val w = smooth((ROUTE_BANK - r.dist) / (ROUTE_BANK - 1.5))
+            v = mix(h.toDouble(), graded, w).roundToInt().coerceAtLeast(WATER_Y + 1)
+            // (a cutting stops well above a cave under it, never opening it to the sky; a cave mouth is left as it is)
+            if (v < h) Caves.at(s, x, z)?.let { c -> v = if (c.mouth) h else max(v, min(h, c.ceil + 4)) }
+        }
+        // a river: its bed, and its banks cut down to it (a route keeps its height up to the water, for its bridge)
+        return Rivers.shape(s, x, z, v, r != null && r.dist < 3.5)
     }
 
     /** How far either side of a route the ground is eased towards its grade. */
@@ -1462,7 +1464,8 @@ object BiomeDresser {
         if (target >= WATER_Y + 1 && hit.dist > s.size.hubRadius - 4 && onRoute(s, hit, x, z, ring)) {
             val (top, fill) = routeBlocks(zone, variantOf(s, zone))
             ctx.ground(top, fill)
-            if (extras && Math.floorMod(x * 7 + z * 13, 37) == 0 && hit.dist > s.size.hubRadius + 10) {
+            if (extras && Math.floorMod(x * 7 + z * 13, 37) == 0 && hit.dist > s.size.hubRadius + 10 &&
+                Rivers.at(s, x + 2, z)?.let { it.dist < it.half + 6 } != true) {
                 // a little lamp along the way, just off the path
                 val side = BlockPos(x + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + 2, z), z)
                 // only on ground that's already at its final height (or it would be left floating when that column is lowered)
@@ -1483,6 +1486,13 @@ object BiomeDresser {
             if (nature) cobblemonDecor(Ctx(level, s, surface, randomFor(s, x + 7919, z), variantOf(s, p.zone), hit, exp, slope), p.zone, target)
             if (extras) withPhase(Phase.ALL) { Props.place(pc, p.zone, ring) { px, pz -> pathAt(s, px, pz, ring) } }
             return true
+        }
+        // a river: its bed and water, and a strip of its own ground along the water's edge
+        Rivers.at(s, x, z)?.let { rv ->
+            if (rv.water || (rv.dist < rv.half + 2.5 && target <= WATER_Y + 1)) {
+                if (phase != Phase.EXTRAS) river(ctx, zone, rv)
+                return true
+            }
         }
         // berry trees in the lusher biomes, where residents meet for meals
         if (extras && zone in BERRY_ZONES && ctx.grid(27, 400 + BERRY_ZONES.indexOf(zone)) && ctx.roomy(6) && target >= WATER_Y + 1) ctx.berryTree()
@@ -1640,9 +1650,16 @@ object BiomeDresser {
         if (!isNatural(level.getBlockState(found))) return true
         // flat at the ground's level, but along a border with an awake habitat it blends into its neighbour's land
         // (as the leftover check expects: flat there, it left a step it kept trying to fix)
-        val h = targetHeight(s, x, z, ring).coerceAtLeast(G)
+        val rv = Rivers.at(s, x, z)
+        val raw = targetHeight(s, x, z, ring)
+        val h = if (rv != null && rv.water) raw else raw.coerceAtLeast(G)
         val surface = reshape(level, found, h, placed[s.id])
         val c = Ctx(level, s, surface, randomFor(s, x, z), 0, hit, exposure(s, x, z, h, ring))
+        // a river running through the meadow
+        if (rv != null && (rv.water || (rv.dist < rv.half + 2.5 && h <= WATER_Y + 1))) {
+            river(c, ZoneLayout.HUB, rv)
+            return true
+        }
         c.ground(b(Blocks.GRASS_BLOCK), b(Blocks.DIRT))
         // a tunnel joining two mountains' caves can pass deep under a meadow
         Caves.at(s, x, z)?.takeIf { it.link && it.ceil < G - 5 && hit.dist < s.size.radius - 2 }?.let { withPhase(Phase.ALL) { carveCave(level, s, x, z, it, G, ring) } }
@@ -2243,6 +2260,68 @@ object BiomeDresser {
             c.tree(8, 21, 7) && c.roomy() -> c.feature(if (lagoon) TreeFeatures.JUNGLE_BUSH else if (c.noise(40.0, 10) > 0.5) TreeFeatures.BIRCH else TreeFeatures.OAK)
             c.chance(0.25) -> c.place(b(Blocks.SHORT_GRASS))
             c.noise(11.0, 11) > 0.7 && c.chance(0.2) -> c.place(c.pick(b(Blocks.BLUE_ORCHID), b(Blocks.AZURE_BLUET), b(Blocks.OXEYE_DAISY)))
+        }
+    }
+
+    /** Habitats whose rivers run slow enough for lily pads. */
+    private val CALM = setOf("grass", "fairy", "ghost", "poison", "water", ZoneLayout.HUB, "bug", "psychic")
+    /** Habitats with reeds (sugar cane) along their rivers. */
+    private val REEDS = setOf("grass", "fairy", "poison", "water", "ground", "electric", ZoneLayout.HUB, "bug")
+
+    /**
+     * A river: its bed under the water (sand, gravel and clay, or the habitat's own mud, rock or sand) with weed and
+     * lily pads, and the strip of ground along its edge, with reeds. In the snow its edges freeze over.
+     */
+    private fun river(c: Ctx, zone: String, rv: Rivers.Hit) {
+        val depth = WATER_Y - c.y
+        if (depth >= 1) {
+            c.flood()
+            val bed = when (zone) {
+                "poison" -> c.broad(b(Blocks.MUD), b(Blocks.CLAY), 0.7, 12.0, 41) to b(Blocks.MUD)
+                "ghost" -> c.broad(b(Blocks.MUD), b(Blocks.GRAVEL), 0.55, 12.0, 41) to b(Blocks.DIRT)
+                "ground" -> if (c.variant == 1) b(Blocks.RED_SAND) to b(Blocks.RED_SANDSTONE) else b(Blocks.SAND) to b(Blocks.SANDSTONE)
+                "rock", "dragon", "ice", "steel", "fighting" -> c.broad(b(Blocks.GRAVEL), b(Blocks.STONE), 0.62, 10.0, 41) to b(Blocks.STONE)
+                "fire" -> c.broad(b(Blocks.GRAVEL), b(Blocks.BASALT), 0.6, 10.0, 41) to b(Blocks.BLACKSTONE)
+                "electric" -> c.broad(b(Blocks.GRAVEL), b(Blocks.SAND), 0.5, 14.0, 41) to b(Blocks.GRAVEL)
+                else -> c.broad(c.broad(b(Blocks.SAND), b(Blocks.GRAVEL), 0.58, 14.0, 41), b(Blocks.CLAY), 0.74, 11.0, 42) to b(Blocks.SAND)
+            }
+            c.ground(bed.first, bed.second)
+            if (zone == "ice") {
+                // frozen along the edges (and in a few floes); open water down the middle for the swimmers
+                if (shaping && (rv.dist > rv.half - 1.4 || c.noise(6.0, 31) > 0.8)) c.level.setBlock(BlockPos(c.x, WATER_Y, c.z), b(Blocks.ICE), FLAGS)
+                return
+            }
+            if (!c.placing) return
+            val calm = zone in CALM
+            when {
+                depth >= 3 && c.noise(10.0, 32) > 0.62 && c.chance(0.22) -> {
+                    val h = 1 + c.random.nextInt(depth - 1)
+                    for (i in 1 until h) c.level.setBlock(c.surface.above(i), b(Blocks.KELP_PLANT), FLAGS)
+                    c.level.setBlock(c.surface.above(h), b(Blocks.KELP), FLAGS)
+                }
+                depth >= 2 && c.chance(if (calm) 0.2 else 0.12) -> c.underwater(b(Blocks.SEAGRASS))
+                calm && depth <= 2 && rv.dist > rv.half - 1.6 && c.noise(9.0, 33) > 0.55 && c.chance(0.3) -> c.waterTop(b(Blocks.LILY_PAD))
+            }
+            return
+        }
+        // the edge: the river's own ground, a strip along the water
+        val (top, under) = when (zone) {
+            "poison" -> b(Blocks.MUD) to b(Blocks.MUD)
+            "ghost" -> c.broad(b(Blocks.COARSE_DIRT), b(Blocks.GRAVEL), 0.55, 9.0, 43) to b(Blocks.DIRT)
+            "ground" -> if (c.variant == 1) b(Blocks.RED_SAND) to b(Blocks.RED_SANDSTONE) else b(Blocks.SAND) to b(Blocks.SANDSTONE)
+            "ice" -> c.broad(b(Blocks.SNOW_BLOCK), b(Blocks.GRAVEL), 0.6, 9.0, 43) to b(Blocks.STONE)
+            "rock", "dragon", "steel", "fighting" -> c.broad(b(Blocks.GRAVEL), b(Blocks.COBBLESTONE), 0.66, 8.0, 43) to b(Blocks.STONE)
+            "fire" -> b(Blocks.GRAVEL) to b(Blocks.BLACKSTONE)
+            "electric" -> c.broad(b(Blocks.GRAVEL), b(Blocks.SAND), 0.5, 10.0, 43) to b(Blocks.GRAVEL)
+            else -> c.broad(b(Blocks.SAND), b(Blocks.GRAVEL), 0.6, 12.0, 43) to b(Blocks.SAND)
+        }
+        c.ground(top, under)
+        if (!c.placing) return
+        // reeds where the shore is level with the water (they need it right beside them)
+        val wet = c.y == WATER_Y && Direction.Plane.HORIZONTAL.any { c.level.getBlockState(c.surface.relative(it)).`is`(Blocks.WATER) }
+        when {
+            wet && zone in REEDS && c.chance(0.22) && (top.`is`(BlockTags.SAND) || top.`is`(BlockTags.DIRT)) -> c.column(b(Blocks.SUGAR_CANE), 2 + c.random.nextInt(2))
+            zone in CALM && top.`is`(BlockTags.DIRT) && c.chance(0.15) -> c.place(b(Blocks.FERN))
         }
     }
 

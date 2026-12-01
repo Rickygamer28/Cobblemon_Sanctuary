@@ -150,6 +150,58 @@ object SelfTest {
         }
     }
 
+    /**
+     * Pictures of the valley for a look at it: from above (each block's map colour, shaded by slope, water darker
+     * where deeper), and each bridge from the side.
+     */
+    private fun pictures(level: ServerLevel, s: Sanctuary, name: String) {
+        runCatching {
+            val r = s.size.radius + 8
+            val n = 2 * r + 1
+            val img = java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            for (dx in -r..r) for (dz in -r..r) {
+                val x = s.center.x + dx
+                val z = s.center.z + dz
+                if (!level.hasChunk(x shr 4, z shr 4)) continue
+                val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
+                val pos = BlockPos(x, top, z)
+                val st = level.getBlockState(pos)
+                val col = st.getMapColor(level, pos).col
+                val shade = if (!st.fluidState.isEmpty) {
+                    val floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1
+                    1.0 - minOf(top - floor, 8) * 0.06
+                } else {
+                    val north = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z - 1) - 1
+                    if (top > north) 1.15 else if (top < north) 0.8 else 1.0
+                }
+                fun ch(v: Int) = (v * shade).toInt().coerceIn(0, 255)
+                img.setRGB(dx + r, dz + r, (ch(col shr 16 and 255) shl 16) or (ch(col shr 8 and 255) shl 8) or ch(col and 255))
+            }
+            javax.imageio.ImageIO.write(img, "png", File("selftest-map-$name.png"))
+            // each bridge from the side (looking across the river at it), 8 pixels a block
+            for (c in com.rickygamer28.sanctuary.world.Rivers.crossings(s).take(8)) {
+                val side = c.axis.clockWise
+                val w0 = BiomeDresser.WATER_Y - 6
+                val k = 8
+                val pic = java.awt.image.BufferedImage(49 * k, 22 * k, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                for (a in -24..24) for (yy in 0 until 22) {
+                    val y = w0 + 21 - yy
+                    var col = 0x9BC3E6 // sky
+                    for (w in -6..6) {
+                        val p = BlockPos(c.x + c.axis.stepX * a + side.stepX * w, y, c.z + c.axis.stepZ * a + side.stepZ * w)
+                        val st = level.getBlockState(p)
+                        if (st.isAir) continue
+                        col = st.getMapColor(level, p).col
+                        if (!st.fluidState.isEmpty && st.`is`(Blocks.WATER)) col = 0x3F76E4
+                        break
+                    }
+                    for (px in 0 until k) for (py in 0 until k) pic.setRGB((a + 24) * k + px, yy * k + py, if (px == 0 || py == 0) (col shr 1) and 0x7F7F7F else col)
+                }
+                javax.imageio.ImageIO.write(pic, "png", File("selftest-bridge-$name-${c.route}-${c.index}.png"))
+            }
+        }.onFailure { log("pictures $name: $it") }
+    }
+
     /** The other mods the sanctuary works with: loaded, and doing what they should. */
     private fun compatChecks(level: ServerLevel, s: Sanctuary) {
         log("== compatibility")
@@ -494,6 +546,10 @@ object SelfTest {
         }
         log("removed as players' blocks so far: ${Trace.removedBlocks}")
         log("scanned $columns columns ($unloaded loaded from disk); ${s.landmarks.count { it.value != Landmarks.NONE }} landmarks, $dens dens, ${ZoneLayout.pockets(s).count { it.live(s) }} pockets, ${s.decor.size} route decorations (${s.decor.values.groupingBy { it }.eachCount()}), ${s.litLandmarks.size} lit landmarks, town buildings ${s.landmarks.keys.filter { it.startsWith("building:") }}")
+        val rv = com.rickygamer28.sanctuary.world.Rivers
+        log("rivers: " + rv.rivers(s).mapIndexed { i, r -> "#$i ${r.length.toInt()} blocks through ${r.zones.distinct()} (up to ${"%.0f".format(2 * r.half.max())} wide)" } +
+            "; crossings: " + rv.crossings(s).map { "${it.key}@(${it.x - s.center.x}, ${it.z - s.center.z}) ${it.axis}" })
+        pictures(level, s, "stage$stage")
         if (f.isEmpty()) log("  no problems found")
         for (finding in f.values) {
             log("  ${finding.name}: ${finding.count}")

@@ -82,7 +82,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -332,6 +332,11 @@ object SanctuaryGenerator {
             // anything a player built (they can't build here): taken away, top down; if that leaves a hole in the
             // ground, the column is built again
             if (playerBlocks(level, s, x, z) && !atLandmark && !inDen && mayCut(s, idx)) { s.dressed.clear(idx); Trace.rebuild("player blocks removed", x, z); s.generationDirty = true }
+            // a river runs here now (it came with an update, or the lake woke up): its bed is dug and its banks cut
+            // (the Valley Heart's pieces and dens in its way come down with the old ground, and go up elsewhere)
+            if (!atLandmark && riverToDig(level, s, x, z) && mayCut(s, idx)) { digRiver(s, x, z); Trace.rebuild("river dug", x, z); s.generationDirty = true; continue }
+            // and the water an older river (or an older layout) left where the land is dry now
+            if (!atLandmark && !inDen && !upgraded && strandedWater(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); s.wipe.set(idx); Trace.rebuild("water where land should be", x, z); s.generationDirty = true; continue }
             if (atLandmark || upgraded) continue
             looseBlocks(level, x, z)
             floatingBits(level, s, x, z)
@@ -438,6 +443,49 @@ object SanctuaryGenerator {
         if (!st.`is`(net.minecraft.world.level.block.Blocks.WATER)) return false
         if (BiomeDresser.pondLevel(s, x, z) != null) return false // a pond with its own level: it has banks
         return !BiomeDresser.poolSafe(s, x, z, target)
+    }
+
+    /**
+     * A river's column with natural ground still standing over where its bed or bank should be (the river came with
+     * an update, or the lake woke up). A bridge's own blocks over it don't count.
+     */
+    private fun riverToDig(level: ServerLevel, s: Sanctuary, x: Int, z: Int): Boolean {
+        val rv = Rivers.at(s, x, z) ?: return false
+        if (!rv.water) return false
+        val target = BiomeDresser.targetHeight(s, x, z, ZoneLayout.ring())
+        if (target >= BiomeDresser.WATER_Y) return false
+        // (solid ground where its water should be: not ice, which the river has in the snow)
+        val p = BlockPos(x, BiomeDresser.WATER_Y, z)
+        val st = level.getBlockState(p)
+        return BiomeDresser.isNatural(st) && st.fluidState.isEmpty && !st.`is`(net.minecraft.world.level.block.Blocks.ICE) && !HabitatUpgrades.isPiece(s, p)
+    }
+
+    /** The river's whole width at (x, z), its banks too, is built again (once: then it's dug). */
+    private fun digRiver(s: Sanctuary, x: Int, z: Int) {
+        val rv = Rivers.at(s, x, z) ?: return
+        val r = (rv.half + Rivers.BANK).toInt() + 1
+        for (dx in -r..r) for (dz in -r..r) {
+            if (dx * dx + dz * dz > r * r) continue
+            val idx = ColumnOrder.indexOf(x + dx - s.center.x, z + dz - s.center.z)
+            if (idx < 0 || !s.dressed.get(idx)) continue
+            if (Rivers.at(s, x + dx, z + dz) == null) continue
+            s.dressed.clear(idx)
+            s.wipe.set(idx)
+        }
+    }
+
+    /**
+     * Open water standing at the lake's level in a column whose land is meant to be dry (an older river's course,
+     * or an older layout's): the column is built again.
+     */
+    private fun strandedWater(level: ServerLevel, s: Sanctuary, x: Int, z: Int): Boolean {
+        val target = BiomeDresser.targetHeight(s, x, z, ZoneLayout.ring())
+        if (target < BiomeDresser.WATER_Y + 1) return false
+        if (BiomeDresser.pondLevel(s, x, z) != null || Caves.at(s, x, z) != null) return false
+        val p = BlockPos(x, BiomeDresser.WATER_Y, z)
+        val st = level.getBlockState(p)
+        if (!st.`is`(net.minecraft.world.level.block.Blocks.WATER) || !st.fluidState.isSource) return false
+        return level.getBlockState(p.above()).isAir
     }
 
     /**

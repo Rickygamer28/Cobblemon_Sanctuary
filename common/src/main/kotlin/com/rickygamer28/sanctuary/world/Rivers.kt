@@ -1,0 +1,450 @@
+package com.rickygamer28.sanctuary.world
+
+import com.rickygamer28.sanctuary.SanctuaryConfig
+import com.rickygamer28.sanctuary.data.Sanctuary
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.util.RandomSource
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * The valley's rivers: its water joined up, the way its mountains are. Two rivers run into the lake, one from each
+ * side, around the ring of habitats: each rises at a spring a little way short of the volcano and winds down
+ * through the habitats on its way (narrow at first, a proper river by the time it's out in the lowlands).
+ *
+ * They lie at the lake's own level (all the valley's water is one level), so they can never spill: the ground is
+ * only ever cut down to them, never raised. Each one's path is the cheapest way along the low ground (cutting
+ * through as little hill as it can), clear of the landmarks, the town's buildings, the pockets and the caves. It's
+ * worked out from the land as if every habitat were awake, so it doesn't move when one wakes up.
+ */
+object Rivers {
+    private const val W = BiomeDresser.WATER_Y
+    /** How far out from their water a river's banks are cut down towards it. */
+    const val BANK = 12.0
+    /** The path search: a step along the ring and between distances from the middle, in blocks. */
+    private const val DS = 4.0
+    private const val DR = 2.0
+    private const val INF = 1e18
+    private const val TURN = 1.5
+    private val MOUNTAINS = listOf("ice", "rock", "dragon", "fire")
+    private val OFFS = listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
+    /** A river: points every half block from its spring to where it runs into the lake, and its water's half width. */
+    class River(val xs: DoubleArray, val zs: DoubleArray, val along: DoubleArray, val half: DoubleArray, val zones: Array<String>) {
+        val size get() = xs.size
+        val length get() = along[along.size - 1]
+    }
+
+    /** What a river is at a column: how far from its middle line, how wide its water is there, how far along it. */
+    class Hit(val river: Int, val point: Int, val dist: Double, val half: Double, val along: Double, val length: Double) {
+        /** In the river's water (not on its banks). */
+        val water: Boolean get() = dist < half
+    }
+
+    /** Where a route crosses a river (where a bridge goes): its middle column, and the way the route runs there. */
+    class Crossing(val route: String, val index: Int, val x: Int, val z: Int, val axis: Direction) {
+        val key get() = "b:$route:$index"
+    }
+
+    private class Net(val key: Long, val rivers: List<River>, val cols: HashMap<Long, Long>, val byZone: Map<String, IntArray>)
+
+    private val nets = HashMap<java.util.UUID, Net>()
+    private val building = HashSet<java.util.UUID>()
+
+    fun forget(id: java.util.UUID) { nets.remove(id); crossingCache.remove(id) }
+
+    private fun pack(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
+
+    /** Rivers are on (the config), the land is shaped, and the lake is awake for them to run into. */
+    fun enabled(s: Sanctuary): Boolean =
+        runCatching { SanctuaryConfig.rivers.get() && SanctuaryConfig.reshapeTerrain.get() }.getOrDefault(true) &&
+            s.planned && "water" in s.unlocked && s.habitats.containsKey("water")
+
+    /** How wide a river gets at most (half its water's width), by the size of the valley. */
+    fun maxHalf(s: Sanctuary): Double = when {
+        s.size.radius <= 160 -> 2.5
+        s.size.radius <= 256 -> 3.5
+        s.size.radius <= 360 -> 4.0
+        else -> 4.5
+    }
+
+    /** What the rivers' paths depend on (cheap: asked for every column). */
+    private fun key(s: Sanctuary): Long {
+        var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.center.hashCode() * 7L + s.variants.hashCode() * 13L + s.caveStyle * 101L
+        k = k * 31 + (if (enabled(s)) 1 else 0) + (if (runCatching { SanctuaryConfig.caves.get() }.getOrDefault(true)) 2 else 0)
+        for (m in MOUNTAINS) k = k * 3 + (if (m in s.unlocked) 1 else 0)
+        var hs = 0L
+        for ((z, hb) in s.habitats) hs += (z.hashCode() * 1_000_003L) xor (hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() * 7919L + (hb.along * 3).toLong() * 104_729L)
+        k = k * 31 + hs
+        k = k * 31 + s.customPockets.hashCode() + s.customSubs.hashCode() * 7L + s.pocketStyle
+        return k
+    }
+
+    private fun net(s: Sanctuary): Net? {
+        val k = key(s)
+        nets[s.id]?.let { if (it.key == k) return it }
+        // (working it out asks for the land's shape, which never asks for the rivers: but just in case)
+        if (!building.add(s.id)) return null
+        try {
+            val n = build(s, k)
+            nets[s.id] = n
+            return n
+        } finally {
+            building.remove(s.id)
+        }
+    }
+
+    /** The rivers of [s] (none while they're off or there's no lake). */
+    fun rivers(s: Sanctuary): List<River> = net(s)?.rivers.orEmpty()
+
+    /** The river at column (x, z), if it's in one or on its banks. */
+    fun at(s: Sanctuary, x: Int, z: Int): Hit? {
+        if (!s.habitats.containsKey("water")) return null
+        val n = net(s) ?: return null
+        if (n.rivers.isEmpty()) return null
+        val v = n.cols[pack(x, z)] ?: return null
+        val d = Float.fromBits((v ushr 32).toInt()).toDouble()
+        val id = (v and 0xFFFFFFFFL).toInt()
+        val ri = id ushr 24
+        val i = id and 0xFFFFFF
+        val rv = n.rivers[ri]
+        return Hit(ri, i, d, rv.half[i], rv.along[i], rv.length)
+    }
+
+    /** How far (x, z) is from the middle line of the nearest river (very far when there's none). */
+    fun distance(s: Sanctuary, x: Int, z: Int): Double {
+        var best = Double.MAX_VALUE
+        for (rv in rivers(s)) {
+            var i = 0
+            while (i < rv.size) {
+                val dx = rv.xs[i] - (x + 0.5)
+                val dz = rv.zs[i] - (z + 0.5)
+                val d = dx * dx + dz * dz
+                if (d < best) best = d
+                i += 2
+            }
+        }
+        return if (best == Double.MAX_VALUE) best else sqrt(best)
+    }
+
+    /**
+     * The ground at a column near a river, given what it would be without it ([h]): under the water, the river's
+     * bed (shelving from a block deep at its edges to three in the middle); along it, banks cut down towards the
+     * water, sometimes flush with it. Never raised. A route keeps its height on the banks (its bridge meets it there),
+     * and the ground over a cave is never cut open.
+     */
+    fun shape(s: Sanctuary, x: Int, z: Int, h: Int, onRoute: Boolean): Int {
+        val r = at(s, x, z) ?: return h
+        var v: Int
+        if (r.dist < r.half) {
+            val depth = if (r.half >= 2.6) 3 else 2
+            val k = BiomeDresser.smoothstep(1 - r.dist / r.half)
+            v = W - 1 - ((depth - 1) * k).roundToInt()
+        } else {
+            if (onRoute) return h
+            if (r.dist >= r.half + BANK) return h
+            val slope = 0.7 + 0.6 * Noise.value(s.seed + 7171, x / 11.0, z / 11.0)
+            // (here and there the edge is flush with the water: a muddy or sandy shore)
+            val flush = r.dist < r.half + 1.0 && Noise.value(s.seed + 7272, x / 7.0, z / 7.0) > 0.62
+            v = if (flush) W else W + 1 + floor((r.dist - r.half) * slope).toInt()
+        }
+        if (v >= h) return h
+        Caves.at(s, x, z)?.let { c -> v = if (c.mouth) h else max(v, min(h, c.ceil + 4)) }
+        return v
+    }
+
+    // ------------------------------------------------------------------ where the swimmers go
+
+    /** Habitats a river runs through. */
+    fun zones(s: Sanctuary): Set<String> = net(s)?.byZone?.keys.orEmpty()
+
+    private fun pointOf(n: Net, id: Int): Pair<River, Int> = n.rivers[id ushr 24] to (id and 0xFFFFFF)
+
+    /** A spot in the open water of a river where it runs through [zone] (somewhere in its width), or null. */
+    fun spotIn(s: Sanctuary, zone: String, random: RandomSource): Pair<Int, Int>? {
+        val n = net(s) ?: return null
+        val ids = n.byZone[zone] ?: return null
+        if (ids.isEmpty()) return null
+        val (rv, i) = pointOf(n, ids[random.nextInt(ids.size)])
+        return across(rv, i, random)
+    }
+
+    /**
+     * A spot up or down the river from where it runs through [zone], [min]..[max] blocks along: a swim on into the
+     * next habitat (or the lake). Null if there's no river there.
+     */
+    fun spotAlong(s: Sanctuary, zone: String, random: RandomSource, min: Int, max: Int): Pair<Int, Int>? {
+        val n = net(s) ?: return null
+        val ids = n.byZone[zone] ?: return null
+        if (ids.isEmpty()) return null
+        val (rv, i) = pointOf(n, ids[random.nextInt(ids.size)])
+        val shift = (min + random.nextInt(max - min + 1)) * 2 * (if (random.nextBoolean()) 1 else -1)
+        val j = (i + shift).coerceIn(0, rv.size - 1)
+        if (rv.half[j] < 2.0) return null
+        return across(rv, j, random)
+    }
+
+    /** A spot in the lower half of a river, for lake swimmers swimming up it a way. */
+    fun spotUpstream(s: Sanctuary, random: RandomSource): Pair<Int, Int>? {
+        val list = rivers(s)
+        if (list.isEmpty()) return null
+        val rv = list[random.nextInt(list.size)]
+        val i = rv.size / 2 + random.nextInt(maxOf(1, rv.size / 2))
+        if (rv.half[i.coerceAtMost(rv.size - 1)] < 2.0) return null
+        return across(rv, i.coerceAtMost(rv.size - 1), random)
+    }
+
+    private fun across(rv: River, i: Int, random: RandomSource): Pair<Int, Int> {
+        val a = (i - 2).coerceAtLeast(0)
+        val b = (i + 2).coerceAtMost(rv.size - 1)
+        var tx = rv.xs[b] - rv.xs[a]
+        var tz = rv.zs[b] - rv.zs[a]
+        val len = sqrt(tx * tx + tz * tz).coerceAtLeast(1e-6)
+        tx /= len; tz /= len
+        val off = (random.nextDouble() * 2 - 1) * (rv.half[i] - 1.2).coerceAtLeast(0.0)
+        return floor(rv.xs[i] - tz * off).toInt() to floor(rv.zs[i] + tx * off).toInt()
+    }
+
+    // ------------------------------------------------------------------ bridges
+
+    private val crossingCache = HashMap<java.util.UUID, Pair<Long, List<Crossing>>>()
+
+    /** Where the awake habitats' routes cross a river, in order along each route. */
+    fun crossings(s: Sanctuary): List<Crossing> {
+        val n = net(s) ?: return emptyList()
+        if (n.rivers.isEmpty()) return emptyList()
+        val k = n.key * 31 + s.unlocked.hashCode()
+        crossingCache[s.id]?.let { if (it.first == k) return it.second }
+        val out = ArrayList<Crossing>()
+        for (zone in s.habitats.keys.sorted()) {
+            if (zone !in s.unlocked) continue
+            val pts = BiomeDresser.routePoints(s, zone, 1.0)
+            fun wet(k: Int) = at(s, floor(pts[k].x).toInt(), floor(pts[k].z).toInt())?.water == true
+            var i = 0
+            var idx = 0
+            while (i < pts.size) {
+                if (!wet(i)) { i++; continue }
+                var j = i
+                while (j + 1 < pts.size && (wet(j + 1) || (j + 2 < pts.size && wet(j + 2)))) j++
+                val mid = pts[(i + j) / 2]
+                val axis = if (abs(mid.dx) >= abs(mid.dz)) (if (mid.dx > 0) Direction.EAST else Direction.WEST)
+                    else (if (mid.dz > 0) Direction.SOUTH else Direction.NORTH)
+                out += Crossing(zone, idx++, floor(mid.x).toInt(), floor(mid.z).toInt(), axis)
+                i = j + 1
+            }
+        }
+        crossingCache[s.id] = k to out
+        return out
+    }
+
+    // ------------------------------------------------------------------ working the rivers out
+
+    /** What a river must keep clear of (with room for its banks), and the caves it mustn't cut into. */
+    private class Forbid(val s: Sanctuary, val maxHalf: Double) {
+        private val spots = ArrayList<DoubleArray>()
+
+        init {
+            val reach = maxHalf + BANK
+            // the landmarks' spots (in the middle of every habitat), and anything already standing there
+            for (zone in s.habitats.keys) {
+                val (ax, az) = ZoneLayout.anchor(s, zone)
+                spots += doubleArrayOf(ax + 0.5, az + 0.5, reach + 16)
+            }
+            for (v in s.landmarks.values + s.staleLandmarks.values) {
+                if (v == Landmarks.NONE) continue
+                val p = BlockPos.of(v)
+                spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + 12)
+            }
+            // the pockets keep their banks (a pond's water stands above the river's)
+            for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 16.0 else 12.0) + reach)
+        }
+
+        fun at(x: Double, z: Double): Boolean {
+            for (sp in spots) {
+                val dx = x - sp[0]
+                val dz = z - sp[1]
+                if (dx * dx + dz * dz < sp[2] * sp[2]) return true
+            }
+            val k = maxHalf + 5
+            for ((ox, oz) in OFFS) {
+                val c = Caves.at(s, floor(x + ox * k).toInt(), floor(z + oz * k).toInt()) ?: continue
+                if (c.mouth || c.ceil > W - 8) return true
+            }
+            return Caves.apron(s, floor(x).toInt(), floor(z).toInt(), only = null) > 0.0
+        }
+    }
+
+    /** Out in the lake (its open water, not a pool or bog elsewhere). */
+    private fun inLake(s: Sanctuary, x: Double, z: Double): Boolean {
+        val xi = floor(x).toInt()
+        val zi = floor(z).toInt()
+        return ZoneLayout.locate(s, xi, zi)?.zone == "water" && BiomeDresser.baseHeight(s, xi, zi, asIfAwake = true) < W - 1
+    }
+
+    /** What it costs a river to run through (x, z): hills it must cut through cost the most. */
+    private fun nodeCost(s: Sanctuary, x: Double, z: Double, salt: Int): Double {
+        val h = BiomeDresser.baseHeight(s, floor(x).toInt(), floor(z).toInt(), asIfAwake = true)
+        val above = (h - (W + 1)).coerceAtLeast(0).toDouble()
+        // (a slow wobble in the costs, so it meanders across open plains instead of keeping a perfect arc)
+        return 1.0 + above.pow(1.5) * 2.0 + Noise.value(s.seed + 4040 + salt, x / 36.0, z / 36.0) * 6.0
+    }
+
+    private fun build(s: Sanctuary, k: Long): Net {
+        if (!enabled(s)) return Net(k, emptyList(), HashMap(), emptyMap())
+        val lake = s.habitats["water"]!!
+        val cx = s.center.x + 0.5
+        val cz = s.center.z + 0.5
+        fun ang(x: Double, z: Double) = atan2(z - cz, x - cx)
+        val thL = ang(lake.x + 0.5, lake.z + 0.5)
+        val fire = s.habitats["fire"]
+        val maxHalf = maxHalf(s)
+        val forbid = Forbid(s, maxHalf)
+        val rivers = ArrayList<River>()
+        for ((n, dir) in listOf(1, -1).withIndex()) {
+            // from the lake round to a little short of the volcano (or at most most of the way round)
+            var span = Math.toRadians(165.0)
+            if (fire != null) {
+                val fd = sqrt((fire.x + 0.5 - cx) * (fire.x + 0.5 - cx) + (fire.z + 0.5 - cz) * (fire.z + 0.5 - cz)).coerceAtLeast(1.0)
+                var df = (ang(fire.x + 0.5, fire.z + 0.5) - thL) * dir
+                while (df < 0) df += 2 * Math.PI
+                while (df >= 2 * Math.PI) df -= 2 * Math.PI
+                span = min(span, df - atan2(fire.along, fd) - Math.toRadians(6.0))
+            }
+            if (span < Math.toRadians(45.0)) continue
+            trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf)?.let { rivers += it }
+        }
+        // each column near a river: how far from it, and which river point is nearest
+        val cols = HashMap<Long, Long>()
+        for ((ri, rv) in rivers.withIndex()) for (i in 0 until rv.size) {
+            val reach = rv.half[i] + BANK
+            val px = rv.xs[i]
+            val pz = rv.zs[i]
+            for (x in floor(px - reach).toInt()..ceil(px + reach).toInt()) for (z in floor(pz - reach).toInt()..ceil(pz + reach).toInt()) {
+                val dx = x + 0.5 - px
+                val dz = z + 0.5 - pz
+                val d = sqrt(dx * dx + dz * dz)
+                if (d > reach) continue
+                val key = pack(x, z)
+                val old = cols[key]
+                if (old == null || Float.fromBits((old ushr 32).toInt()) > d) cols[key] = (d.toFloat().toRawBits().toLong() shl 32) or ((ri.toLong() shl 24) or i.toLong())
+            }
+        }
+        // the open water each habitat has of a river, for its swimmers
+        val byZone = HashMap<String, ArrayList<Int>>()
+        for ((ri, rv) in rivers.withIndex()) for (i in 0 until rv.size step 2) if (rv.half[i] >= 2.0) byZone.getOrPut(rv.zones[i]) { ArrayList() } += (ri shl 24) or i
+        return Net(k, rivers, cols, byZone.mapValues { it.value.toIntArray() })
+    }
+
+    /**
+     * The cheapest way from [from] (the spring's side of the ring) round [span] radians in direction [dir] to the lake,
+     * on a grid of steps along the ring and distances from the middle (it may move in or out a little each step).
+     */
+    private fun trace(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double): River? {
+        val cx = s.center.x + 0.5
+        val cz = s.center.z + 0.5
+        val rMin = s.size.hubRadius + 18.0
+        val rMax = s.size.radius - 28.0
+        if (rMax - rMin < 24) return null
+        val rMid = (rMin + rMax) / 2
+        val m = ((rMax - rMin) / DR).toInt() + 1
+        val n = max(12, (span * rMid / DS).roundToInt() + 1)
+        fun theta(i: Int) = from + dir * span * i / (n - 1)
+        val cost = Array(n) { DoubleArray(m) }
+        for (i in 0 until n) {
+            val th = theta(i)
+            for (j in 0 until m) {
+                val r = rMin + j * DR
+                val x = cx + cos(th) * r
+                val z = cz + sin(th) * r
+                cost[i][j] = when {
+                    forbid.at(x, z) -> INF
+                    i == n - 1 && !inLake(s, x, z) -> INF // it ends in the lake
+                    else -> nodeCost(s, x, z, salt)
+                }
+            }
+        }
+        var acc = cost[0].copyOf()
+        val back = Array(n) { ByteArray(m) }
+        for (i in 1 until n) {
+            val next = DoubleArray(m) { INF }
+            for (j in 0 until m) {
+                val c = cost[i][j]
+                if (c >= INF) continue
+                var best = INF
+                var bk = 0
+                for (dk in -2..2) {
+                    val pj = j - dk
+                    if (pj < 0 || pj >= m) continue
+                    val v = acc[pj]
+                    if (v >= INF) continue
+                    val t = v + dk * dk * TURN
+                    if (t < best) { best = t; bk = dk }
+                }
+                if (best < INF) { next[j] = best + c; back[i][j] = bk.toByte() }
+            }
+            acc = next
+        }
+        var j = (0 until m).minByOrNull { acc[it] } ?: return null
+        if (acc[j] >= INF) return null
+        val js = IntArray(n)
+        js[n - 1] = j
+        for (i in n - 1 downTo 1) { j -= back[i][j]; js[i - 1] = j }
+        // softened a little (the grid's steps), the ends kept
+        var rs = DoubleArray(n) { rMin + js[it] * DR }
+        repeat(2) {
+            val o = rs
+            rs = DoubleArray(n) { i -> if (i == 0 || i == n - 1) o[i] else (o[i - 1] + 2 * o[i] + o[i + 1]) / 4 }
+        }
+        // points every half block
+        val xs = ArrayList<Double>()
+        val zs = ArrayList<Double>()
+        for (i in 0 until n - 1) {
+            val x0 = cx + cos(theta(i)) * rs[i]
+            val z0 = cz + sin(theta(i)) * rs[i]
+            val x1 = cx + cos(theta(i + 1)) * rs[i + 1]
+            val z1 = cz + sin(theta(i + 1)) * rs[i + 1]
+            val steps = max(1, (sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 0.5).roundToInt())
+            for (t in 0 until steps) {
+                val f = t.toDouble() / steps
+                // (along the arc between the two, not straight across it)
+                val th = theta(i) + (theta(i + 1) - theta(i)) * f
+                val r = rs[i] + (rs[i + 1] - rs[i]) * f
+                xs += cx + cos(th) * r
+                zs += cz + sin(th) * r
+            }
+        }
+        xs += cx + cos(theta(n - 1)) * rs[n - 1]
+        zs += cz + sin(theta(n - 1)) * rs[n - 1]
+        // it ends a few blocks out into the lake, where it first reaches it
+        var end = xs.size
+        for (i in xs.indices) {
+            if (i + 6 < xs.size && (0..6).all { inLake(s, xs[i + it], zs[i + it]) }) { end = minOf(xs.size, i + 8); break }
+        }
+        if (end < 2) return null
+        val ax = DoubleArray(end) { xs[it] }
+        val az = DoubleArray(end) { zs[it] }
+        val along = DoubleArray(end)
+        for (i in 1 until end) along[i] = along[i - 1] + sqrt((ax[i] - ax[i - 1]) * (ax[i] - ax[i - 1]) + (az[i] - az[i - 1]) * (az[i] - az[i - 1]))
+        val len = along[end - 1]
+        if (len < 48) return null
+        // narrow at the spring, a proper river by a third of the way, a little wider again where it meets the lake
+        val half = DoubleArray(end) { i ->
+            val grow = BiomeDresser.smoothstep(along[i] / min(len * 0.3, 90.0))
+            val wobble = (Noise.value(s.seed + 5151 + salt, along[i] / 30.0, 0.5) - 0.5) * 0.8 * grow
+            val mouth = BiomeDresser.smoothstep((14 - (len - along[i])) / 14.0) * 0.8
+            (1.5 + (maxHalf - 1.5) * grow + wobble + mouth).coerceIn(1.5, maxHalf + 0.8)
+        }
+        val zones = Array(end) { ZoneLayout.locate(s, floor(ax[it]).toInt(), floor(az[it]).toInt())?.zone ?: ZoneLayout.HUB }
+        return River(ax, az, along, half, zones)
+    }
+}

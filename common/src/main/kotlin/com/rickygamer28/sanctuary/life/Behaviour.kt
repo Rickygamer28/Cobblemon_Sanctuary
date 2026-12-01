@@ -24,6 +24,13 @@ object Behaviour {
      * bog pocket in it, or any water found in it. With the pocket it's in, if any; null if there's no water there.
      */
     fun waterSpotIn(level: ServerLevel, s: Sanctuary, zone: String, random: net.minecraft.util.RandomSource): Pair<Pair<Int, Int>, ZoneLayout.Pocket?>? {
+        // a river through the habitat: mostly its stretch here, now and then a swim on along it into the next habitat
+        if (zone in com.rickygamer28.sanctuary.world.Rivers.zones(s)) {
+            val roam = random.nextInt(6) == 0
+            val spot = if (roam) com.rickygamer28.sanctuary.world.Rivers.spotAlong(s, zone, random, 40, 110)
+                else if (random.nextInt(3) != 0) com.rickygamer28.sanctuary.world.Rivers.spotIn(s, zone, random) else null
+            if (spot != null && level.hasChunk(spot.first shr 4, spot.second shr 4) && isWater(level, spot.first, spot.second)) return spot to null
+        }
         val pond = com.rickygamer28.sanctuary.world.HabitatUpgrades.pondWater(s, zone)
         if (pond.isNotEmpty() && random.nextInt(3) != 0) {
             val p = BlockPos.of(pond[random.nextInt(pond.size)])
@@ -208,6 +215,8 @@ object Behaviour {
                 // a swimmer of another type keeps to its own habitat's water (the lake only while there's none)
                 !TypeLogic.livesInLake(r.pokemon, r.home) && "water" !in s.unlocked || !TypeLogic.livesInLake(r.pokemon, r.home) && random.nextInt(8) != 0 ->
                     waterSpotIn(level, s, r.home!!, random)?.first ?: ZoneLayout.randomPoint(s, "water", random) ?: return@repeat
+                // the lake's swimmers: mostly the lake, now and then a way up one of the rivers
+                random.nextInt(7) == 0 -> com.rickygamer28.sanctuary.world.Rivers.spotUpstream(s, random) ?: ZoneLayout.randomPoint(s, "water", random) ?: return@repeat
                 else -> ZoneLayout.randomPoint(s, "water", random) ?: return@repeat
             }
             if (!level.hasChunk(pt.first shr 4, pt.second shr 4) || !isWater(level, pt.first, pt.second)) return@repeat

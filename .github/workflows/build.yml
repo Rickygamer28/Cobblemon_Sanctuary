@@ -118,6 +118,7 @@ jobs:
           props() { echo "eula=true" > eula.txt; printf 'server-port=%s\nonline-mode=false\nmax-tick-time=-1\nspawn-protection=0\nlevel-type=minecraft\\:flat\nview-distance=4\nsimulation-distance=4\ngenerate-structures=true\n' "$1" > server.properties; }
           finish() { # $1 = output dir
             cp selftest-report.txt "$1/" 2>/dev/null || echo "no report" > "$1/selftest-report.txt"
+            cp selftest-*.png "$1/" 2>/dev/null || true
             grep -E "selftest|Sanctuary|ERROR|Exception" "$1/server.log" | head -300 > "$1/highlights.txt"
             tail -200 "$1/server.log" > "$1/server-tail.log"
             rm -f "$1/server.log"
