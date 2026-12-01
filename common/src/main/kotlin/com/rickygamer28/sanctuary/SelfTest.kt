@@ -272,6 +272,13 @@ object SelfTest {
             val nbt = pk.saveToNBT(level.registryAccess(), net.minecraft.nbt.CompoundTag())
             val back = com.cobblemon.mod.common.pokemon.Pokemon().loadFromNBT(level.registryAccess(), nbt)
             log("alpha mark round trip: before [$before] -> after load [alpha ${back.isAlpha}, mark ${back.activeMark?.identifier}, aspects ${back.aspects.filter { "alpha" in it }}]; nbt keys ${nbt.allKeys.filter { it.contains("lpha", true) || it.contains("ark", true) }}")
+            // the sanctuary keeps the choice: seen in one session, then Cobblemon's load puts the Alpha mark back, then a new session
+            val entry = com.rickygamer28.sanctuary.life.RosterEntry(pk, s.owner, s.ownerName, UUID.randomUUID())
+            com.rickygamer28.sanctuary.life.Residents.keepMarks(Any(), s, listOf(entry))
+            pk.activeMark = com.cobblemon.mod.common.api.mark.Marks.getByIdentifier(com.cobblemon.mod.common.util.cobblemonResource("mark_alpha"))
+            com.rickygamer28.sanctuary.life.Residents.keepMarks(Any(), s, listOf(entry))
+            log("alpha mark after a restart, kept by the sanctuary: ${pk.activeMark?.identifier} (eyes: ${pk.aspects.contains("alpha_eyes")})")
+            s.residents.remove(pk.uuid)
         }.onFailure { log("alpha mark round trip: couldn't test (${it})") }
         // structures: none in the valley, and the guard did its job
         var starts = 0

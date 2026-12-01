@@ -211,6 +211,46 @@ object Residents {
         }
     }
 
+    // ------------------------------------------------------------------ marks
+
+    private const val ALPHA_MARK = "cobblemon:mark_alpha"
+    /** Residents seen since the server started (their marks are as Cobblemon loaded them until then). */
+    private val markSeen = HashSet<UUID>()
+    private var markServer: Any? = null
+
+    /**
+     * The mark a trainer chose for an alpha is kept across restarts: Cobblemon puts the Alpha mark back on an alpha
+     * every time it loads one (and with it the red eyes, which come with that mark). The choice is remembered here,
+     * and put back the first time the sanctuary sees it after a start. Returns true if anything was remembered.
+     */
+    fun keepMarks(server: Any, s: Sanctuary, entries: List<RosterEntry>): Boolean {
+        if (markServer !== server) { markSeen.clear(); markServer = server }
+        var changed = false
+        for (e in entries) {
+            val pk = e.pokemon
+            if (!pk.isAlpha) continue
+            val cur = pk.activeMark?.identifier?.toString() ?: "-"
+            val data = s.resident(pk.uuid)
+            if (markSeen.add(pk.uuid)) {
+                // just loaded: back to the Alpha mark, whatever its trainer chose. Their choice goes back on
+                val saved = data.mark
+                if (saved != null && saved != cur && cur == ALPHA_MARK) {
+                    val m = if (saved == "-") null else runCatching { com.cobblemon.mod.common.api.mark.Marks.getByIdentifier(net.minecraft.resources.ResourceLocation.parse(saved)) }.getOrNull()
+                    if (saved == "-" || (m != null && m in pk.marks)) {
+                        runCatching { pk.activeMark = m }
+                        rt(s)?.live?.get(pk.uuid)?.mark = m
+                        continue
+                    }
+                }
+            }
+            // the trainer's choice, as it is now
+            if (data.mark != cur) { data.mark = cur; changed = true }
+        }
+        return changed
+    }
+
+    private fun rt(s: Sanctuary): SanctuaryRuntime? = runCatching { runtime(s) }.getOrNull()
+
     // ------------------------------------------------------------------ roster
 
     fun refreshRoster(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long) {
@@ -240,6 +280,7 @@ object Residents {
         }
         rt.roster = list
         rt.away = awayList
+        if (keepMarks(server, s, list + awayList)) com.rickygamer28.sanctuary.Sanctuaries.data(level).setDirty()
         rt.rosterAt = now
         rt.rosterDirty = false
         if (pcsOk && !s.legacyTethersFixed) s.legacyTethersFixed = true

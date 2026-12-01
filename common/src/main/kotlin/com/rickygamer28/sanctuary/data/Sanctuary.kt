@@ -59,6 +59,8 @@ class ResidentData(
     var noEvolve: Boolean = false,
     /** Expeditions it has come back from (Cobblemon Expeditions). */
     var expeditions: Int = 0,
+    /** The mark its trainer chose for it ("-": none), kept for alphas: Cobblemon puts their own mark back on load. */
+    var mark: String? = null,
 ) {
     fun save(): CompoundTag = CompoundTag().also { t ->
         tether?.let { t.putUUID("Tether", it) }
@@ -73,6 +75,7 @@ class ResidentData(
         if (ribbons > 0) t.putInt("Ribbons", ribbons)
         if (noEvolve) t.putBoolean("NoEvolve", true)
         if (expeditions > 0) t.putInt("Expeditions", expeditions)
+        mark?.let { t.putString("Mark", it) }
     }
 
     companion object {
@@ -89,6 +92,7 @@ class ResidentData(
             ribbons = t.getInt("Ribbons"),
             noEvolve = t.getBoolean("NoEvolve"),
             expeditions = t.getInt("Expeditions"),
+            mark = if (t.contains("Mark")) t.getString("Mark") else null,
         )
     }
 }
