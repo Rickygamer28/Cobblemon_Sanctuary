@@ -256,17 +256,18 @@ object Rivers {
         init {
             val reach = maxHalf + BANK
             // the landmarks' spots (in the middle of every habitat), and anything already standing there
+            // (the river stops a few blocks into the lake, so the lake's own only needs its own room)
             for (zone in s.habitats.keys) {
                 val (ax, az) = ZoneLayout.anchor(s, zone)
-                spots += doubleArrayOf(ax + 0.5, az + 0.5, reach + 16)
+                spots += doubleArrayOf(ax + 0.5, az + 0.5, if (zone == "water") Landmarks.RADIUS + 6.0 else reach + Landmarks.RADIUS + 3)
             }
             for (v in s.landmarks.values + s.staleLandmarks.values) {
                 if (v == Landmarks.NONE) continue
                 val p = BlockPos.of(v)
-                spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + 12)
+                spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + Landmarks.RADIUS + 3)
             }
             // the pockets keep their banks (a pond's water stands above the river's)
-            for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 16.0 else 12.0) + reach)
+            for (p in ZoneLayout.pockets(s)) spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + (if (p.sub) 12.0 else 8.0) + reach)
         }
 
         fun at(x: Double, z: Double): Boolean {
