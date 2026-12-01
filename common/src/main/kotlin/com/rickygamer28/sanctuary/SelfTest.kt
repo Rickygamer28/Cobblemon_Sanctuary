@@ -55,6 +55,9 @@ object SelfTest {
     /** The first valley is built without rivers, then they come (as they do to a world made before them). */
     var riversOff = active
 
+    /** The test's valley keeps its older rivers until it's told (as an update would bring the new ones). */
+    var holdRivers = false
+
     /** Called every server tick (while active). */
     fun tick(server: MinecraftServer) {
         if (!active) return
@@ -92,6 +95,9 @@ object SelfTest {
                 // the next server start digs them in
                 riversOff = false
                 sanctuary.needsCheck = true
+                // (the older rivers first, then the update to the newer ones)
+                sanctuary.riverStyle = 1
+                holdRivers = true
                 stage = 6
                 stageStart = now
                 idleSince = -1L
@@ -99,6 +105,17 @@ object SelfTest {
             6 -> {
                 log("== after the rivers came (as in an updated world), finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
                 scan(level, sanctuary)
+                logRivers(sanctuary)
+                // then the update to the newer rivers
+                holdRivers = false
+                stage = 7
+                stageStart = now
+                idleSince = -1L
+            }
+            7 -> {
+                log("== after the rivers were planned again (as in a world updated to the newer rivers), finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
+                scan(level, sanctuary)
+                logRivers(sanctuary)
                 // reshape and build again over it
                 sanctuary.reshape()
                 plan(sanctuary)
@@ -402,6 +419,14 @@ object SelfTest {
         log("around the town: " + sanctuary.habitats.entries.sortedBy { Math.floorMod((it.value.angle * 1000).toLong(), (2 * Math.PI * 1000).toLong()) }.joinToString(" > ") { it.key })
         log("selftest: size $size (radius ${size.radius}), seed $seed, habitats ${sanctuary.habitats.keys}")
         return sanctuary
+    }
+
+    private fun logRivers(s: Sanctuary) {
+        for ((i, r) in com.rickygamer28.sanctuary.world.Rivers.rivers(s).withIndex()) {
+            val seq = ArrayList<String>()
+            for (z in r.zones) if (seq.lastOrNull() != z) seq += z
+            log("river $i (style ${s.riverStyle}): ${r.along.last().toInt()} long through ${seq.joinToString(">")}")
+        }
     }
 
     /** A sanctuary laid out as the test's, not built (for the showcase's river plans). */

@@ -984,6 +984,22 @@ object SanctuaryGenerator {
                 run { Trace.rebuild("routes round the cave mouths"); s.generationDirty = true }
                 return
             }
+            // made before the rivers ran through more habitats: the old courses and the new are built again, once
+            if (s.riverStyle < 2 && !com.rickygamer28.sanctuary.SelfTest.riversOff && !com.rickygamer28.sanctuary.SelfTest.holdRivers) {
+                val old = if (Rivers.enabled(s)) Rivers.allColumns(s) else emptySet()
+                s.riverStyle = 2
+                val now2 = if (Rivers.enabled(s)) Rivers.allColumns(s) else emptySet()
+                var n = 0
+                for (k in old + now2) {
+                    val idx = ColumnOrder.indexOf((k shr 32).toInt() - s.center.x, k.toInt() - s.center.z)
+                    if (idx < 0 || !s.dressed.get(idx)) continue
+                    s.dressed.clear(idx)
+                    s.wipe.set(idx)
+                    n++
+                }
+                if (n > 0) run { Trace.rebuild("rivers planned again"); s.generationDirty = true }
+                return
+            }
             // the Valley Heart's additions don't wait for the leftover check (it can take a while on a big valley)
             if (now % 40L == 30L) com.rickygamer28.sanctuary.Perf.time("routeDecor") { RouteDecor.tick(level, s) }
             if (now % 40L == 10L) com.rickygamer28.sanctuary.Perf.time("townBuildings") { TownBuildings.tick(level, s) }

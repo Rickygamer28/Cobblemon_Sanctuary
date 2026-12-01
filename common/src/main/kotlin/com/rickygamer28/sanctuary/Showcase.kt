@@ -53,16 +53,22 @@ object Showcase {
         for (size in listOf(com.rickygamer28.sanctuary.data.SanctuarySize.HUGE, com.rickygamer28.sanctuary.data.SanctuarySize.LARGE, com.rickygamer28.sanctuary.data.SanctuarySize.MEDIUM))
             for (seed in seeds) {
                 val s = SelfTest.planFor(size, seed, slot++)
-                val rv = com.rickygamer28.sanctuary.world.Rivers.rivers(s)
                 val around = s.habitats.entries.sortedBy { Math.floorMod((it.value.angle * 1000).toLong(), (2 * Math.PI * 1000).toLong()) }.joinToString(">") { it.key }
-                log("$size seed $seed: ${rv.size} rivers; around: $around")
-                for ((i, r) in rv.withIndex()) {
-                    val seq = ArrayList<String>()
-                    for (z in r.zones) if (seq.lastOrNull() != z) seq += z
-                    log("   river $i: ${r.along.last().toInt()} long through ${seq.joinToString(">")}")
+                log("$size seed $seed: around: $around")
+                for (style in listOf(1, 2)) {
+                    s.riverStyle = style
+                    val rv = com.rickygamer28.sanctuary.world.Rivers.rivers(s)
+                    val covered = HashSet<String>()
+                    for ((i, r) in rv.withIndex()) {
+                        val seq = ArrayList<String>()
+                        for (z in r.zones) if (seq.lastOrNull() != z) seq += z
+                        covered += seq
+                        log("   style $style river $i: ${r.along.last().toInt()} long through ${seq.joinToString(">")}")
+                    }
+                    for ((k, v) in com.rickygamer28.sanctuary.world.Rivers.why) log("   style $style $k: $v")
+                    com.rickygamer28.sanctuary.world.Rivers.why.clear()
+                    log("   style $style: ${rv.size} rivers, ${covered.size} habitats")
                 }
-                for ((k, v) in com.rickygamer28.sanctuary.world.Rivers.why) log("   $k: $v")
-                com.rickygamer28.sanctuary.world.Rivers.why.clear()
                 if (size == com.rickygamer28.sanctuary.data.SanctuarySize.HUGE && seed in seeds.take(4)) planPicture(s, "selftest-show-rivers-$size-$seed.png")
             }
     }

@@ -93,7 +93,7 @@ object Rivers {
         var hs = 0L
         for ((z, hb) in s.habitats) hs += (z.hashCode() * 1_000_003L) xor (hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() * 7919L + (hb.along * 3).toLong() * 104_729L)
         k = k * 31 + hs
-        k = k * 31 + s.customPockets.hashCode() + s.customSubs.hashCode() * 7L + s.pocketStyle + s.routeStyle * 13L
+        k = k * 31 + s.customPockets.hashCode() + s.customSubs.hashCode() * 7L + s.pocketStyle + s.routeStyle * 13L + s.riverStyle * 1_009L
         return k
     }
 
@@ -179,6 +179,9 @@ object Rivers {
         for ((k, v) in n.cols) if (((v and 0xFFFFFFFFL).toInt() ushr 24) == index) out += (k shr 32).toInt() to k.toInt()
         return out
     }
+
+    /** Every column of every river's water and banks (packed x, z). */
+    fun allColumns(s: Sanctuary): Set<Long> = net(s)?.cols?.keys?.toHashSet().orEmpty()
 
     /** Habitats a river runs through. */
     fun zones(s: Sanctuary): Set<String> = net(s)?.byZone?.keys.orEmpty()
@@ -325,7 +328,8 @@ object Rivers {
     /** What it costs a river to run through (x, z): hills it must cut through cost the most. */
     private fun nodeCost(s: Sanctuary, x: Double, z: Double, salt: Int): Double {
         val h = BiomeDresser.baseHeight(s, floor(x).toInt(), floor(z).toInt(), asIfAwake = true)
-        val above = (h - (W + 1)).coerceAtLeast(0).toDouble()
+        // (newer valleys: it cuts through hills and dunes rather than going without them, a little gorge)
+        val above = (h - (W + 1)).coerceAtLeast(0).toDouble().let { if (s.riverStyle >= 2) min(it, 9.0) else it }
         // (a slow wobble in the costs, so it meanders across open plains instead of keeping a perfect arc)
         return 1.0 + above.pow(1.5) * 2.0 + Noise.value(s.seed + 4040 + salt, x / 36.0, z / 36.0) * 6.0
     }
@@ -399,6 +403,11 @@ object Rivers {
         val n = max(12, (span * rMid / DS).roundToInt() + 1)
         fun theta(i: Int) = from + dir * span * i / (n - 1)
         val cost = Array(n) { DoubleArray(m) }
+        val startCost = if (s.riverStyle >= 2) 30.0 else 8.0
+        val lakeAnywhere = s.riverStyle >= 2
+        var bestEnd = INF
+        var endAt = -1
+        var endJ = 0
         for (i in 0 until n) {
             val th = theta(i)
             for (j in 0 until m) {
@@ -434,12 +443,21 @@ object Rivers {
                 if (best < INF) { next[j] = best + c; back[i][j] = bk.toByte() }
                 // (in its first stretch it may rise here instead, if the way from further back is blocked or costly:
                 // each step it starts later costs more than one along the way, so it starts back there when it can)
-                if (i < n * 0.4) { val st = c + i * 8.0; if (st < next[j]) { next[j] = st; back[i][j] = START } }
+                if (i < n * 0.4) { val st = c + i * startCost; if (st < next[j]) { next[j] = st; back[i][j] = START } }
             }
             acc = next
+            // (newer valleys: it may reach the lake anywhere along its shore, from half way on)
+            if (lakeAnywhere && i >= n / 2 && i < n - 1) for (j2 in 0 until m) {
+                if (acc[j2] >= bestEnd) continue
+                val r = rMin + j2 * DR
+                if (inLake(s, cx + cos(theta(i)) * r, cz + sin(theta(i)) * r)) { bestEnd = acc[j2]; endAt = i; endJ = j2 }
+            }
         }
         var j = (0 until m).minByOrNull { acc[it] } ?: return null
-        if (acc[j] >= INF) {
+        var last = n - 1
+        // (the rows up to there keep their way back: each row's is set only when it's reached)
+        if (endAt >= 0 && (acc[j] >= INF || bestEnd <= acc[j])) { j = endJ; last = endAt }
+        if (acc[j] >= INF && last == n - 1) {
             // (where the way was blocked: the first step along the ring with nowhere to go)
             val blocked = (0 until n).filter { i -> cost[i].all { it >= INF } }
             // (at the lake end: how many spots were kept clear of, and how many weren't out in the lake)
@@ -455,9 +473,9 @@ object Rivers {
             return null
         }
         val js = IntArray(n)
-        js[n - 1] = j
+        js[last] = j
         var first = 0
-        for (i in n - 1 downTo 1) {
+        for (i in last downTo 1) {
             val b = back[i][j]
             if (b == START) { first = i; break }
             j -= b
@@ -467,12 +485,12 @@ object Rivers {
         var rs = DoubleArray(n) { rMin + js[it] * DR }
         repeat(2) {
             val o = rs
-            rs = DoubleArray(n) { i -> if (i <= first || i == n - 1) o[i] else (o[i - 1] + 2 * o[i] + o[i + 1]) / 4 }
+            rs = DoubleArray(n) { i -> if (i <= first || i >= last) o[i] else (o[i - 1] + 2 * o[i] + o[i + 1]) / 4 }
         }
         // points every half block
         val xs = ArrayList<Double>()
         val zs = ArrayList<Double>()
-        for (i in first until n - 1) {
+        for (i in first until last) {
             val x0 = cx + cos(theta(i)) * rs[i]
             val z0 = cz + sin(theta(i)) * rs[i]
             val x1 = cx + cos(theta(i + 1)) * rs[i + 1]
@@ -487,8 +505,8 @@ object Rivers {
                 zs += cz + sin(th) * r
             }
         }
-        xs += cx + cos(theta(n - 1)) * rs[n - 1]
-        zs += cz + sin(theta(n - 1)) * rs[n - 1]
+        xs += cx + cos(theta(last)) * rs[last]
+        zs += cz + sin(theta(last)) * rs[last]
         // it ends a few blocks out into the lake, where it first reaches it
         var end = xs.size
         for (i in xs.indices) {
