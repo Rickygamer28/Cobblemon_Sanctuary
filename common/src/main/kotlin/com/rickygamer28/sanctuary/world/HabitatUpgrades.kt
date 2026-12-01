@@ -840,7 +840,12 @@ object HabitatUpgrades {
     /** Builds the bridge at [c] (in the style of the habitat it stands in): true if it went up, null if it isn't all loaded. */
     private fun attemptBridge(ctx: Ctx, c: Rivers.Crossing): Boolean? {
         val s = ctx.s
-        for (ox in listOf(-26, 26)) for (oz in listOf(-26, 26)) if (!ctx.level.hasChunk((c.x + ox) shr 4, (c.z + oz) shr 4)) return null
+        // (the land along its line, both ways, must be loaded)
+        for (a in -32..32 step 8) for (w in listOf(-3, 3)) {
+            val x = c.x + c.axis.stepX * a + c.axis.clockWise.stepX * w
+            val z = c.z + c.axis.stepZ * a + c.axis.clockWise.stepZ * w
+            if (!ctx.level.hasChunk(x shr 4, z shr 4)) return null
+        }
         val zone = ZoneLayout.locate(s, c.x, c.z)?.zone?.takeIf { it != ZoneLayout.HUB && it in s.unlocked } ?: c.route
         val b = Build(ctx, zone, bridge = true)
         if (bridge(b, c) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0), null) != null
