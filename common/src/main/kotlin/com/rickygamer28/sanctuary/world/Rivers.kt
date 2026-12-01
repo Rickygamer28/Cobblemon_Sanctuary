@@ -236,6 +236,8 @@ object Rivers {
                 if (!wet(i)) { i++; continue }
                 var j = i
                 while (j + 1 < pts.size && (wet(j + 1) || (j + 2 < pts.size && wet(j + 2)))) j++
+                // (a route going on into the lake at a river's mouth, or along a river, gets no bridge)
+                if (j - i > 14 || j >= pts.size - 3) { i = j + 1; continue }
                 val mid = pts[(i + j) / 2]
                 val axis = if (abs(mid.dx) >= abs(mid.dz)) (if (mid.dx > 0) Direction.EAST else Direction.WEST)
                     else (if (mid.dz > 0) Direction.SOUTH else Direction.NORTH)
@@ -310,11 +312,18 @@ object Rivers {
         val fire = s.habitats["fire"]
         val maxHalf = maxHalf(s)
         val forbid = Forbid(s, maxHalf)
+        // the distance out it likes best: over half way from the town to the landmarks (so it runs through the
+        // habitats, and their routes cross it between the town and their landmark)
+        val anchors = s.habitats.keys.map { ZoneLayout.anchor(s, it) }.map { (ax, az) -> sqrt((ax + 0.5 - cx) * (ax + 0.5 - cx) + (az + 0.5 - cz) * (az + 0.5 - cz)) }
+        val rMin = s.size.hubRadius + 18.0
+        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * 0.55
         val rivers = ArrayList<River>()
         for ((n, dir) in listOf(1, -1).withIndex()) {
             // from the lake round to a little short of the volcano (or at most most of the way round)
-            var span = Math.toRadians(165.0)
+            // (with no volcano, each takes a bit under half the ring)
+            var span = Math.toRadians(160.0)
             if (fire != null) {
+                span = Math.toRadians(250.0)
                 val fd = sqrt((fire.x + 0.5 - cx) * (fire.x + 0.5 - cx) + (fire.z + 0.5 - cz) * (fire.z + 0.5 - cz)).coerceAtLeast(1.0)
                 var df = (ang(fire.x + 0.5, fire.z + 0.5) - thL) * dir
                 while (df < 0) df += 2 * Math.PI
@@ -322,7 +331,7 @@ object Rivers {
                 span = min(span, df - atan2(fire.along, fd) - Math.toRadians(6.0))
             }
             if (span < Math.toRadians(45.0)) continue
-            trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf)?.let { rivers += it }
+            trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf, prefer)?.let { rivers += it }
         }
         // each column near a river: how far from it, and which river point is nearest
         val cols = HashMap<Long, Long>()
@@ -350,7 +359,7 @@ object Rivers {
      * The cheapest way from [from] (the spring's side of the ring) round [span] radians in direction [dir] to the lake,
      * on a grid of steps along the ring and distances from the middle (it may move in or out a little each step).
      */
-    private fun trace(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double): River? {
+    private fun trace(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double, prefer: Double): River? {
         val cx = s.center.x + 0.5
         val cz = s.center.z + 0.5
         val rMin = s.size.hubRadius + 18.0
@@ -370,7 +379,9 @@ object Rivers {
                 cost[i][j] = when {
                     forbid.at(x, z) -> INF
                     i == n - 1 && !inLake(s, x, z) -> INF // it ends in the lake
-                    else -> nodeCost(s, x, z, salt)
+                    else -> nodeCost(s, x, z, salt) + 0.01 * (r - prefer) * (r - prefer) +
+                        // (across a route, not along it: every route, the sleeping habitats' too, so it never moves)
+                        (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0)
                 }
             }
         }

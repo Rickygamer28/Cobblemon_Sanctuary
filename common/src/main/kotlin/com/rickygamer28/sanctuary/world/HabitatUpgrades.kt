@@ -828,10 +828,14 @@ object HabitatUpgrades {
         else -> BridgeStyle(Blocks.OAK_PLANKS, Blocks.OAK_SLAB, Blocks.OAK_STAIRS, Blocks.OAK_FENCE, Blocks.STONE_BRICKS, Blocks.STONE_BRICKS, Blocks.OAK_LOG, false)
     }
 
-    /** What may stand where a bridge goes, taken down for it: a route's lamp post or sign, reeds, a tree's leaves. */
-    private fun clearable(st: BlockState): Boolean =
+    /**
+     * What may stand where a bridge goes, taken down for it: a route's lamp post or sign, reeds, Cobblemon's plants,
+     * a tree's leaves, or a rock or boulder standing on the ground ([above]: it's over the ground's height there).
+     */
+    private fun clearable(st: BlockState, above: Boolean): Boolean =
         st.`is`(Blocks.SPRUCE_FENCE) || st.`is`(Blocks.LANTERN) || st.`is`(Blocks.SOUL_LANTERN) || st.`is`(Blocks.OAK_SIGN) || st.`is`(Blocks.OAK_WALL_SIGN) ||
-            st.`is`(Blocks.SPRUCE_STAIRS) || st.`is`(Blocks.SUGAR_CANE) || st.`is`(BlockTags.LEAVES)
+            st.`is`(Blocks.SPRUCE_STAIRS) || st.`is`(Blocks.SUGAR_CANE) || st.`is`(BlockTags.LEAVES) || BiomeDresser.isCobblemonDecor(st) ||
+            above && st.fluidState.isEmpty && (BiomeDresser.isNatural(st) || BiomeDresser.isClutter(st) || BiomeDresser.isModSolid(st))
 
     /** Builds the bridge at [c] (in the style of the habitat it stands in): true if it went up, null if it isn't all loaded. */
     private fun attemptBridge(ctx: Ctx, c: Rivers.Crossing): Boolean? {
@@ -898,7 +902,7 @@ object HabitatUpgrades {
             return when {
                 Build.isWater(cur) -> b.inWater(p, state)
                 Build.isFree(cur) -> b.put(p, state, optional)
-                clearable(cur) && !isPiece(s, p) -> { b.wipe(p); b.put(p, state, optional) }
+                clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z) -> { b.wipe(p); b.put(p, state, optional) }
                 BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && p.y <= b.ctx.target(p.x, p.z) -> b.ground(p, state)
                 optional -> false
                 else -> b.no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}")
@@ -909,7 +913,7 @@ object HabitatUpgrades {
             if (b.plan.containsKey(p.asLong())) return false
             val cur = b.level.getBlockState(p)
             if (Build.isFree(cur)) return true
-            if (clearable(cur) && !isPiece(s, p)) { b.wipe(p); return true }
+            if (clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z)) { b.wipe(p); return true }
             return false
         }
         val pierEvery = 4

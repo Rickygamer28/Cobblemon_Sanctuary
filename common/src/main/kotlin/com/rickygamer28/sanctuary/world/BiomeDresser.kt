@@ -1588,10 +1588,10 @@ object BiomeDresser {
     private fun bend(s: Sanctuary, l: RouteLine, along: Double): Double =
         (Noise.value(s.seed + 909 + l.i, along / 26.0, 0.5) - 0.5) * 22 * smooth((along - s.size.hubRadius) / 20.0) * smooth((l.anchorDist - along) / 14.0)
 
-    fun routeAt(s: Sanctuary, x: Int, z: Int): RouteHit? {
+    fun routeAt(s: Sanctuary, x: Int, z: Int, all: Boolean = false): RouteHit? {
         var best: RouteHit? = null
         for ((zone, hb) in s.habitats) {
-            if (zone !in s.unlocked) continue
+            if (!all && zone !in s.unlocked) continue
             val l = routeLine(s, zone, hb)
             val px = (x - s.center.x).toDouble()
             val pz = (z - s.center.z).toDouble()

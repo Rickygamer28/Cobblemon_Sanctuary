@@ -187,7 +187,7 @@ object SelfTest {
                 for (a in -24..24) for (yy in 0 until 22) {
                     val y = w0 + 21 - yy
                     var col = 0x9BC3E6 // sky
-                    for (w in -6..6) {
+                    for (w in -2..6) {
                         val p = BlockPos(c.x + c.axis.stepX * a + side.stepX * w, y, c.z + c.axis.stepZ * a + side.stepZ * w)
                         val st = level.getBlockState(p)
                         if (st.isAir) continue
