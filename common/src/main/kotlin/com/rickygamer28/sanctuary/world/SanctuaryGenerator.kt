@@ -82,7 +82,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -460,15 +460,20 @@ object SanctuaryGenerator {
         return BiomeDresser.isNatural(st) && st.fluidState.isEmpty && !st.`is`(net.minecraft.world.level.block.Blocks.ICE) && !HabitatUpgrades.isPiece(s, p)
     }
 
-    /** The river's whole width at (x, z), its banks too, is built again (once: then it's dug). */
+    /** Rivers already marked to be built again (per valley, by the rivers' layout), so it's done once. */
+    private val riversMarked = HashMap<UUID, HashSet<Long>>()
+
+    /**
+     * A river isn't dug here: its whole course, water and banks, is built again (once: then it's dug). Banks far
+     * from any undug water would otherwise be left standing.
+     */
     private fun digRiver(s: Sanctuary, x: Int, z: Int) {
         val rv = Rivers.at(s, x, z) ?: return
-        val r = (rv.half + Rivers.BANK).toInt() + 1
-        for (dx in -r..r) for (dz in -r..r) {
-            if (dx * dx + dz * dz > r * r) continue
-            val idx = ColumnOrder.indexOf(x + dx - s.center.x, z + dz - s.center.z)
+        val mark = Rivers.rivers(s).getOrNull(rv.river)?.let { (it.xs.size.toLong() shl 32) + rv.river + (it.xs[0] * 1000).toLong() * 31 } ?: return
+        if (!riversMarked.getOrPut(s.id) { HashSet() }.add(mark)) return
+        for ((cx, cz) in Rivers.columns(s, rv.river)) {
+            val idx = ColumnOrder.indexOf(cx - s.center.x, cz - s.center.z)
             if (idx < 0 || !s.dressed.get(idx)) continue
-            if (Rivers.at(s, x + dx, z + dz) == null) continue
             s.dressed.clear(idx)
             s.wipe.set(idx)
         }

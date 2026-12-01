@@ -168,6 +168,14 @@ object Rivers {
 
     // ------------------------------------------------------------------ where the swimmers go
 
+    /** Every column of river [index]'s water and banks (to build it again all at once). */
+    fun columns(s: Sanctuary, index: Int): List<Pair<Int, Int>> {
+        val n = net(s) ?: return emptyList()
+        val out = ArrayList<Pair<Int, Int>>()
+        for ((k, v) in n.cols) if (((v and 0xFFFFFFFFL).toInt() ushr 24) == index) out += (k shr 32).toInt() to k.toInt()
+        return out
+    }
+
     /** Habitats a river runs through. */
     fun zones(s: Sanctuary): Set<String> = net(s)?.byZone?.keys.orEmpty()
 
@@ -239,8 +247,10 @@ object Rivers {
                 if (!wet(i)) { i++; continue }
                 var j = i
                 while (j + 1 < pts.size && (wet(j + 1) || (j + 2 < pts.size && wet(j + 2)))) j++
-                // (a route going on into the lake at a river's mouth, or along a river, gets no bridge)
-                if (j - i > 14 || j >= pts.size - 3) { i = j + 1; continue }
+                // (a route going on into the lake at a river's mouth, or along a river, gets no bridge: nor one
+                // crossing where the river opens into the lake, at its shore)
+                val hit = at(s, floor(pts[(i + j) / 2].x).toInt(), floor(pts[(i + j) / 2].z).toInt())
+                if (j - i > 14 || j >= pts.size - 3 || hit != null && hit.along > hit.length - 30) { i = j + 1; continue }
                 val mid = pts[(i + j) / 2]
                 val axis = if (abs(mid.dx) >= abs(mid.dz)) (if (mid.dx > 0) Direction.EAST else Direction.WEST)
                     else (if (mid.dz > 0) Direction.SOUTH else Direction.NORTH)
