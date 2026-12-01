@@ -25,6 +25,8 @@ import net.minecraft.world.level.block.DoublePlantBlock
 import net.minecraft.world.level.block.FenceBlock
 import net.minecraft.world.level.block.IronBarsBlock
 import net.minecraft.world.level.block.LiquidBlock
+import net.minecraft.world.level.block.SugarCaneBlock
+import net.minecraft.world.level.block.WaterlilyBlock
 import net.minecraft.world.level.block.SnowLayerBlock
 import net.minecraft.world.level.block.entity.BrushableBlockEntity
 import net.minecraft.world.level.block.state.BlockState
@@ -923,8 +925,9 @@ object HabitatUpgrades {
                 val p = BlockPos.of(c)
                 if (level.getBlockState(p).block is DoublePlantBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS)
             }
-            // solid blocks first, from the bottom up; water and lava last, once what holds them is there
-            val order = plan.entries.sortedWith(compareBy<Map.Entry<Long, BlockState>>({ if (it.value.block is LiquidBlock) 1 else 0 }, { BlockPos.of(it.key).y }))
+            // solid blocks first, from the bottom up; water and lava next, once what holds them is there; and last the
+            // plants that need that water (lily pads on it, reeds beside it), which would pop off before it's there
+            val order = plan.entries.sortedWith(compareBy<Map.Entry<Long, BlockState>>({ when (it.value.block) { is LiquidBlock -> 1; is WaterlilyBlock, is SugarCaneBlock -> 2; else -> 0 } }, { BlockPos.of(it.key).y }))
             val pos = ArrayList<Long>(order.size)
             val placed = ArrayList<String>(order.size)
             val orig = ArrayList<String>(order.size)
@@ -1883,7 +1886,7 @@ object HabitatUpgrades {
                 if (reeds >= 2) break
                 val p = BlockPos(site.x + c.first, low, site.z + c.second)
                 val gst = b.state(p)
-                if (!gst.`is`(BlockTags.DIRT) && !gst.`is`(BlockTags.SAND) && !gst.`is`(Blocks.CLAY) && !gst.`is`(Blocks.MUD)) continue
+                if (!gst.`is`(BlockTags.DIRT) && !gst.`is`(BlockTags.SAND)) continue // (what reeds grow on: not clay)
                 if ((1..3).all { b.canPut(p.above(it)) }) { for (h in 1..3) b.put(p.above(h), bs(Blocks.SUGAR_CANE)); reeds++ }
             }
         }
