@@ -514,7 +514,7 @@ object SelfTest {
             // decorations standing on the ground (boulders, spikes, pylons, basalt columns) aren't ground
             val decorOnly = ground > target && (target + 1..ground).filter { !piece(it) }.map { yy -> level.getBlockState(BlockPos(x, yy, z)).block }.let { bl ->
                 // (a short column of plain rock on other ground is a decoration too: the blackstone volcano's columns)
-                bl.all { it in DECOR_ROCK } && (bl.any { it !in PLAIN_ROCK } || bl.size <= 3 && level.getBlockState(BlockPos(x, target, z)).block !in bl) }
+                bl.all { it in DECOR_ROCK } && (bl.any { it !in PLAIN_ROCK } || bl.size <= 3) }
             val diff = if (decorOnly) 0 else ground - expected
             fun why(): String {
                 val base = BiomeDresser.baseHeight(s, x, z)

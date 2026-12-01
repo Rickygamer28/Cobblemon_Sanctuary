@@ -578,7 +578,8 @@ object SanctuaryGenerator {
         val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
         val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
         var y = top
-        while (y > ground && y > top - 64) {
+        // (down to the top block itself: a carpet counts as ground for the height map, but can be left hanging)
+        while (y >= ground && y > top - 64) {
             val p = BlockPos(x, y, z)
             val st = level.getBlockState(p)
             y--
@@ -619,6 +620,8 @@ object SanctuaryGenerator {
             y--
             val st = level.getBlockState(p)
             if (st.isAir || !st.fluidState.isEmpty) continue
+            // (leaves aren't a lump of their own: their tree may join them at a corner; orphaned leaves go separately)
+            if (st.`is`(BlockTags.LEAVES)) continue
             val below = level.getBlockState(p.below())
             if (!below.isAir) {
                 if (!below.`is`(BlockTags.LEAVES) && !below.`is`(BlockTags.LOGS) && below.fluidState.isEmpty) return // reached solid ground under it
