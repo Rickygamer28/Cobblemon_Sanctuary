@@ -31,15 +31,19 @@ object ColumnOrder {
     }
 
     init {
-        val list = ArrayList<IntArray>()
+        // (each column packed into one number, sorting by distance, then x, then z, as before: a plain sort of
+        // longs instead of ~800 000 little arrays, many times faster)
+        val tmp = LongArray(side * side)
+        var n = 0
         for (x in -R..R) for (z in -R..R) {
             val d = x * x + z * z
-            if (d <= R * R) list.add(intArrayOf(x, z, d))
+            if (d <= R * R) tmp[n++] = (d.toLong() shl 40) or ((x + R).toLong() shl 20) or (z + R).toLong()
         }
-        list.sortWith(compareBy<IntArray> { it[2] }.thenBy { it[0] }.thenBy { it[1] })
-        dx = IntArray(list.size) { list[it][0] }
-        dz = IntArray(list.size) { list[it][1] }
-        distSq = IntArray(list.size) { list[it][2] }
+        val keys = tmp.copyOf(n)
+        keys.sort()
+        dx = IntArray(n) { ((keys[it] shr 20) and 0xFFFFF).toInt() - R }
+        dz = IntArray(n) { (keys[it] and 0xFFFFF).toInt() - R }
+        distSq = IntArray(n) { (keys[it] shr 40).toInt() }
         reverse = IntArray(side * side) { -1 }
         for (i in dx.indices) reverse[(dx[i] + R) * side + (dz[i] + R)] = i
     }
