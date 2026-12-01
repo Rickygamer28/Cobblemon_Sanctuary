@@ -1738,15 +1738,18 @@ object BiomeDresser {
      */
     fun dressMeadow(level: ServerLevel, s: Sanctuary, x: Int, z: Int, hit: ZoneLayout.Hit, ring: List<String>): Boolean {
         if (s.oldWallRadius in 1 until s.size.radius && abs(hit.dist - (s.oldWallRadius - 0.8)) < 1.6) clearWall(level, x, z)
-        if (Landmarks.near(s, x, z)) return true
+        if (Landmarks.near(s, x, z)) { Trace.note(x, z, "meadow: by a landmark"); return true }
         val found = findGround(level, s, x, z) ?: return false
-        if (!isNatural(level.getBlockState(found))) return true
+        if (!isNatural(level.getBlockState(found))) { Trace.note(x, z, "meadow skip: ${level.getBlockState(found).block} at ${found.y}"); return true }
         // flat at the ground's level, but along a border with an awake habitat it blends into its neighbour's land
         // (as the leftover check expects: flat there, it left a step it kept trying to fix)
         val rv = Rivers.at(s, x, z)
         val raw = targetHeight(s, x, z, ring)
         val h = if (rv != null && rv.water) raw else raw.coerceAtLeast(G)
+        Trace.note(x, z, "meadow ${found.y}->$h")
         val surface = reshape(level, found, h, placed[s.id])
+        // (an older layout's cave or pond under it is filled, as under any other land: open, it would flood)
+        if (rv == null || !rv.water) fillHollows(level, x, z, h)
         val c = Ctx(level, s, surface, randomFor(s, x, z), 0, hit, exposure(s, x, z, h, ring))
         // a river running through the meadow
         if (rv != null && (rv.water || (rv.dist < rv.half + 2.5 && h <= WATER_Y + 1))) {
