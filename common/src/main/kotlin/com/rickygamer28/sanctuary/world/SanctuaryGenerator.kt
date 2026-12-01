@@ -897,6 +897,8 @@ object SanctuaryGenerator {
         }
         if (s.generationDirty) {
             s.generationDirty = false
+            // habitats to be built again: the Valley Heart's pieces in them come down first, while their ground is there
+            if (s.rebuildZones.isNotEmpty()) HabitatUpgrades.takeDownIn(level, s, s.rebuildZones.filter { !it.startsWith("circle:") && !it.startsWith("pocket:") }.toSet())
             // after every building pass: check for leftovers, loose plants, and add dens to new ground
             s.needsCheck = false
             scheduleCheck(s.id)

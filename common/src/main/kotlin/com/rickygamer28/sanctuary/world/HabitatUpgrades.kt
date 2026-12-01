@@ -675,6 +675,27 @@ object HabitatUpgrades {
         changed(s)
     }
 
+    /**
+     * Habitats about to be built again (a new look, a habitat moving in): their pieces come down first, cleanly,
+     * while the ground they're set in is still there (a pond's or oasis's water was left behind, to spill, when the
+     * ground went first). They go up again on the new ground.
+     */
+    fun takeDownIn(level: ServerLevel, s: Sanctuary, zones: Set<String>) {
+        if (s.habitatPieces.isEmpty() || zones.isEmpty()) return
+        var any = false
+        for ((key, p) in s.habitatPieces.entries.toList()) {
+            val x = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
+            val z = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
+            val hit = ZoneLayout.locate(s, x, z)
+            val touched = p.zone in zones || hit != null && (hit.zone in zones || hit.neighbour in zones && hit.edgeDistance < 30)
+            if (!touched) continue
+            if (p.blocks.any { b -> val q = BlockPos.of(b); !level.hasChunk(q.x shr 4, q.z shr 4) }) continue
+            takeDown(level, s, key, p)
+            any = true
+        }
+        if (any) Sanctuaries.data(level).setDirty()
+    }
+
     // ================================================================== little effects
 
     /** Sparks fly off the power plant's cables and pylons when someone is near. */
