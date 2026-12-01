@@ -433,8 +433,17 @@ object Rivers {
         var j = (0 until m).minByOrNull { acc[it] } ?: return null
         if (acc[j] >= INF) {
             // (where the way was blocked: the first step along the ring with nowhere to go)
-            val blocked = (0 until n).firstOrNull { i -> cost[i].all { it >= INF } }
-            why["river $salt"] = if (blocked != null) "blocked at step $blocked/$n (${"%.0f".format(Math.toDegrees(theta(blocked) - from) * dir)} deg from the spring)" else "no way through"
+            val blocked = (0 until n).filter { i -> cost[i].all { it >= INF } }
+            // (at the lake end: how many spots were kept clear of, and how many weren't out in the lake)
+            var clear = 0
+            var dry = 0
+            for (j2 in 0 until m) {
+                val r = rMin + j2 * DR
+                val x = cx + cos(theta(n - 1)) * r
+                val z = cz + sin(theta(n - 1)) * r
+                if (forbid.at(x, z)) clear++ else if (!inLake(s, x, z)) dry++
+            }
+            why["river $salt"] = "no way through; fully blocked steps ${blocked.take(12)} of $n; at the lake end $clear kept clear, $dry not in the lake, of $m (r ${rMin.toInt()}..${rMax.toInt()})"
             return null
         }
         val js = IntArray(n)

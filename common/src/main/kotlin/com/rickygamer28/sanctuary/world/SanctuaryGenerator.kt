@@ -816,6 +816,15 @@ object SanctuaryGenerator {
                 if (!ns.fluidState.isEmpty) return joined()
                 seen += n.asLong(); queue += n
             }
+            // a tree's trunk can bend (an azalea's, an acacia's): its logs may only touch at a corner, and the top of
+            // it isn't a floating lump on its own
+            if (level.getBlockState(p).`is`(BlockTags.LOGS)) for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
+                if (kotlin.math.abs(ox) + kotlin.math.abs(oy) + kotlin.math.abs(oz) < 2) continue
+                val n = p.offset(ox, oy, oz)
+                if (n.asLong() in seen) continue
+                if (!level.getBlockState(n).`is`(BlockTags.LOGS)) continue
+                seen += n.asLong(); queue += n
+            }
         }
         return out
     }
