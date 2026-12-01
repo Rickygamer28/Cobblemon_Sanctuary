@@ -417,7 +417,7 @@ object Rivers {
                 cost[i][j] = when {
                     forbid.at(x, z) -> INF
                     i == n - 1 && !inLake(s, x, z) -> INF // it ends in the lake
-                    else -> nodeCost(s, x, z, salt) + 0.01 * (r - prefer) * (r - prefer) +
+                    else -> nodeCost(s, x, z, salt) + (if (s.riverStyle >= 2) 0.03 else 0.01) * (r - prefer) * (r - prefer) +
                         // (across a route, not along it: every route, the sleeping habitats' too, so it never moves)
                         (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0)
                 }
