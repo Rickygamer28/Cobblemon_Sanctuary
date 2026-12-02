@@ -55,7 +55,7 @@ object Showcase {
                 val s = SelfTest.planFor(size, seed, slot++)
                 val around = s.habitats.entries.sortedBy { Math.floorMod((it.value.angle * 1000).toLong(), (2 * Math.PI * 1000).toLong()) }.joinToString(">") { it.key }
                 log("$size seed $seed: around: $around")
-                for (style in listOf(1, 2)) {
+                for (style in listOf(2, 3)) {
                     s.riverStyle = style
                     val rv = com.rickygamer28.sanctuary.world.Rivers.rivers(s)
                     val covered = HashSet<String>()
@@ -63,11 +63,11 @@ object Showcase {
                         val seq = ArrayList<String>()
                         for (z in r.zones) if (seq.lastOrNull() != z) seq += z
                         covered += seq
-                        log("   style $style river $i: ${r.along.last().toInt()} long through ${seq.joinToString(">")}")
+                        log("   style $style river $i: ${r.along.last().toInt()} long through ${seq.joinToString(">")} (widest ${"%.1f".format(r.half.maxOrNull() ?: 0.0)})")
                     }
                     for ((k, v) in com.rickygamer28.sanctuary.world.Rivers.why) log("   style $style $k: $v")
                     com.rickygamer28.sanctuary.world.Rivers.why.clear()
-                    log("   style $style: ${rv.size} rivers, ${covered.size} habitats")
+                    log("   style $style: ${rv.size} rivers, ${covered.size} habitats; none in: ${(s.habitats.keys - covered).sorted()}")
                 }
                 if (size == com.rickygamer28.sanctuary.data.SanctuarySize.HUGE && seed in seeds.take(4)) planPicture(s, "selftest-show-rivers-$size-$seed.png")
             }
