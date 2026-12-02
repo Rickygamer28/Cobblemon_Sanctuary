@@ -218,7 +218,7 @@ class Sanctuary(
     /** 2: the routes bend round the cave mouths (1: made before, they ran into them; the ground there is redone once). */
     var routeStyle: Int = 2
     /** 2: rivers run through more habitats and may meet the lake anywhere along its shore (1: older valleys, redone once). */
-    var riverStyle: Int = 4
+    var riverStyle: Int = 5
     /** 2: the landmarks' newer, more detailed builds, fitted to their slopes (1: older valleys: rebuilt once). */
     var landmarkStyle: Int = 2
     /** The valley radius the region map was planned for (it's planned again when the valley grows). */
@@ -321,7 +321,7 @@ class Sanctuary(
         pocketStyle = 2
         caveStyle = 2
         routeStyle = 2
-        riverStyle = 4
+        riverStyle = 5
         landmarkStyle = 2
         planned = false
         habitats.clear()

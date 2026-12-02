@@ -45,12 +45,14 @@ object Rivers {
 
     /** A river: points every half block from its spring to where it runs into the lake, and its water's half width. */
     class River(val xs: DoubleArray, val zs: DoubleArray, val along: DoubleArray, val half: DoubleArray, val zones: Array<String>) {
+        /** How much farther out than usual its banks reach at each point (through high land: room to slope up). */
+        var wide: FloatArray? = null
         val size get() = xs.size
         val length get() = along[along.size - 1]
     }
 
     /** What a river is at a column: how far from its middle line, how wide its water is there, how far along it. */
-    class Hit(val river: Int, val point: Int, val dist: Double, val half: Double, val along: Double, val length: Double) {
+    class Hit(val river: Int, val point: Int, val dist: Double, val half: Double, val along: Double, val length: Double, val bank: Double = 0.0) {
         /** In the river's water (not on its banks). */
         val water: Boolean get() = dist < half
     }
@@ -125,7 +127,7 @@ object Rivers {
         val ri = id ushr 24
         val i = id and 0xFFFFFF
         val rv = n.rivers[ri]
-        return Hit(ri, i, d, rv.half[i], rv.along[i], rv.length)
+        return Hit(ri, i, d, rv.half[i], rv.along[i], rv.length, bank(s) + (rv.wide?.get(i) ?: 0f))
     }
 
     /** How far (x, z) is from the middle line of the nearest river (very far when there's none). */
@@ -160,7 +162,8 @@ object Rivers {
             v = W - 1 - ((depth - 1) * k).roundToInt()
         } else {
             if (onRoute) return h
-            if (r.dist >= r.half + bank(s)) return h
+            val bankW = if (s.riverStyle >= 5) r.bank else bank(s)
+            if (r.dist >= r.half + bankW) return h
             if (s.riverStyle >= 4) {
                 // newer valleys: a shore level with the water all along (a block or two wide: anything swimming
                 // walks straight out), then up to the land, steeper where it's high (a valley's side, never a wall)
@@ -168,7 +171,7 @@ object Rivers {
                 val shore = 1.0 + 1.3 * Noise.value(s.seed + 7272, x / 7.0, z / 7.0)
                 v = if (e < shore) W else {
                     val base = 0.7 + 0.6 * Noise.value(s.seed + 7171, x / 11.0, z / 11.0)
-                    val need = (h - W - 1).toDouble() / max(1.0, bank(s) - shore - 0.5)
+                    val need = (h - W - 1).toDouble() / max(1.0, bankW - shore - 0.5)
                     W + 1 + floor((e - shore) * max(base, need)).toInt()
                 }
                 if (v >= h) return h
@@ -548,11 +551,13 @@ object Rivers {
                 }
             }
         }
+        // newest: through high land the banks reach farther out, so they slope up to it rather than stand as a wall
+        if (s.riverStyle >= 5) for (rv in rivers) widen(s, rv)
         // each column near a river: how far from it, and which river point is nearest
         val cols = HashMap<Long, Long>()
         val bank = bank(s)
         for ((ri, rv) in rivers.withIndex()) for (i in 0 until rv.size) {
-            val reach = rv.half[i] + bank
+            val reach = rv.half[i] + bank + (rv.wide?.get(i) ?: 0f)
             val px = rv.xs[i]
             val pz = rv.zs[i]
             for (x in floor(px - reach).toInt()..ceil(px + reach).toInt()) for (z in floor(pz - reach).toInt()..ceil(pz + reach).toInt()) {
@@ -569,6 +574,64 @@ object Rivers {
         val byZone = HashMap<String, ArrayList<Int>>()
         for ((ri, rv) in rivers.withIndex()) for (i in 0 until rv.size step 2) if (rv.half[i] >= 2.0) byZone.getOrPut(rv.zones[i]) { ArrayList() } += (ri shl 24) or i
         return Net(k, rivers, cols, byZone.mapValues { it.value.toIntArray() })
+    }
+
+    /**
+     * How far past the usual banks each point of [rv] needs them to reach so the land beside it slopes down to the
+     * water no steeper than about three blocks in two: in a mountain's habitat only, never closer than a few blocks
+     * to a landmark, a town building or a pond (their ground stays as it is), changing gently along the river.
+     */
+    private fun widen(s: Sanctuary, rv: River) {
+        val bank = bank(s)
+        val n = rv.size
+        val raw = FloatArray(n)
+        val cap = FloatArray(n) { 99f }
+        // what must keep its ground: (x, z, radius)
+        val keep = ArrayList<DoubleArray>()
+        for (zone in s.habitats.keys) { val (ax, az) = ZoneLayout.anchor(s, zone); keep += doubleArrayOf(ax + 0.5, az + 0.5, Landmarks.RADIUS + 4.0) }
+        for ((k, v) in s.landmarks) {
+            if (v == Landmarks.NONE || !TownBuildings.isBuilding(k) || s.staleLandmarks.containsKey(k)) continue
+            val p = BlockPos.of(v)
+            keep += doubleArrayOf(p.x + 0.5, p.z + 0.5, Landmarks.RADIUS + 3.0)
+        }
+        for (p in ZoneLayout.pockets(s)) keep += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + 5.0)
+        var i = 0
+        while (i < n) {
+            var room = 99.0
+            for (kp in keep) {
+                val ddx = rv.xs[i] - kp[0]
+                val ddz = rv.zs[i] - kp[1]
+                room = min(room, max(0.0, sqrt(ddx * ddx + ddz * ddz) - kp[2] - rv.half[i] - bank))
+            }
+            for (j in i until min(n, i + 4)) cap[j] = room.toFloat()
+            if (rv.zones[i] in MOUNTAINS) {
+                val j0 = max(0, i - 4)
+                val j1 = min(n - 1, i + 4)
+                val dx = rv.xs[j1] - rv.xs[j0]
+                val dz = rv.zs[j1] - rv.zs[j0]
+                val len = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6)
+                val nx = -dz / len
+                val nz = dx / len
+                var hMax = W
+                for (side in intArrayOf(-1, 1)) {
+                    var k = bank
+                    while (k <= bank + 24) {
+                        val x = rv.xs[i] + nx * side * (rv.half[i] + k)
+                        val z = rv.zs[i] + nz * side * (rv.half[i] + k)
+                        hMax = max(hMax, BiomeDresser.baseHeight(s, floor(x).toInt(), floor(z).toInt(), asIfAwake = true))
+                        k += 3.0
+                    }
+                }
+                val extra = ((hMax - W - 1) / 1.5 + 2.5 - bank).coerceIn(0.0, 18.0)
+                for (j in i until min(n, i + 4)) raw[j] = extra.toFloat()
+            }
+            i += 4
+        }
+        if (raw.all { it == 0f }) return
+        // (eased along the river: the most over ±12 blocks, then averaged over ±6, never past what kept ground allows)
+        val most = FloatArray(n) { j -> var m = 0f; for (q in max(0, j - 24)..min(n - 1, j + 24)) m = maxOf(m, raw[q]); m }
+        val out = FloatArray(n) { j -> var sum = 0f; var c = 0; for (q in max(0, j - 12)..min(n - 1, j + 12)) { sum += most[q]; c++ }; minOf(sum / c, cap[j]) }
+        rv.wide = out
     }
 
     /**
