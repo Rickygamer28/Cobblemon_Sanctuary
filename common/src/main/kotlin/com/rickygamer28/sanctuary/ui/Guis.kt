@@ -301,7 +301,8 @@ object SanctuaryGuis {
             })
         })
         // the map of the region (worked out once, kept until the region changes)
-        run {
+        // (only for the Region page: it's the biggest part of what's sent)
+        if (page == "biomes") run {
             val m = RegionMap.build(s)
             for (k in m.allKeys) t.put(k, m.get(k)!!.copy())
             val r = s.size.radius

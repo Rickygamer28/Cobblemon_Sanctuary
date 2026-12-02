@@ -1506,32 +1506,18 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         fun flagAt(i: Int, j: Int): Int = if (flags.size == n * n) flags[j * n + i].toInt() and 0xFF else 0
         var hovered = -1
         var hoveredFlags = 0
-        if (map.size == n * n) for (j in 0 until n) for (i in 0 until n) {
+        // the map itself, painted once into a picture (smoothed, shaded) and drawn at the map's size
+        val pic = if (map.size == n * n) RegionMapTexture.get(map, heights, flags, colorOf) else null
+        if (pic != null) {
+            val side = RegionMapTexture.side
+            g.fill(mx0, my0, mx0 + size, my0 + size, 0xFF2E2B25.toInt())
+            g.blit(pic, mx0, my0, size, size, 0f, 0f, side, side, side, side)
+        } else if (map.isEmpty()) g.drawCenteredString(font, "Drawing the map…", mx0 + size / 2, my0 + size / 2 - 4, DIM)
+        if (map.size == n * n && mx in mx0 until mx0 + size && my in my0 until my0 + size) {
+            val i = ((mx - mx0) / cell).toInt().coerceIn(0, n - 1)
+            val j = ((my - my0) / cell).toInt().coerceIn(0, n - 1)
             val v = map[j * n + i].toInt()
-            if (v == 0) continue
-            val f = flagAt(i, j)
-            val hh = heightAt(i, j)
-            var c = when {
-                f and 8 != 0 -> mix(0xFF3F86C8.toInt(), 0x123A6A, (((-hh) - 1) / 16f).coerceIn(0f, 0.7f)) // water, darker where deep
-                v == 1 -> 0xFF8DB86A.toInt()
-                else -> mix(colorOf[v] ?: 0xFFAAAAAA.toInt(), 0x6E9A4E, 0.35f)
-            }
-            if (f and 8 == 0) {
-                // snow on the high tops
-                if (hh > 30 && v != 6) c = mix(c, 0xF4F6FA, ((hh - 30) / 14f).coerceIn(0f, 0.75f))
-                // light from the top left: slopes facing it are brighter, the others darker
-                val slope = (heightAt(i - 1, j - 1) - hh).coerceIn(-8, 8)
-                c = if (slope < 0) mix(c, 0xFFFFFF, (-slope * 0.07f).coerceAtMost(0.35f)) else mix(c, 0x10140C, (slope * 0.09f).coerceAtMost(0.5f))
-                if (f and 1 != 0) c = mix(c, 0xD8B878, 0.75f) // a route
-                if (f and 4 != 0 && (i + j) % 2 == 0) c = mix(c, 0x1A1410, 0.35f) // a cave underneath
-                if (f and 16 != 0) c = 0xFF2A221C.toInt() // a cave mouth
-            }
-            val x0 = mx0 + (i * cell).toInt()
-            val y0 = my0 + (j * cell).toInt()
-            val x1 = mx0 + ((i + 1) * cell).toInt()
-            val y1 = my0 + ((j + 1) * cell).toInt()
-            g.fill(x0, y0, x1, y1, c or 0xFF000000.toInt())
-            if (mx in x0 until x1 && my in y0 until y1) { hovered = v; hoveredFlags = f }
+            if (v != 0) { hovered = v; hoveredFlags = flagAt(i, j) }
         }
         // the town
         val cx = mx0 + size / 2
@@ -1590,6 +1576,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                     Component.literal("${b.count} Pokémon").withColor(SUB),
                 )
                 if (hoveredFlags and 1 != 0) lines += Component.literal("A route").withColor(SUB)
+                if (hoveredFlags and 32 != 0) lines += Component.literal("A river").withColor(SUB)
                 if (hoveredFlags and 4 != 0) lines += Component.literal("Caves underneath").withColor(SUB)
                 if (hoveredFlags and 16 != 0) lines += Component.literal("A cave entrance").withColor(SUB)
                 tooltip = lines

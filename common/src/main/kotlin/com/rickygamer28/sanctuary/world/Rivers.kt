@@ -661,9 +661,17 @@ object Rivers {
             if (span < Math.toRadians(45.0)) continue
             // (newest: kept to the inner part of the valley, nearer the town than the wall; wider only if it must)
             val tries = if (s.riverStyle >= 6) listOf(0.6, 0.78, 1.0) else listOf(1.0)
+            var made = false
             for (outer in tries) {
                 val rv = trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf, prefer, outer)
-                if (rv != null) { rivers += rv; break }
+                if (rv != null) { rivers += rv; made = true; break }
+            }
+            // (newest: and when no way round the ring works, it finds its own way down to the lake from there,
+            // winding as it must: every valley has its two rivers)
+            if (!made && s.riverStyle >= 6) {
+                val why0 = why["river $n"]
+                val rv = wayDown(s, thL + dir * span, span, -dir, n, forbid, maxHalf, prefer)
+                if (rv != null) { rivers += rv; why["river $n"] = "found its own way down (the ring: $why0)" }
             }
         }
         // newer valleys: a stream into every habitat neither river reaches (but the mountains and the volcano), from
@@ -887,6 +895,116 @@ object Rivers {
         }
         xs += cx + cos(theta(last)) * rs[last]
         zs += cz + sin(theta(last)) * rs[last]
+        return finish(s, xs, zs, salt, forbid, maxHalf, rMax)
+    }
+
+    /**
+     * A river from near the start of its stretch of the ring (the volcano's end) to the lake by the cheapest way
+     * over a grid, any way it must wind (not just round the ring): never through the town, past the valley's wall or
+     * through anything kept clear.
+     */
+    private fun wayDown(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double, prefer: Double): River? {
+        val cx = s.center.x + 0.5
+        val cz = s.center.z + 0.5
+        val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
+        val rMax = s.size.radius - 18.0 - 10.0 * scale(s)
+        val G = 4.0
+        // the spring: the first spot along its stretch, nearest the distance it likes, that's free
+        var sx = Double.NaN
+        var sz = Double.NaN
+        run {
+            val steps = 40
+            for (i in 0..steps) {
+                val th = from + dir * span * 0.45 * i / steps
+                val rs = (0..((rMax - rMin) / 4).toInt()).map { rMin + it * 4.0 }.sortedBy { abs(it - prefer) }
+                for (r in rs) {
+                    val x = cx + cos(th) * r
+                    val z = cz + sin(th) * r
+                    if (!forbid.at(x, z) && !inLake(s, x, z)) { sx = x; sz = z; return@run }
+                }
+            }
+        }
+        if (sx.isNaN()) { why["river $salt"] = "no spring"; return null }
+        fun key(i: Int, j: Int) = (i.toLong() shl 32) or (j.toLong() and 0xFFFFFFFFL)
+        fun xOf(i: Int) = sx + i * G
+        fun zOf(j: Int) = sz + j * G
+        val cost = HashMap<Long, Double>()
+        fun cellCost(i: Int, j: Int): Double = cost.getOrPut(key(i, j)) {
+            val x = xOf(i)
+            val z = zOf(j)
+            val r = sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz))
+            when {
+                r < rMin || r > rMax -> INF
+                forbid.at(x, z) && !inLake(s, x, z) -> INF
+                else -> nodeCost(s, x, z, salt) + 0.03 * (r - prefer) * (r - prefer) +
+                    (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0)
+            }
+        }
+        val best = HashMap<Long, Double>()
+        val back = HashMap<Long, Long>()
+        val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
+        val start = key(0, 0)
+        best[start] = 0.0
+        open += 0.0 to start
+        var goal: Long? = null
+        var n = 0
+        val reach = (2 * s.size.radius / G).toInt() + 2
+        while (open.isNotEmpty() && n++ < 150_000) {
+            val (c, k) = open.poll()
+            if (c > (best[k] ?: INF) + 1e-9) continue
+            val i = (k shr 32).toInt()
+            val j = k.toInt()
+            // (there: well out into the lake, clear of what's kept clear there)
+            if (inLake(s, xOf(i), zOf(j)) && !forbid.at(xOf(i), zOf(j)) && (k != start)) {
+                val dx = xOf(i) - (s.habitats["water"]!!.x + 0.5)
+                val dz = zOf(j) - (s.habitats["water"]!!.z + 0.5)
+                if ((-1..1).all { a -> (-1..1).all { b -> inLake(s, xOf(i + a), zOf(j + b)) } } || dx * dx + dz * dz < 400) { goal = k; break }
+            }
+            for (di in -1..1) for (dj in -1..1) {
+                if (di == 0 && dj == 0) continue
+                val ni = i + di
+                val nj = j + dj
+                if (abs(ni) > reach || abs(nj) > reach) continue
+                val cc = cellCost(ni, nj)
+                if (cc >= INF) continue
+                val nk = key(ni, nj)
+                val nc = c + sqrt((di * di + dj * dj).toDouble()) * G * cc
+                if (nc < (best[nk] ?: INF)) { best[nk] = nc; back[nk] = k; open += nc to nk }
+            }
+        }
+        if (goal == null) { why["river $salt"] = "no way down at all (searched $n)"; return null }
+        val cells = ArrayList<DoubleArray>()
+        var cur: Long? = goal
+        while (cur != null) { cells += doubleArrayOf(xOf((cur shr 32).toInt()), zOf(cur.toInt())); cur = back[cur] }
+        cells.reverse()
+        // its corners cut (three rounds), then a point every half block
+        var pts: List<DoubleArray> = cells
+        repeat(3) {
+            if (pts.size < 3) return@repeat
+            val o = ArrayList<DoubleArray>()
+            o += pts.first()
+            for (q in 0 until pts.size - 1) {
+                val a = pts[q]; val b2 = pts[q + 1]
+                o += doubleArrayOf(a[0] * 0.75 + b2[0] * 0.25, a[1] * 0.75 + b2[1] * 0.25)
+                o += doubleArrayOf(a[0] * 0.25 + b2[0] * 0.75, a[1] * 0.25 + b2[1] * 0.75)
+            }
+            o += pts.last()
+            pts = o
+        }
+        val xs = ArrayList<Double>()
+        val zs = ArrayList<Double>()
+        for (q in 0 until pts.size - 1) {
+            val a = pts[q]; val b2 = pts[q + 1]
+            val len = sqrt((b2[0] - a[0]) * (b2[0] - a[0]) + (b2[1] - a[1]) * (b2[1] - a[1]))
+            val steps = max(1, (len / 0.5).toInt())
+            for (t in 0 until steps) { xs += a[0] + (b2[0] - a[0]) * t / steps; zs += a[1] + (b2[1] - a[1]) * t / steps }
+        }
+        xs += pts.last()[0]; zs += pts.last()[1]
+        return finish(s, xs, zs, salt, forbid, maxHalf, rMax)
+    }
+
+    /** A river's line made a river: its loops, its end in the lake, its width from spring to mouth. */
+    private fun finish(s: Sanctuary, xs: ArrayList<Double>, zs: ArrayList<Double>, salt: Int, forbid: Forbid, maxHalf: Double, rMax: Double): River? {
         // newest: swung from side to side in long, uneven loops, the way a river wanders over its plain
         if (s.riverStyle >= 6) {
             val (mx, mz) = meander(s, xs.toDoubleArray(), zs.toDoubleArray(), salt, forbid, 11.0 * scale(s), 80.0 * sqrt(scale(s)), rMax + 6)

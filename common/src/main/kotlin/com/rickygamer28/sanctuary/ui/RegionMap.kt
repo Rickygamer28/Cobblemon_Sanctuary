@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import java.util.UUID
+import kotlin.math.max
 
 /**
  * The map on the Region page: for each cell of an [N]×[N] grid over the valley, which area it is (a pocket shows
@@ -18,12 +19,13 @@ import java.util.UUID
  * Worked out once and kept until the region changes.
  */
 object RegionMap {
-    const val N = 80
+    const val N = 128
     const val ROUTE = 1
     const val POCKET = 2
     const val CAVE = 4
     const val WATER = 8
     const val MOUTH = 16
+    const val RIVER = 32
 
     private class Cached(val key: Long, val tag: CompoundTag)
     private val cache = HashMap<UUID, Cached>()
@@ -64,7 +66,10 @@ object RegionMap {
             val h = BiomeDresser.targetHeight(s, x, z, ZoneLayout.HABITATS)
             heights[c] = (h - g + 40).coerceIn(0, 255).toByte()
             if (h < BiomeDresser.WATER_Y || BiomeDresser.pondLevel(s, x, z) != null) f = f or WATER
-            if (hit.zone in s.unlocked && hit.dist > s.size.hubRadius - 4 && BiomeDresser.routeDistance(s, x, z) < 3.5) f = f or ROUTE
+            // (a cell is a few blocks across: a route or a stream through any of it shows, so their lines join up)
+            val cellW = 2.0 * r / N
+            if (hit.zone in s.unlocked && hit.dist > s.size.hubRadius - 4 && BiomeDresser.routeDistance(s, x, z) < max(3.5, cellW * 0.55)) f = f or ROUTE
+            com.rickygamer28.sanctuary.world.Rivers.at(s, x, z)?.let { rv -> if (rv.dist < rv.half + cellW * 0.45) f = f or RIVER or WATER }
             Caves.at(s, x, z)?.let { f = f or (if (it.mouth) MOUTH else CAVE) }
             flags[c] = f.toByte()
         }
