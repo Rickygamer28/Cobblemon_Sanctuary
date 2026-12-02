@@ -85,6 +85,14 @@ object BiomeDresser {
                 it.value().place(level, level.chunkSource.generator, random, surface.above())
             }
         }
+        // (a tree beside a cave's way in: its leaves kept out of the way through, where Pokémon walk)
+        for (dx in -4..4) for (dz in -4..4) {
+            val spot = Caves.at(s, surface.x + dx, surface.z + dz) ?: continue
+            for (y in spot.floor..spot.floor + 3) {
+                val p = BlockPos(surface.x + dx, y, surface.z + dz)
+                if (level.getBlockState(p).`is`(net.minecraft.tags.BlockTags.LEAVES)) level.setBlock(p, b(Blocks.AIR), 2)
+            }
+        }
         // a swamp oak's vines don't hang down over the water (they'd trail in the pond)
         if (key == TreeFeatures.SWAMP_OAK) for (dx in -5..5) for (dz in -5..5) {
             var y = surface.y + 14

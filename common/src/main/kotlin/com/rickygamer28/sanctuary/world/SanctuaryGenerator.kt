@@ -343,6 +343,9 @@ object SanctuaryGenerator {
             if (!atLandmark && !inDen && !upgraded && strandedWater(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); s.wipe.set(idx); Trace.rebuild("water where land should be", x, z); s.generationDirty = true; continue }
             // (a crown left without its trunk by a piece's footprint is still taken away: the pieces' own leaves stay)
             if (upgraded && !atLandmark) orphanLeaves(level, s, x, z)
+            // (by a landmark: only a bit of a mushroom's cap left in the air, as when the landmark moved and took the
+            // middle of a toadstool with it)
+            if (atLandmark || upgraded) floatingBits(level, s, x, z, onlyMushrooms = true)
             if (atLandmark || upgraded) continue
             looseBlocks(level, x, z)
             floatingBits(level, s, x, z)
@@ -630,7 +633,7 @@ object SanctuaryGenerator {
     /** Blocks this repair pass already found joined to the ground (a tree's canopy is traced once, not per column). */
     private val grounded = HashMap<UUID, HashSet<Long>>()
 
-    private fun floatingBits(level: ServerLevel, s: Sanctuary, x: Int, z: Int) {
+    private fun floatingBits(level: ServerLevel, s: Sanctuary, x: Int, z: Int, onlyMushrooms: Boolean = false) {
         val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
         var y = top
         val bottom = maxOf(level.minBuildHeight + 1, top - 100)
@@ -652,10 +655,12 @@ object SanctuaryGenerator {
             checked++
             if (isHugeMushroom(st)) {
                 val shroom = unheldMushroom(level, p) ?: continue
+                if (shroom.any { HabitatUpgrades.isPiece(s, it) }) continue
                 Trace.note(x, z, "floating mushroom of ${shroom.size} blocks removed")
                 for (q in shroom.sortedByDescending { it.y }) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
                 return
             }
+            if (onlyMushrooms) continue
             val lump = lumpAround(level, p, 3000, known) ?: continue
             val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
             // top down, so nothing drops or pops off as items
