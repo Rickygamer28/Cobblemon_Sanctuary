@@ -327,6 +327,11 @@ object SelfTest {
             log("alpha mark after a restart, kept by the sanctuary: ${pk.activeMark?.identifier} (eyes: ${pk.aspects.contains("alpha_eyes")})")
             s.residents.remove(pk.uuid)
         }.onFailure { log("alpha mark round trip: couldn't test (${it})") }
+        // a form from a play-fight, found in a party: put back at once
+        runCatching {
+            val pk = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName("charizard")!!.create(50)
+            log("play-fight form found in a party: ${com.rickygamer28.sanctuary.life.MegaCompat.selfTest(pk)}")
+        }.onFailure { log("play-fight form found in a party: couldn't test ($it)") }
         // structures: none in the valley, and the guard did its job
         var starts = 0
         var chunks = 0

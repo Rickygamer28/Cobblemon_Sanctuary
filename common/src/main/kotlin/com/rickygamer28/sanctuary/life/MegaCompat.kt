@@ -411,6 +411,17 @@ object MegaCompat {
         putBack(pokemon, entity, a?.revert ?: saved.split('\n'))
     }
 
+    /** For the self-test: a Pokémon changed as a play-fight would (an aspect added), then found in a party: is it put back? */
+    fun selfTest(pokemon: Pokemon): String {
+        val before = pokemon.aspects.toSet()
+        applyTo(pokemon, null, listOf(ADD + "mega"))
+        val changed = pokemon.aspects.toSet()
+        pokemon.persistentData.putString(SAVED_REVERT, listOf(REMOVE + "mega", FORCED + pokemon.forcedAspects.filter { it != "mega" }.joinToString(",")).joinToString("\n"))
+        pokemon.persistentData.putString(SAVED_FORM, pokemon.form.name)
+        revertNow(pokemon)
+        return "changed ${changed != before} (${changed - before}), back ${pokemon.aspects.toSet() == before}, saved left ${pokemon.persistentData.contains(SAVED_REVERT)}, battles watched $battleHooked"
+    }
+
     private var battleHooked = false
 
     /** A battle starting: any of its Pokémon the sanctuary changed goes back first, so Mega Showdown sees it as it really is. */
