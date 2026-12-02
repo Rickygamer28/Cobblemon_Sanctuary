@@ -262,6 +262,8 @@ object SelfTest {
                     for (px in 0 until k) for (py in 0 until k) pic.setRGB((a + 24) * k + px, yy * k + py, if (px == 0 || py == 0) (col shr 1) and 0x7F7F7F else col)
                 }
                 javax.imageio.ImageIO.write(pic, "png", File("selftest-bridge-$name-${c.route}-${c.index}.png"))
+                // and from above at a slant (how it meets the path on both banks)
+                runCatching { Showcase.render(level, c.x, c.z, 22, BiomeDresser.WATER_Y - 6, BiomeDresser.WATER_Y + 22, "selftest-bridge3d-$name-${c.route}-${c.index}.png", "${c.key} $name") }
             }
             // each route where it passes a cave mouth, from the side along it (its middle line and behind)
             for (zone in s.habitats.keys.filter { it in s.unlocked }) {
