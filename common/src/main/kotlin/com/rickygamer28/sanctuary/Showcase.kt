@@ -104,7 +104,7 @@ object Showcase {
                         if (com.rickygamer28.sanctuary.world.BiomeDresser.routeDistance(s, x, z) < 4.0) { last = Int.MIN_VALUE; shoreSeen = true; continue }
                         val h = th(x, z)
                         if (!shoreSeen && h >= W) { shoreSeen = true; shores++; if (h == W) flush++ }
-                        if (last != Int.MIN_VALUE && h - last > maxStep && last >= W - 1) { maxStep = h - last; where = "($x, $z) ${r.zones.getOrNull(j)}" }
+                        if (last != Int.MIN_VALUE && h - last > maxStep && last >= W - 1) { maxStep = h - last; where = "($x, $z) ${r.zones.getOrNull(j)} [$last->$h, k $k of half ${"%.1f".format(r.half[j])} bank ${com.rickygamer28.sanctuary.world.Rivers.at(s, x, z)?.let { "%.1f".format(it.bank) }} wide ${r.wide?.get(j)} cave ${com.rickygamer28.sanctuary.world.Caves.at(s, x, z)?.let { "${it.floor}..${it.ceil}${if (it.mouth) " mouth" else ""}" }} landmark ${com.rickygamer28.sanctuary.world.Landmarks.near(s, x, z)}]" }
                         if (last != Int.MIN_VALUE && last >= W - 1 && h - last > 3) big++
                         last = h
                     }
