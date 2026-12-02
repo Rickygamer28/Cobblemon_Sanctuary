@@ -427,7 +427,7 @@ object Rivers {
                     val hz = ZoneLayout.locate(s, floor(nx).toInt(), floor(nz).toInt())?.zone
                     when {
                         !near && forbid.at(nx, nz) -> INF
-                        hz == null || hz in MOUNTAINS && !near -> INF
+                        hz == null || hz in MOUNTAINS && hz != zone && !near -> INF
                         else -> nodeCost(s, nx, nz, 77) + (if (hz != zone && hz != "water") 3.0 else 0.0) +
                             (if (BiomeDresser.routeAt(s, floor(nx).toInt(), floor(nz).toInt(), all = true)?.let { it.dist < 6 } == true) 6.0 else 0.0)
                     }
@@ -523,7 +523,8 @@ object Rivers {
             // (a few rounds: a habitat far from any water gets its stream once its neighbour has one to run into)
             repeat(3) {
                 for (zone in s.habitats.keys.sorted()) {
-                    if (zone in MOUNTAINS || zone == "water") continue
+                    // (the snow gets one too: the meltwater off its peaks)
+                    if (zone in MOUNTAINS && zone != "ice" || zone == "water") continue
                     if (rivers.any { rv -> rv.zones.count { it == zone } >= 30 }) continue
                     tributary(s, zone, rivers.size, rivers, forbid)?.let { rivers += it; why.remove("stream $zone") }
                 }
