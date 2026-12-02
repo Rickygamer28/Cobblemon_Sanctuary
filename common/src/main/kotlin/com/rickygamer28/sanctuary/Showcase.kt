@@ -68,9 +68,51 @@ object Showcase {
                     for ((k, v) in com.rickygamer28.sanctuary.world.Rivers.why) log("   style $style $k: $v")
                     com.rickygamer28.sanctuary.world.Rivers.why.clear()
                     log("   style $style: ${rv.size} rivers, ${covered.size} habitats; none in: ${(s.habitats.keys - covered).sorted()}")
+                    if (seed in seeds.take(4) && size != com.rickygamer28.sanctuary.data.SanctuarySize.MEDIUM) walls(s, rv, style)
                 }
                 if (size == com.rickygamer28.sanctuary.data.SanctuarySize.HUGE && seed in seeds.take(4)) planPicture(s, "selftest-show-rivers-$size-$seed.png")
             }
+    }
+
+    /**
+     * The ground beside each river, out across its banks: the biggest step up from one block to the next (a wall,
+     * if it's big), how many steps over 3, and how much of the shore is level with the water (to walk out of it).
+     */
+    private fun walls(s: com.rickygamer28.sanctuary.data.Sanctuary, rv: List<com.rickygamer28.sanctuary.world.Rivers.River>, style: Int) {
+        val W = com.rickygamer28.sanctuary.world.BiomeDresser.WATER_Y
+        fun th(x: Int, z: Int) = com.rickygamer28.sanctuary.world.BiomeDresser.targetHeight(s, x, z, com.rickygamer28.sanctuary.world.ZoneLayout.HABITATS)
+        for ((i, r) in rv.withIndex()) {
+            var maxStep = 0
+            var where = ""
+            var big = 0
+            var flush = 0
+            var shores = 0
+            var j = 8
+            while (j < r.xs.size - 8) {
+                val dx = r.xs[j + 4] - r.xs[j - 4]
+                val dz = r.zs[j + 4] - r.zs[j - 4]
+                val len = kotlin.math.hypot(dx, dz).coerceAtLeast(1e-6)
+                val nx = -dz / len
+                val nz = dx / len
+                for (side in listOf(-1, 1)) {
+                    var last = Int.MIN_VALUE
+                    var shoreSeen = false
+                    for (k in 0..(r.half[j] + 18).toInt()) {
+                        val x = kotlin.math.floor(r.xs[j] + nx * side * k).toInt()
+                        val z = kotlin.math.floor(r.zs[j] + nz * side * k).toInt()
+                        if (kotlin.math.hypot(x - s.center.x.toDouble(), z - s.center.z.toDouble()) > s.size.radius - 6) break
+                        if (com.rickygamer28.sanctuary.world.BiomeDresser.routeDistance(s, x, z) < 4.0) { last = Int.MIN_VALUE; shoreSeen = true; continue }
+                        val h = th(x, z)
+                        if (!shoreSeen && h >= W) { shoreSeen = true; shores++; if (h == W) flush++ }
+                        if (last != Int.MIN_VALUE && h - last > maxStep && last >= W - 1) { maxStep = h - last; where = "($x, $z) ${r.zones.getOrNull(j)}" }
+                        if (last != Int.MIN_VALUE && last >= W - 1 && h - last > 3) big++
+                        last = h
+                    }
+                }
+                j += 8
+            }
+            log("   style $style river $i banks: biggest step $maxStep at $where, steps over 3: $big, shore level with the water ${if (shores == 0) "-" else "${flush * 100 / shores}%"}")
+        }
     }
 
     private fun planPicture(s: com.rickygamer28.sanctuary.data.Sanctuary, file: String) {
