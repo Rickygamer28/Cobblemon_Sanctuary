@@ -5,6 +5,7 @@ import com.rickygamer28.sanctuary.data.Sanctuary
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.util.RandomSource
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -47,6 +48,8 @@ object Rivers {
     class River(val xs: DoubleArray, val zs: DoubleArray, val along: DoubleArray, val half: DoubleArray, val zones: Array<String>) {
         /** How much farther out than usual its banks reach at each point (through high land: room to slope up). */
         var wide: FloatArray? = null
+        /** How sharply it bends at each point (1 / radius; + one way, - the other), for its inner and outer banks. */
+        var curv: FloatArray? = null
         val size get() = xs.size
         val length get() = along[along.size - 1]
     }
@@ -158,7 +161,12 @@ object Rivers {
         if (r.dist < r.half) {
             // (newer valleys: deeper, so bigger swimmers get through: five blocks down the middle of a big one)
             val depth = if (s.riverStyle >= 3) (2 + r.half * 0.55).roundToInt().coerceIn(2, 5) else if (r.half >= 2.6) 3 else 2
-            val k = BiomeDresser.smoothstep(1 - r.dist / r.half)
+            var k = BiomeDresser.smoothstep(1 - r.dist / r.half)
+            // (newest: across a bend, shelving up to a sandbar on the inside, deep right up to the outer bank)
+            val side = bendSide(s, r, x, z)
+            val t = r.dist / r.half
+            if (side > 0) k *= 1 - 0.8 * side * t
+            else if (side < 0) k = max(k, BiomeDresser.smoothstep(1 - t * 0.55) * -side)
             v = W - 1 - ((depth - 1) * k).roundToInt()
         } else {
             if (onRoute) return h
@@ -168,7 +176,10 @@ object Rivers {
                 // newer valleys: a shore level with the water all along (a block or two wide: anything swimming
                 // walks straight out), then up to the land, steeper where it's high (a valley's side, never a wall)
                 val e = r.dist - r.half
-                val shore = 1.0 + 1.3 * Noise.value(s.seed + 7272, x / 7.0, z / 7.0)
+                var shore = 1.0 + 1.3 * Noise.value(s.seed + 7272, x / 7.0, z / 7.0)
+                // (newest: wide and flat inside a bend, narrow outside it, but always some to walk out onto)
+                val side = bendSide(s, r, x, z)
+                shore = if (side > 0) shore + 3.5 * side else max(1.0, shore + 1.2 * side)
                 v = if (e < shore) W else {
                     val base = 0.7 + 0.6 * Noise.value(s.seed + 7171, x / 11.0, z / 11.0)
                     val need = (h - W - 1).toDouble() / max(1.0, bankW - shore - 0.5)
@@ -487,6 +498,10 @@ object Rivers {
         }
         xs += pts.last()[0]; zs += pts.last()[1]
         if (xs.size < 40) { why["stream $zone"] = "too short"; return null }
+        if (s.riverStyle >= 6) {
+            val (mx, mz) = meander(s, xs.toDoubleArray(), zs.toDoubleArray(), 50 + index, forbid, 4.5 * scale(s), 42.0 * sqrt(scale(s)), s.size.radius - 14.0)
+            xs.clear(); zs.clear(); xs.addAll(mx.toList()); zs.addAll(mz.toList())
+        }
         val along = DoubleArray(xs.size)
         for (q in 1 until xs.size) along[q] = along[q - 1] + sqrt((xs[q] - xs[q - 1]).pow(2) + (zs[q] - zs[q - 1]).pow(2))
         val top = min(2.6, maxHalf(s) - 1.0)
@@ -494,6 +509,113 @@ object Rivers {
         val zones = Array(xs.size) { q -> ZoneLayout.locate(s, floor(xs[q]).toInt(), floor(zs[q]).toInt())?.zone ?: zone }
         why["stream $zone"] = "${along.last().toInt()} long, to ${zones.last()}"
         return River(xs.toDoubleArray(), zs.toDoubleArray(), along, half, zones)
+    }
+
+    /**
+     * A line swung from side to side in loops: each a wave of about [wave] blocks (some longer, some shorter) and up
+     * to [amp] blocks out, growing from nothing at its ends; straight where it crosses a route (its bridge goes
+     * square across), and pulled back towards the line wherever a loop would run into something kept clear or past
+     * [rLimit] from the middle. Points every half block.
+     */
+    private fun meander(s: Sanctuary, xs: DoubleArray, zs: DoubleArray, salt: Int, forbid: Forbid, amp: Double, wave: Double, rLimit: Double): Pair<DoubleArray, DoubleArray> {
+        val n = xs.size
+        if (n < 40) return xs to zs
+        val cx = s.center.x + 0.5
+        val cz = s.center.z + 0.5
+        val along = DoubleArray(n)
+        for (i in 1 until n) along[i] = along[i - 1] + sqrt((xs[i] - xs[i - 1]).pow(2) + (zs[i] - zs[i - 1]).pow(2))
+        val len = along[n - 1]
+        val nx = DoubleArray(n)
+        val nz = DoubleArray(n)
+        for (i in 0 until n) {
+            val a = max(0, i - 8)
+            val b = min(n - 1, i + 8)
+            val dx = xs[b] - xs[a]
+            val dz = zs[b] - zs[a]
+            val l = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6)
+            nx[i] = -dz / l
+            nz[i] = dx / l
+        }
+        val off = DoubleArray(n)
+        var phase = Noise.hash(s.seed + 911 + salt * 7L, 3, 5) * 2 * PI
+        for (i in 0 until n) {
+            if (i > 0) {
+                val lam = wave * (0.7 + 0.6 * Noise.value(s.seed + 6363 + salt, along[i] / 150.0, 0.5))
+                phase += 2 * PI * (along[i] - along[i - 1]) / lam
+            }
+            val a = amp * (0.45 + 0.55 * Noise.value(s.seed + 6464 + salt, along[i] / 110.0, 0.5))
+            val env = BiomeDresser.smoothstep(along[i] / 30.0) * BiomeDresser.smoothstep((len - along[i]) / 35.0)
+            val rd = BiomeDresser.routeAt(s, floor(xs[i]).toInt(), floor(zs[i]).toInt(), all = true)?.dist ?: 99.0
+            val calm = BiomeDresser.smoothstep((rd - 6.0) / 22.0)
+            off[i] = a * env * calm * sin(phase)
+        }
+        // (pulled back where a loop would run into what's kept clear)
+        val scale = DoubleArray(n) { 1.0 }
+        fun px(i: Int) = xs[i] + nx[i] * off[i] * scale[i]
+        fun pz(i: Int) = zs[i] + nz[i] * off[i] * scale[i]
+        fun bad(i: Int): Boolean {
+            if (abs(off[i] * scale[i]) < 0.5) return false
+            val x = px(i)
+            val z = pz(i)
+            return forbid.at(x, z) || sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)) > rLimit
+        }
+        repeat(5) {
+            val hits = (0 until n step 2).filter { bad(it) }
+            if (hits.isEmpty()) return@repeat
+            for (i in hits) for (j in max(0, i - 70)..min(n - 1, i + 70)) {
+                val d = abs(j - i)
+                scale[j] = min(scale[j], BiomeDresser.smoothstep((d - 16) / 54.0))
+            }
+        }
+        for (i in 0 until n) if (bad(i)) scale[i] = 0.0
+        // a point every half block along the swung line
+        val ox = ArrayList<Double>(n * 2)
+        val oz = ArrayList<Double>(n * 2)
+        ox += px(0); oz += pz(0)
+        var carry = 0.0
+        for (i in 1 until n) {
+            val x0 = px(i - 1); val z0 = pz(i - 1)
+            val x1 = px(i); val z1 = pz(i)
+            val l = sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0))
+            var t = 0.5 - carry
+            while (t <= l) { ox += x0 + (x1 - x0) * t / l; oz += z0 + (z1 - z0) * t / l; t += 0.5 }
+            carry = l - (t - 0.5)
+        }
+        if (ox.size < 2 || abs(ox.last() - px(n - 1)) + abs(oz.last() - pz(n - 1)) > 0.01) { ox += px(n - 1); oz += pz(n - 1) }
+        return ox.toDoubleArray() to oz.toDoubleArray()
+    }
+
+    /** How sharply a river bends along it (eased over a few blocks), for [River.curv]. */
+    private fun bends(rv: River) {
+        val n = rv.size
+        val raw = FloatArray(n)
+        for (i in 6 until n - 6) {
+            val t1 = atan2(rv.zs[i] - rv.zs[i - 6], rv.xs[i] - rv.xs[i - 6])
+            val t2 = atan2(rv.zs[i + 6] - rv.zs[i], rv.xs[i + 6] - rv.xs[i])
+            var d = t2 - t1
+            while (d > PI) d -= 2 * PI
+            while (d < -PI) d += 2 * PI
+            raw[i] = (d / ((rv.along[i + 6] - rv.along[i - 6]) * 0.5).coerceAtLeast(0.5)).toFloat()
+        }
+        rv.curv = FloatArray(n) { i -> var sum = 0f; var c = 0; for (q in max(0, i - 10)..min(n - 1, i + 10)) { sum += raw[q]; c++ }; sum / c }
+    }
+
+    /**
+     * Which bank of its bend (x, z) is on: up to 1 on the inside (where the river drops its sand: a shallow bar and a
+     * wide flat shore), down to -1 on the outside (where it cuts in: deep water close to the bank); 0 on a straight.
+     */
+    fun bendSide(s: Sanctuary, r: Hit, x: Int, z: Int): Double {
+        if (s.riverStyle < 6) return 0.0
+        val rv = rivers(s).getOrNull(r.river) ?: return 0.0
+        val k = rv.curv?.getOrNull(r.point) ?: return 0.0
+        val i = r.point
+        val a = max(0, i - 2)
+        val b = min(rv.size - 1, i + 2)
+        val tx = rv.xs[b] - rv.xs[a]
+        val tz = rv.zs[b] - rv.zs[a]
+        val cross = tx * (z + 0.5 - rv.zs[i]) - tz * (x + 0.5 - rv.xs[i])
+        val strength = min(1.0, abs(k) * 26.0)
+        return if (cross * k > 0) strength else -strength
     }
 
     /** What it costs a river to run through (x, z): hills it must cut through cost the most. */
@@ -522,7 +644,7 @@ object Rivers {
         // habitats, and their routes cross it between the town and their landmark)
         val anchors = s.habitats.keys.map { ZoneLayout.anchor(s, it) }.map { (ax, az) -> sqrt((ax + 0.5 - cx) * (ax + 0.5 - cx) + (az + 0.5 - cz) * (az + 0.5 - cz)) }
         val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
-        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * 0.62
+        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * (if (s.riverStyle >= 6) 0.42 else 0.62)
         val rivers = ArrayList<River>()
         for ((n, dir) in listOf(1, -1).withIndex()) {
             // from the lake round to a little short of the volcano (or at most most of the way round)
@@ -537,7 +659,12 @@ object Rivers {
                 span = min(span, df - atan2(fire.along, fd) - Math.toRadians(6.0))
             }
             if (span < Math.toRadians(45.0)) continue
-            trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf, prefer)?.let { rivers += it }
+            // (newest: kept to the inner part of the valley, nearer the town than the wall; wider only if it must)
+            val tries = if (s.riverStyle >= 6) listOf(0.6, 0.78, 1.0) else listOf(1.0)
+            for (outer in tries) {
+                val rv = trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf, prefer, outer)
+                if (rv != null) { rivers += rv; break }
+            }
         }
         // newer valleys: a stream into every habitat neither river reaches (but the mountains and the volcano), from
         // a spring in it down to the nearest river or the lake
@@ -553,6 +680,8 @@ object Rivers {
         }
         // newest: through high land the banks reach farther out, so they slope up to it rather than stand as a wall
         if (s.riverStyle >= 5) for (rv in rivers) widen(s, rv)
+        // newest: how each bends, for a deep outer bank and a shallow sandy inner one
+        if (s.riverStyle >= 6) for (rv in rivers) bends(rv)
         // each column near a river: how far from it, and which river point is nearest
         val cols = HashMap<Long, Long>()
         val bank = bank(s)
@@ -638,11 +767,12 @@ object Rivers {
      * The cheapest way from [from] (the spring's side of the ring) round [span] radians in direction [dir] to the lake,
      * on a grid of steps along the ring and distances from the middle (it may move in or out a little each step).
      */
-    private fun trace(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double, prefer: Double): River? {
+    private fun trace(s: Sanctuary, from: Double, span: Double, dir: Int, salt: Int, forbid: Forbid, maxHalf: Double, prefer: Double, outer: Double = 1.0): River? {
         val cx = s.center.x + 0.5
         val cz = s.center.z + 0.5
         val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
-        val rMax = s.size.radius - 18.0 - 10.0 * scale(s)
+        val rFull = s.size.radius - 18.0 - 10.0 * scale(s)
+        val rMax = rMin + (rFull - rMin) * outer
         if (rMax - rMin < 24) { why["river $salt"] = "valley too small"; return null }
         val rMid = (rMin + rMax) / 2
         val m = ((rMax - rMin) / DR).toInt() + 1
@@ -663,7 +793,7 @@ object Rivers {
                 cost[i][j] = when {
                     forbid.at(x, z) -> INF
                     i == n - 1 && !inLake(s, x, z) -> INF // it ends in the lake
-                    else -> nodeCost(s, x, z, salt) + (if (s.riverStyle >= 2) 0.03 else 0.01) * (r - prefer) * (r - prefer) +
+                    else -> nodeCost(s, x, z, salt) + (if (s.riverStyle >= 2) 0.03 else 0.01) * (r - min(prefer, rMax - 8)) * (r - min(prefer, rMax - 8)) +
                         // (across a route, not along it: every route, the sleeping habitats' too, so it never moves)
                         (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0)
                 }
@@ -757,6 +887,11 @@ object Rivers {
         }
         xs += cx + cos(theta(last)) * rs[last]
         zs += cz + sin(theta(last)) * rs[last]
+        // newest: swung from side to side in long, uneven loops, the way a river wanders over its plain
+        if (s.riverStyle >= 6) {
+            val (mx, mz) = meander(s, xs.toDoubleArray(), zs.toDoubleArray(), salt, forbid, 11.0 * scale(s), 80.0 * sqrt(scale(s)), rMax + 6)
+            xs.clear(); zs.clear(); xs.addAll(mx.toList()); zs.addAll(mz.toList())
+        }
         // it ends a few blocks out into the lake, where it first reaches it
         var end = xs.size
         for (i in xs.indices) {
@@ -773,7 +908,9 @@ object Rivers {
         // narrow at the spring, a proper river by a third of the way, a little wider again where it meets the lake
         val half = DoubleArray(end) { i ->
             val grow = BiomeDresser.smoothstep(along[i] / min(len * 0.3, 90.0))
-            val wobble = (Noise.value(s.seed + 5151 + salt, along[i] / 30.0, 0.5) - 0.5) * 0.8 * grow
+            // (newest: its width keeps changing, wider pools and narrower runs)
+            val wobble = if (s.riverStyle >= 6) ((Noise.value(s.seed + 5151 + salt, along[i] / 26.0, 0.5) - 0.5) * 1.6 + (Noise.value(s.seed + 5252 + salt, along[i] / 9.0, 0.5) - 0.5) * 0.5) * grow
+                else (Noise.value(s.seed + 5151 + salt, along[i] / 30.0, 0.5) - 0.5) * 0.8 * grow
             val mouth = BiomeDresser.smoothstep((14 - (len - along[i])) / 14.0) * 0.8
             (1.5 + (maxHalf - 1.5) * grow + wobble + mouth).coerceIn(1.5, maxHalf + 0.8)
         }

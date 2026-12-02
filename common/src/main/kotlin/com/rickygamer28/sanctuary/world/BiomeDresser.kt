@@ -1515,7 +1515,7 @@ object BiomeDresser {
         }
         // a river: its bed and water, and a strip of its own ground along the water's edge
         Rivers.at(s, x, z)?.let { rv ->
-            if (rv.water || (rv.dist < rv.half + 2.5 && target <= WATER_Y + 1)) {
+            if (rv.water || (rv.dist < rv.half + 2.5 + 3.5 * max(0.0, Rivers.bendSide(s, rv, x, z)) && target <= WATER_Y + 1)) {
                 if (phase != Phase.EXTRAS) river(ctx, zone, rv)
                 return true
             }
