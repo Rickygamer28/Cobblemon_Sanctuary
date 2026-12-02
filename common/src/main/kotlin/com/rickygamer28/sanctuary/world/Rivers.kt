@@ -578,7 +578,7 @@ object Rivers {
 
     /**
      * How far past the usual banks each point of [rv] needs them to reach so the land beside it slopes down to the
-     * water no steeper than about three blocks in two: in a mountain's habitat only, never closer than a few blocks
+     * water no steeper than about three blocks in two (high land only: the lake's shore aside), never closer than a few blocks
      * to a landmark, a town building or a pond (their ground stays as it is), changing gently along the river.
      */
     private fun widen(s: Sanctuary, rv: River) {
@@ -604,7 +604,7 @@ object Rivers {
                 room = min(room, max(0.0, sqrt(ddx * ddx + ddz * ddz) - kp[2] - rv.half[i] - bank))
             }
             for (j in i until min(n, i + 4)) cap[j] = room.toFloat()
-            if (rv.zones[i] in MOUNTAINS) {
+            if (rv.zones[i] != "water") {
                 val j0 = max(0, i - 4)
                 val j1 = min(n - 1, i + 4)
                 val dx = rv.xs[j1] - rv.xs[j0]
