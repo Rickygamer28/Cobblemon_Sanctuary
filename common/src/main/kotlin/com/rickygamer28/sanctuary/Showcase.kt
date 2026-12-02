@@ -55,7 +55,7 @@ object Showcase {
                 val s = SelfTest.planFor(size, seed, slot++)
                 val around = s.habitats.entries.sortedBy { Math.floorMod((it.value.angle * 1000).toLong(), (2 * Math.PI * 1000).toLong()) }.joinToString(">") { it.key }
                 log("$size seed $seed: around: $around")
-                for (style in listOf(2, 3)) {
+                for (style in listOf(3, 4)) {
                     s.riverStyle = style
                     val rv = com.rickygamer28.sanctuary.world.Rivers.rivers(s)
                     val covered = HashSet<String>()

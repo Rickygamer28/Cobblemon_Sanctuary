@@ -1697,6 +1697,28 @@ object BiomeDresser {
         return best
     }
 
+    /**
+     * Where column (x, z) lies by the route to [zone]: how far along it (from the valley's middle) and how far off
+     * its middle line, one side + and the other - (measured the way [routeAt] measures it), or null if it has none.
+     */
+    fun routeCoords(s: Sanctuary, zone: String, x: Int, z: Int): DoubleArray? {
+        val hb = s.habitats[zone] ?: return null
+        val l = routeLine(s, zone, hb)
+        val px = (x - s.center.x).toDouble()
+        val pz = (z - s.center.z).toDouble()
+        val along = px * l.ux + pz * l.uz
+        val side = px * l.uz - pz * l.ux
+        return doubleArrayOf(along, side - bend(s, l, along))
+    }
+
+    /** The middle of the route to [zone] at [along] it (x, z), or null. */
+    fun routeCentre(s: Sanctuary, zone: String, along: Double): DoubleArray? {
+        val hb = s.habitats[zone] ?: return null
+        val l = routeLine(s, zone, hb)
+        val b0 = bend(s, l, along)
+        return doubleArrayOf(s.center.x + l.ux * along + l.uz * b0, s.center.z + l.uz * along - l.ux * b0)
+    }
+
     /** A point along a route: where it is, which way the route runs there, and how far out from the middle. */
     class RoutePoint(val x: Double, val z: Double, val dx: Double, val dz: Double, val along: Double)
 

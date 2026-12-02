@@ -56,7 +56,7 @@ object Rivers {
     }
 
     /** Where a route crosses a river (where a bridge goes): its middle column, and the way the route runs there. */
-    class Crossing(val route: String, val index: Int, val x: Int, val z: Int, val axis: Direction) {
+    class Crossing(val route: String, val index: Int, val x: Int, val z: Int, val axis: Direction, val along: Double = 0.0) {
         val key get() = "b:$route:$index"
     }
 
@@ -161,6 +161,20 @@ object Rivers {
         } else {
             if (onRoute) return h
             if (r.dist >= r.half + bank(s)) return h
+            if (s.riverStyle >= 4) {
+                // newer valleys: a shore level with the water all along (a block or two wide: anything swimming
+                // walks straight out), then up to the land, steeper where it's high (a valley's side, never a wall)
+                val e = r.dist - r.half
+                val shore = 1.0 + 1.3 * Noise.value(s.seed + 7272, x / 7.0, z / 7.0)
+                v = if (e < shore) W else {
+                    val base = 0.7 + 0.6 * Noise.value(s.seed + 7171, x / 11.0, z / 11.0)
+                    val need = (h - W - 1).toDouble() / max(1.0, bank(s) - shore - 0.5)
+                    W + 1 + floor((e - shore) * max(base, need)).toInt()
+                }
+                if (v >= h) return h
+                Caves.at(s, x, z)?.let { c -> v = if (c.mouth) h else max(v, min(h, c.ceil + 4)) }
+                return v
+            }
             val slope = 0.7 + 0.6 * Noise.value(s.seed + 7171, x / 11.0, z / 11.0)
             // (here and there the edge is flush with the water: a muddy or sandy shore)
             val flush = r.dist < r.half + 1.0 && Noise.value(s.seed + 7272, x / 7.0, z / 7.0) > 0.62
@@ -262,7 +276,7 @@ object Rivers {
                 val mid = pts[(i + j) / 2]
                 val axis = if (abs(mid.dx) >= abs(mid.dz)) (if (mid.dx > 0) Direction.EAST else Direction.WEST)
                     else (if (mid.dz > 0) Direction.SOUTH else Direction.NORTH)
-                out += Crossing(zone, idx++, floor(mid.x).toInt(), floor(mid.z).toInt(), axis)
+                out += Crossing(zone, idx++, floor(mid.x).toInt(), floor(mid.z).toInt(), axis, mid.along)
                 i = j + 1
             }
         }
@@ -429,7 +443,7 @@ object Rivers {
                         !near && forbid.at(nx, nz) -> INF
                         // (never through the town)
                         (nx - s.center.x) * (nx - s.center.x) + (nz - s.center.z) * (nz - s.center.z) < (s.size.hubRadius + 10.0).pow(2) -> INF
-                        hz == null || hz in MOUNTAINS && hz != zone && !near -> INF
+                        hz == null || hz in MOUNTAINS && !near -> INF
                         else -> nodeCost(s, nx, nz, 77) + (if (hz != zone && hz != "water") 3.0 else 0.0) +
                             (if (BiomeDresser.routeAt(s, floor(nx).toInt(), floor(nz).toInt(), all = true)?.let { it.dist < 6 } == true) 6.0 else 0.0)
                     }
@@ -483,9 +497,12 @@ object Rivers {
     private fun nodeCost(s: Sanctuary, x: Double, z: Double, salt: Int): Double {
         val h = BiomeDresser.baseHeight(s, floor(x).toInt(), floor(z).toInt(), asIfAwake = true)
         // (newer valleys: it cuts through hills and dunes rather than going without them, a little gorge)
-        val above = (h - (W + 1)).coerceAtLeast(0).toDouble().let { if (s.riverStyle >= 2) min(it, 9.0) else it }
+        val raw = (h - (W + 1)).coerceAtLeast(0).toDouble()
+        val above = raw.let { if (s.riverStyle >= 2) min(it, 9.0) else it }
+        // (newest: but a mountain it goes round, along the low ground between the peaks, rather than through)
+        val mountain = if (s.riverStyle >= 4 && raw > 12.0) (raw - 12.0) * 10.0 else 0.0
         // (a slow wobble in the costs, so it meanders across open plains instead of keeping a perfect arc)
-        return 1.0 + above.pow(1.5) * 2.0 + Noise.value(s.seed + 4040 + salt, x / 36.0, z / 36.0) * 6.0
+        return 1.0 + above.pow(1.5) * 2.0 + mountain + Noise.value(s.seed + 4040 + salt, x / 36.0, z / 36.0) * 6.0
     }
 
     private fun build(s: Sanctuary, k: Long): Net {
@@ -525,8 +542,7 @@ object Rivers {
             // (a few rounds: a habitat far from any water gets its stream once its neighbour has one to run into)
             repeat(3) {
                 for (zone in s.habitats.keys.sorted()) {
-                    // (the snow gets one too: the meltwater off its peaks)
-                    if (zone in MOUNTAINS && zone != "ice" || zone == "water") continue
+                    if (zone in MOUNTAINS || zone == "water") continue
                     if (rivers.any { rv -> rv.zones.count { it == zone } >= 30 }) continue
                     tributary(s, zone, rivers.size, rivers, forbid)?.let { rivers += it; why.remove("stream $zone") }
                 }

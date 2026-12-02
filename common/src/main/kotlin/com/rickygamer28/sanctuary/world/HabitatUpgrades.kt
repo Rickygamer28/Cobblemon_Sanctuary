@@ -653,6 +653,8 @@ object HabitatUpgrades {
             // a bridge: its river and route still cross there, the same way
             val c = Rivers.crossings(s).firstOrNull { it.key == key }
             if (c == null || p.info.size < 3 || c.x != ax || c.z != az || c.axis.get2DDataValue() != p.info[2]) return broke(s, key, "river moved")
+            // (one from before the bridges bent with their routes: built again)
+            if (s.riverStyle >= 4 && (p.info.size < 6 || p.info[5] < 2)) return broke(s, key, "new look")
             if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
         } else {
             // the habitat moved, fell asleep or got another look
@@ -1118,9 +1120,16 @@ object HabitatUpgrades {
         val zone = ZoneLayout.locate(s, c.x, c.z)?.zone?.takeIf { it != ZoneLayout.HUB && it in s.unlocked } ?: c.route
         // the way its route runs, or (where the route meets the river aslant, and that way is too long) straight across
         val reasons = ArrayList<String>()
+        // newer valleys: one that bends with its route
+        if (s.riverStyle >= 4) {
+            val b = Build(ctx, zone, bridge = true)
+            if (bentBridge(b, c) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0, c.axis.get2DDataValue(), 2), null) != null
+            reasons += "bent: " + b.why.ifEmpty { "no room" }
+            b.treeAt?.let { t -> BiomeDresser.removeTreesIn(ctx.level, t, 3, t.y - 8, t.y + 24); reasons += "tree taken down"; whyNot[s.id to c.key] = reasons.joinToString(" / "); return false }
+        }
         for (axis in listOf(c.axis, c.axis.clockWise)) {
             val b = Build(ctx, zone, bridge = true)
-            if (bridge(b, c, axis) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0, axis.get2DDataValue()), null) != null
+            if (bridge(b, c, axis) && b.ok) return commit(ctx, c.key, b, intArrayOf(c.x, c.z, c.axis.get2DDataValue(), 0, axis.get2DDataValue(), 2), null) != null
             reasons += b.why.ifEmpty { "no room" }
             // a tree standing where it goes: the whole tree comes down (the next try builds it)
             b.treeAt?.let { t -> BiomeDresser.removeTreesIn(ctx.level, t, 3, t.y - 8, t.y + 24); reasons += "tree taken down" }
@@ -1268,6 +1277,166 @@ object HabitatUpgrades {
         // where the path doesn't run straight on from an end (it crosses at a slant): a short stretch of path from
         // the end to it, so the two meet
         for ((end, dir) in listOf(aStart to -1, aEnd to 1)) connect(b, cx(end, 0), cz(end, 0), d, dir, deckY(plane[end]!!))
+        return b.ok
+    }
+
+    /**
+     * A bridge that follows its route over the river, bending as the path bends, so the path runs straight on onto
+     * it at both ends whichever way it meets the river: the deck is every column within a few blocks of the route's
+     * middle line, a walk three wide with rails along its edges, as high over the water as [bridge]'s, with ramps of
+     * half blocks down to the path on both banks, piers in the river and lamp posts at both ends.
+     */
+    private fun bentBridge(b: Build, c: Rivers.Crossing): Boolean {
+        val s = b.s
+        val st = bridgeStyle(b.zone, BiomeDresser.variantOf(s, b.zone))
+        val route = c.route
+        val am = c.along
+        // every column near the route's middle line here, by its step along the route from the crossing
+        val rows = HashMap<Int, ArrayList<IntArray>>() // step -> (x, z, off*100)
+        val offOf = HashMap<Long, Double>()
+        run {
+            var x0 = Int.MAX_VALUE; var x1 = Int.MIN_VALUE; var z0 = Int.MAX_VALUE; var z1 = Int.MIN_VALUE
+            for (k in -44..44) {
+                val p = BiomeDresser.routeCentre(s, route, am + k) ?: return b.no("no route")
+                x0 = minOf(x0, kotlin.math.floor(p[0]).toInt()); x1 = maxOf(x1, kotlin.math.floor(p[0]).toInt())
+                z0 = minOf(z0, kotlin.math.floor(p[1]).toInt()); z1 = maxOf(z1, kotlin.math.floor(p[1]).toInt())
+            }
+            for (x in x0 - 5..x1 + 5) for (z in z0 - 5..z1 + 5) {
+                val rc = BiomeDresser.routeCoords(s, route, x, z) ?: continue
+                val k = Math.round(rc[0] - am).toInt()
+                if (k < -44 || k > 44) continue
+                offOf[pack(x, z)] = rc[1]
+                if (kotlin.math.abs(rc[1]) > 2.5) continue
+                rows.getOrPut(k) { ArrayList() } += intArrayOf(x, z)
+            }
+        }
+        fun row(k: Int): List<IntArray> = rows[k].orEmpty()
+        fun t(x: Int, z: Int) = b.ctx.target(x, z)
+        fun wet(k: Int) = row(k).any { t(it[0], it[1]) < W }
+        fun highest(k: Int) = row(k).maxOfOrNull { t(it[0], it[1]) } ?: W
+        /** The column of a row nearest the route's middle. */
+        fun middle(k: Int): IntArray? = row(k).minByOrNull { kotlin.math.abs(offOf[pack(it[0], it[1])] ?: 9.0) }
+        // the water along it
+        var a0 = (-3..3).firstOrNull { wet(it) } ?: return b.no("no water")
+        var a1 = a0
+        while (a0 > -34 && wet(a0 - 1)) a0--
+        while (a1 < 34 && wet(a1 + 1)) a1++
+        // (a strip of bank too short to come down onto with water past it: carried on over that too)
+        fun more(from: Int, dir: Int): Int? { for (k in 1..7) if (wet(from + dir * k)) return from + dir * k; return null }
+        while (a1 < 34) { val n = more(a1, 1) ?: break; a1 = n; while (a1 < 34 && wet(a1 + 1)) a1++ }
+        while (a0 > -34) { val n = more(a0, -1) ?: break; a0 = n; while (a0 > -34 && wet(a0 - 1)) a0-- }
+        if (a1 - a0 + 1 > 32) return b.no("too long")
+        val span = a1 - a0 + 1
+        // how high it walks (half blocks): as [bridge]
+        var top = 2 * W + (if (span >= 5) 8 else 6)
+        for (a in a0..a1) top = maxOf(top, 2 * highest(a) + 2)
+        val m0 = middle(a0 - 1) ?: return b.no("no bank")
+        val m1 = middle(a1 + 1) ?: return b.no("no bank")
+        top = maxOf(top, 2 * t(m0[0], m0[1]) + 2, 2 * t(m1[0], m1[1]) + 2)
+        if (top > 2 * W + 24) return b.no("banks too high")
+        val plane = HashMap<Int, Int>()
+        for (a in a0..a1) plane[a] = top
+        fun ramp(dir: Int): Int? {
+            var p = top
+            var a = if (dir < 0) a0 - 1 else a1 + 1
+            var n = 0
+            while (true) {
+                if (row(a).isEmpty()) return null
+                val floor = 2 * highest(a) + 2
+                p = maxOf(p - 1, floor)
+                plane[a] = p
+                if (p <= floor) return a
+                if (++n > 20) return null
+                a += dir
+            }
+        }
+        val aStart = ramp(-1) ?: return b.no("no bank for the ramp")
+        val aEnd = ramp(1) ?: return b.no("no bank for the ramp")
+        for (a in listOf(aStart, aEnd)) if (row(a).any { kotlin.math.abs(offOf[pack(it[0], it[1])] ?: 9.0) < 1.5 && t(it[0], it[1]) < W }) return b.no("lands in the water")
+        fun deckY(p: Int) = if (p % 2 == 0) p / 2 - 1 else (p - 1) / 2
+        fun deckBlock(p: Int): BlockState = if (p % 2 == 0) bs(st.deck) else bs(st.slab)
+        fun noteTree(p: BlockPos) { if (b.level.getBlockState(p).`is`(BlockTags.LOGS)) b.treeAt = p }
+        fun clearStack(p: BlockPos) {
+            b.wipe(p)
+            var q = p.above()
+            repeat(12) {
+                val above = b.level.getBlockState(q)
+                if (above.isAir || b.plan.containsKey(q.asLong()) || isPiece(s, q) || !above.fluidState.isEmpty || !clearable(above, true)) return
+                b.wipe(q)
+                q = q.above()
+            }
+        }
+        fun set(p: BlockPos, state: BlockState, optional: Boolean = false): Boolean {
+            if (b.plan.containsKey(p.asLong())) { b.plan[p.asLong()] = state; return true }
+            val cur = b.level.getBlockState(p)
+            return when {
+                Build.isWater(cur) -> b.inWater(p, state)
+                Build.isFree(cur) -> b.put(p, state, optional)
+                clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z) -> { clearStack(p); b.put(p, state, optional) }
+                BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && p.y <= b.ctx.target(p.x, p.z) -> b.ground(p, state)
+                optional -> false
+                else -> { noteTree(p); b.no("in the way: ${BuiltInRegistries.BLOCK.getKey(cur.block).path}") }
+            }
+        }
+        fun room(p: BlockPos): Boolean {
+            if (b.plan.containsKey(p.asLong())) return false
+            val cur = b.level.getBlockState(p)
+            if (Build.isFree(cur)) return true
+            if (clearable(cur, p.y > b.ctx.target(p.x, p.z)) && !isPiece(s, p) && b.column(p.x, p.z)) { clearStack(p); return true }
+            noteTree(p)
+            return false
+        }
+        // the deck's columns, and which of them are its edges (a column with a neighbour, corners too, off the
+        // deck to the side: so the rails along a slanting stretch still join up)
+        val deck = HashMap<Long, Int>() // column -> step
+        for (a in aStart..aEnd) for (q in row(a)) deck[pack(q[0], q[1])] = a
+        fun edge(x: Int, z: Int): Boolean {
+            for (dx in -1..1) for (dz in -1..1) {
+                if (dx == 0 && dz == 0) continue
+                val n = pack(x + dx, z + dz)
+                if (n in deck) continue
+                // (off the deck past its ends: open, the path goes on there)
+                val o = offOf[n] ?: return true
+                if (kotlin.math.abs(o) > 2.5) return true
+            }
+            return false
+        }
+        val pierEvery = 4
+        fun pier(a: Int) = a in (a0 + 1)..(a1 - 1) && (a - a0) % pierEvery == pierEvery / 2
+        val rails = ArrayList<IntArray>() // x, z, step, side
+        for ((col, a) in deck) {
+            val x = (col shr 32).toInt()
+            val z = col.toInt()
+            val p = plane[a]!!
+            val y = deckY(p)
+            val g = t(x, z)
+            if (!set(BlockPos(x, y, z), deckBlock(p))) return false
+            val isEdge = edge(x, z)
+            if (g >= W) {
+                for (yy in g + 1 until y) if (!set(BlockPos(x, yy, z), bs(st.base))) return false
+            } else if (isEdge && pier(a)) {
+                val ys = (g + 1 until y).toList()
+                if (ys.all { yy -> val cur = b.level.getBlockState(BlockPos(x, yy, z)); Build.isWater(cur) || Build.isFree(cur) })
+                    for (yy in ys) set(BlockPos(x, yy, z), if (st.pier.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.pier, Direction.Axis.Y) else bs(st.pier), true)
+            }
+            if (isEdge) rails += intArrayOf(x, z, a, if ((offOf[col] ?: 0.0) >= 0) 1 else -1)
+            else for (h in 1..2) if (!room(BlockPos(x, y + h, z))) return b.no("no room on the deck")
+        }
+        // rails, with a lamp post on each side where it leaves each bank (and over the middle of a long one)
+        val postAt = listOf(a0 - 1, a1 + 1) + (if (span >= 10) ((a0 + 5)..(a1 - 5) step 10).toList().ifEmpty { listOf((a0 + a1) / 2) } else emptyList())
+        val posts = HashSet<Long>()
+        for (pa in postAt) for (side in listOf(-1, 1)) {
+            rails.filter { it[3] == side }.minByOrNull { kotlin.math.abs(it[2] - pa) * 10 + kotlin.math.abs(kotlin.math.abs(offOf[pack(it[0], it[1])] ?: 0.0) - 2.0).let { d -> (d * 3).toInt() } }
+                ?.let { posts += pack(it[0], it[1]) }
+        }
+        for (r in rails) {
+            val y = deckY(plane[r[2]]!!)
+            val q = BlockPos(r[0], y + 1, r[1])
+            if (pack(r[0], r[1]) in posts) {
+                if (!set(q, if (st.post.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.post, Direction.Axis.Y) else bs(st.post))) return false
+                set(q.above(), lantern(st.soul), true)
+            } else if (!set(q, bs(st.rail))) return false
+        }
         return b.ok
     }
 
