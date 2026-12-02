@@ -648,7 +648,8 @@ object SanctuaryGenerator {
             if (st.`is`(BlockTags.LEAVES)) continue
             val below = level.getBlockState(p.below())
             if (!below.isAir) {
-                if (!below.`is`(BlockTags.LEAVES) && !below.`is`(BlockTags.LOGS) && below.fluidState.isEmpty) return // reached solid ground under it
+                // (a toadstool's cap on its glowing middle and stem isn't ground yet: the stem may hang in the air)
+                if (!below.`is`(BlockTags.LEAVES) && !below.`is`(BlockTags.LOGS) && !isHugeMushroom(below) && !below.`is`(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) && below.fluidState.isEmpty) return // reached solid ground under it
                 continue
             }
             if (p.asLong() in known) continue
@@ -830,12 +831,12 @@ object SanctuaryGenerator {
             out += p
             if (out.size > 800) return null
             val below = level.getBlockState(p.below())
-            if (!below.isAir && !isHugeMushroom(below) && !below.`is`(BlockTags.LEAVES) && below.fluidState.isEmpty && !BiomeDresser.isClutter(below)) return null
+            if (!below.isAir && !isHugeMushroom(below) && !below.`is`(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) && !below.`is`(BlockTags.LEAVES) && below.fluidState.isEmpty && !BiomeDresser.isClutter(below)) return null
             // (a red mushroom's cap hangs from its top at the edges: corners join too)
             for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) {
                 if (ox == 0 && oy == 0 && oz == 0) continue
                 val n = p.offset(ox, oy, oz)
-                if (seen.add(n.asLong()) && isHugeMushroom(level.getBlockState(n))) queue += n
+                if (seen.add(n.asLong()) && level.getBlockState(n).let { isHugeMushroom(it) || it.`is`(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) }) queue += n
             }
         }
         return out
