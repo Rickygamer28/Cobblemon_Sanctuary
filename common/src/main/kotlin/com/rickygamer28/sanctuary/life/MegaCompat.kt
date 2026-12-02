@@ -387,6 +387,44 @@ object MegaCompat {
         if (saved.isNotEmpty() || a != null) putBack(pokemon, null, a?.revert ?: saved.split('\n'))
     }
 
+    /**
+     * Every second, whatever the sanctuaries are doing (no player needs to be there): forms whose time is up end, and
+     * a Pokémon the sanctuary changed that's now in a player's party (taken out of its PC while changed, or left
+     * changed by a crash and taken out before it came out again) goes back at once. Otherwise it stayed a Mega in
+     * the party, which Mega Showdown doesn't take for one in battle.
+     */
+    fun serverSecond(server: MinecraftServer) {
+        tick(server.overworld().gameTime)
+        for (player in server.playerList.players) {
+            val party = runCatching { com.cobblemon.mod.common.Cobblemon.storage.getParty(player) }.getOrNull() ?: continue
+            for (pokemon in party.toList()) revertNow(pokemon)
+        }
+    }
+
+    /** Puts [pokemon] back now if the sanctuary changed it (and it isn't one of its residents out and about). */
+    fun revertNow(pokemon: Pokemon) {
+        val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
+        val a = active[pokemon.uuid]
+        if (saved.isEmpty() && a == null) return
+        active.remove(pokemon.uuid)
+        val entity = a?.entity?.takeIf { !it.isRemoved && it.pokemon === pokemon }
+        putBack(pokemon, entity, a?.revert ?: saved.split('\n'))
+    }
+
+    private var battleHooked = false
+
+    /** A battle starting: any of its Pokémon the sanctuary changed goes back first, so Mega Showdown sees it as it really is. */
+    fun hookBattles() {
+        if (battleHooked) return
+        battleHooked = true
+        runCatching {
+            com.cobblemon.mod.common.api.events.CobblemonEvents.BATTLE_STARTED_PRE.subscribe(com.cobblemon.mod.common.api.Priority.HIGHEST) { e ->
+                runCatching { for (actor in e.battle.actors) for (bp in actor.pokemonList) revertNow(bp.originalPokemon) }
+                    .onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't check a battle's Pokémon for sanctuary forms", it) }
+            }
+        }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: couldn't watch battles for sanctuary forms", it) }
+    }
+
     fun revertAll() {
         for ((_, a) in active) putBack(a.entity.pokemon, null, a.revert)
         active.clear()

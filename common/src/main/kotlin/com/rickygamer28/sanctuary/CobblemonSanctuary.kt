@@ -38,7 +38,7 @@ object CobblemonSanctuary {
     @Volatile
     var server: MinecraftServer? = null
 
-    fun serverStarting(s: MinecraftServer) { server = s }
+    fun serverStarting(s: MinecraftServer) { server = s; com.rickygamer28.sanctuary.life.MegaCompat.hookBattles() }
     // types can change when the game loads its data (Gravelmon retypes some Pokémon) or on /reload: read them again
     fun serverStarted() {
         com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
@@ -70,6 +70,8 @@ object CobblemonSanctuary {
         com.rickygamer28.sanctuary.compat.TrainerVisits.serverTick()
         com.rickygamer28.sanctuary.compat.Peaceful.tick(server)
         com.rickygamer28.sanctuary.life.Advancements.tick(server)
+        // (forms the sanctuary gave end on time, and never follow a Pokémon into its trainer's party)
+        if (server.tickCount % 20 == 7) runCatching { com.rickygamer28.sanctuary.life.MegaCompat.serverSecond(server) }
         // where each player's residents live, for Cobblemon Expeditions' board
         if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
         val level = SanctuaryDimension.level(server) ?: return
