@@ -652,7 +652,9 @@ object SelfTest {
                     val note = if (st.`is`(Blocks.RED_MUSHROOM_BLOCK) || st.`is`(Blocks.BROWN_MUSHROOM_BLOCK)) {
                         var stems = 0
                         for (ox in -3..3) for (oz in -3..3) for (oy in -8..4) if (level.getBlockState(p.offset(ox, oy, oz)).`is`(Blocks.MUSHROOM_STEM)) stems++
-                        " (stems near: $stems)"
+                        val around = ArrayList<String>()
+                        for (oy in -1..1) for (ox in -1..1) for (oz in -1..1) { val q = p.offset(ox, oy, oz); val b = level.getBlockState(q); if (!b.isAir && (ox != 0 || oy != 0 || oz != 0)) around += "$ox,$oy,$oz=${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b.block).path}" }
+                        " (stems near: $stems; landmark ${com.rickygamer28.sanctuary.world.Landmarks.near(s, x, z)} upgraded ${com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, x, z)} den ${com.rickygamer28.sanctuary.world.Dens.covers(s, x, z)}; around $around)"
                     } else ""
                     find("floating piece").add(s, x, p.y, z, st.block.name.string + note)
                 }
