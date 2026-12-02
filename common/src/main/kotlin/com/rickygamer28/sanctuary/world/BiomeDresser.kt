@@ -376,6 +376,9 @@ object BiomeDresser {
         }
         /** A cluster of crystals or columns: a tall centre with shorter ones around it. */
         fun crystalCluster(state: BlockState, tip: BlockState?, height: Int) {
+            // (whole or not at all: never built round something already there, like a tree's hanging apricorn)
+            fun free(p: BlockPos): Boolean { val cur = level.getBlockState(p); return cur.isAir || (cur.canBeReplaced() && cur.fluidState.isEmpty) || isLooseApricorn(level, p) }
+            if (!(1..height + 1).all { free(surface.above(it)) }) return
             column(state, height)
             tip?.let { place(it, height + 1) }
             for (d in Direction.Plane.HORIZONTAL) {
@@ -385,6 +388,7 @@ object BiomeDresser {
                 val side = surface.relative(d)
                 val g = groundAt(side.x, side.z)
                 if (g < y - 1 || g > y + h) continue
+                if (!(g + 1..y + h + 1).all { free(BlockPos(side.x, it, side.z)) }) continue
                 for (yy in g + 1..y + h) at(BlockPos(side.x, yy, side.z), state)
                 if (tip != null && random.nextBoolean()) at(BlockPos(side.x, y + h + 1, side.z), tip)
             }
