@@ -442,7 +442,7 @@ object Rivers {
                     when {
                         !near && forbid.at(nx, nz) -> INF
                         // (never through the town)
-                        (nx - s.center.x) * (nx - s.center.x) + (nz - s.center.z) * (nz - s.center.z) < (s.size.hubRadius + 10.0).pow(2) -> INF
+                        (nx - s.center.x) * (nx - s.center.x) + (nz - s.center.z) * (nz - s.center.z) < (s.size.hubRadius + 4.0).pow(2) -> INF
                         hz == null || hz in MOUNTAINS && !near -> INF
                         else -> nodeCost(s, nx, nz, 77) + (if (hz != zone && hz != "water") 3.0 else 0.0) +
                             (if (BiomeDresser.routeAt(s, floor(nx).toInt(), floor(nz).toInt(), all = true)?.let { it.dist < 6 } == true) 6.0 else 0.0)
