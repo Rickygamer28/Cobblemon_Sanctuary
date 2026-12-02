@@ -364,8 +364,7 @@ object Rivers {
         }
         val (ax, az) = ZoneLayout.anchor(s, zone)
         // its spring: deep inside the habitat, away from the landmark, not too far from water
-        var spring: Pair<Double, Double>? = null
-        var bestScore = -1e9
+        val springs = ArrayList<Triple<Double, Double, Double>>()
         val turned = IntArray(5)
         repeat(80) {
             val pt = ZoneLayout.randomPoint(s, zone, rnd) ?: run { turned[0]++; return@repeat }
@@ -380,21 +379,29 @@ object Rivers {
             if (dj < 30 || dj > 200) { turned[4]++; return@repeat }
             // (deep in the habitat, a fair way from the water but not too far)
             val score = hit.edgeDistance + min(dj, 110.0) * 0.3 - max(0.0, dj - 110.0) * 0.4
-            if (score > bestScore) { bestScore = score; spring = x to z }
+            springs += Triple(x, z, score)
         }
-        val (sx, sz) = spring ?: run { why["stream $zone"] = "no spring (no point ${turned[0]}, near the edge ${turned[1]}, kept clear ${turned[2]}, by the landmark ${turned[3]}, water too near/far ${turned[4]})"; return null }
-        // the cheapest way down to the water
-        val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
+        if (springs.isEmpty()) run { why["stream $zone"] = "no spring (no point ${turned[0]}, near the edge ${turned[1]}, kept clear ${turned[2]}, by the landmark ${turned[3]}, water too near/far ${turned[4]})"; return null }
+        // the cheapest way down to the water (from the best spring, or failing that the next best: two more tries)
+        var sx = 0.0
+        var sz = 0.0
         val best = HashMap<Long, Double>()
         val back = HashMap<Long, Long>()
         fun key(i: Int, j: Int) = (i.toLong() shl 32) or (j.toLong() and 0xFFFFFFFFL)
         fun xOf(i: Int) = sx + i * G
         fun zOf(j: Int) = sz + j * G
         val start = key(0, 0)
-        best[start] = 0.0
-        open += nearestJoin(sx, sz) to start
         var goal: Long? = null
         var n = 0
+        for (sp in springs.sortedByDescending { it.third }.take(3)) {
+        sx = sp.first
+        sz = sp.second
+        best.clear()
+        back.clear()
+        val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
+        best[start] = 0.0
+        open += nearestJoin(sx, sz) to start
+        n = 0
         // (each cell's cost asked once; and it heads for the water: A*, by the distance still to go)
         val cellCost = HashMap<Long, Double>()
         while (open.isNotEmpty() && n++ < 60_000) {
@@ -429,6 +436,8 @@ object Rivers {
                 val nc = c + sqrt((di * di + dj * dj).toDouble()) * G * cc
                 if (nc < (best[nk] ?: INF)) { best[nk] = nc; back[nk] = k; open += (nc + togo) to nk }
             }
+        }
+        if (goal != null) break
         }
         if (goal == null) { why["stream $zone"] = "no way down to the water (searched $n)"; return null }
         val cells = ArrayList<DoubleArray>()
