@@ -604,6 +604,8 @@ object SelfTest {
                 // (a short column of plain rock on other ground is a decoration too: the blackstone volcano's columns)
                 bl.all { it in DECOR_ROCK } && (bl.any { it !in PLAIN_ROCK } || bl.size <= 3) }
             val diff = if (decorOnly) 0 else ground - expected
+            // apricorns hanging from nothing (their tree's leaves gone)
+            for (yy in ground + 1..top) if (BiomeDresser.isLooseApricorn(level, BlockPos(x, yy, z))) find("apricorn hanging from nothing").add(s, x, yy, z, "zone ${hit.zone}")
             fun why(): String {
                 val base = BiomeDresser.baseHeight(s, x, z)
                 val cover = Caves.cover(s, x, z)

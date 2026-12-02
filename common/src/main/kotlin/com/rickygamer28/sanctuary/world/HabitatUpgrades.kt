@@ -1421,6 +1421,18 @@ object HabitatUpgrades {
             if (!set(BlockPos(x, y, z), deckBlock(p))) return false
             val isEdge = edge(x, z)
             if (g >= W) {
+                // (the land under it not up to its height yet, as where a habitat beside just woke: brought up to it,
+                // not left as a hole of old river water under the deck)
+                var real = y - 1
+                while (real > g - 12) {
+                    val cur = b.level.getBlockState(BlockPos(x, real, z))
+                    if (!cur.isAir && cur.fluidState.isEmpty && !b.plan.containsKey(BlockPos(x, real, z).asLong())) break
+                    real--
+                }
+                if (real < g && real > g - 12 && b.column(x, z)) {
+                    val fill = b.level.getBlockState(BlockPos(x, real, z)).takeIf { BiomeDresser.isNatural(it) && it.isSolid } ?: bs(Blocks.DIRT)
+                    for (yy in real + 1..g) b.level.setBlock(BlockPos(x, yy, z), fill, 3)
+                }
                 for (yy in g + 1 until y) if (!set(BlockPos(x, yy, z), bs(st.base))) return false
             } else if (isEdge && pier(a)) {
                 val ys = (g + 1 until y).toList()

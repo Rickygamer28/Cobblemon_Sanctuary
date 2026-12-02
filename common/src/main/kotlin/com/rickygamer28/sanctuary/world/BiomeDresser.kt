@@ -287,7 +287,7 @@ object BiomeDresser {
             val state = mix(original)
             if (state.isAir) return
             val cur = level.getBlockState(pos)
-            if (cur.isAir || (cur.canBeReplaced() && cur.fluidState.isEmpty)) {
+            if (cur.isAir || (cur.canBeReplaced() && cur.fluidState.isEmpty) || isLooseApricorn(level, pos)) {
                 level.setBlock(pos, state, FLAGS)
                 if (pos.x != x || pos.z != z) protect(s, pos)
             }
@@ -1986,6 +1986,7 @@ object BiomeDresser {
         val air = b(Blocks.AIR)
         val checked = HashSet<BlockPos>()
         val vines = ArrayList<BlockPos>()
+        val fruit = HashSet<BlockPos>()
         for (r in removed) for (d in Direction.entries) {
             val start = r.relative(d)
             val st0 = level.getBlockState(start)
@@ -2010,7 +2011,11 @@ object BiomeDresser {
             }
             if (held) continue
             for (q in cluster.sortedByDescending { it.y }) level.setBlock(q, air, BULK)
+            for (q in cluster) for (dd in Direction.entries) fruit += q.relative(dd)
         }
+        for (r in removed) for (d in Direction.entries) fruit += r.relative(d)
+        // apricorns left hanging from nothing (their leaves gone)
+        for (q in fruit) if (isLooseApricorn(level, q)) level.setBlock(q, air, BULK)
         // the vines: from the top of each one down, while it has nothing left to hang from
         for (v in vines.sortedByDescending { it.y }) {
             var q = v
@@ -2020,6 +2025,14 @@ object BiomeDresser {
                 q = q.below()
             }
         }
+    }
+
+    /** An apricorn (the fruit) with no leaves or log beside or above it to hang from. */
+    fun isLooseApricorn(level: ServerLevel, p: BlockPos): Boolean {
+        val st = level.getBlockState(p)
+        val id = BuiltInRegistries.BLOCK.getKey(st.block)
+        if (id.namespace != "cobblemon" || !id.path.endsWith("_apricorn")) return false
+        return Direction.entries.none { d -> d != Direction.DOWN && level.getBlockState(p.relative(d)).let { it.`is`(BlockTags.LEAVES) || it.`is`(BlockTags.LOGS) } }
     }
 
     private fun nearbyLog(level: ServerLevel, from: BlockPos): BlockPos? {
