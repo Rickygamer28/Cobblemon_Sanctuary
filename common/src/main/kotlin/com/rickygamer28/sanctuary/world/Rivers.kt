@@ -366,21 +366,23 @@ object Rivers {
         // its spring: deep inside the habitat, away from the landmark, not too far from water
         var spring: Pair<Double, Double>? = null
         var bestScore = -1e9
-        repeat(60) {
-            val pt = ZoneLayout.randomPoint(s, zone, rnd) ?: return@repeat
+        val turned = IntArray(5)
+        repeat(80) {
+            val pt = ZoneLayout.randomPoint(s, zone, rnd) ?: run { turned[0]++; return@repeat }
             val x = pt.first + 0.5
             val z = pt.second + 0.5
-            val hit = ZoneLayout.locate(s, pt.first, pt.second) ?: return@repeat
-            if (hit.zone != zone || hit.edgeDistance < 10) return@repeat
-            if (forbid.at(x, z)) return@repeat
+            val hit = ZoneLayout.locate(s, pt.first, pt.second) ?: run { turned[0]++; return@repeat }
+            if (hit.zone != zone || hit.edgeDistance < 8) { turned[1]++; return@repeat }
+            if (forbid.at(x, z)) { turned[2]++; return@repeat }
             val dl = sqrt((x - ax - 0.5) * (x - ax - 0.5) + (z - az - 0.5) * (z - az - 0.5))
-            if (dl < 22) return@repeat
+            if (dl < 22) { turned[3]++; return@repeat }
             val dj = nearestJoin(x, z)
-            if (dj < 30 || dj > 150) return@repeat
-            val score = hit.edgeDistance + dj * 0.3
+            if (dj < 30 || dj > 200) { turned[4]++; return@repeat }
+            // (deep in the habitat, a fair way from the water but not too far)
+            val score = hit.edgeDistance + min(dj, 110.0) * 0.3 - max(0.0, dj - 110.0) * 0.4
             if (score > bestScore) { bestScore = score; spring = x to z }
         }
-        val (sx, sz) = spring ?: run { why["stream $zone"] = "no spring"; return null }
+        val (sx, sz) = spring ?: run { why["stream $zone"] = "no spring (no point ${turned[0]}, near the edge ${turned[1]}, kept clear ${turned[2]}, by the landmark ${turned[3]}, water too near/far ${turned[4]})"; return null }
         // the cheapest way down to the water
         val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
         val best = HashMap<Long, Double>()
@@ -390,12 +392,12 @@ object Rivers {
         fun zOf(j: Int) = sz + j * G
         val start = key(0, 0)
         best[start] = 0.0
-        open += 0.0 to start
+        open += nearestJoin(sx, sz) to start
         var goal: Long? = null
         var n = 0
         // (each cell's cost asked once; and it heads for the water: A*, by the distance still to go)
         val cellCost = HashMap<Long, Double>()
-        while (open.isNotEmpty() && n++ < 40_000) {
+        while (open.isNotEmpty() && n++ < 60_000) {
             val (f, k) = open.poll()
             val c = best[k] ?: INF
             if (f - nearestJoin(xOf((k shr 32).toInt()), zOf(k.toInt())) > c + 1e-6) continue
@@ -404,7 +406,7 @@ object Rivers {
             val x = xOf(i)
             val z = zOf(j)
             if (k != start && joins(x, z)) { goal = k; break }
-            if (abs(i) > 70 || abs(j) > 70) continue
+            if (abs(i) > 85 || abs(j) > 85) continue
             for (di in -1..1) for (dj in -1..1) {
                 if (di == 0 && dj == 0) continue
                 val ni = i + di
@@ -509,12 +511,13 @@ object Rivers {
         // newer valleys: a stream into every habitat neither river reaches (but the mountains and the volcano), from
         // a spring in it down to the nearest river or the lake
         if (s.riverStyle >= 3) {
-            val main = rivers.toList()
-            for (zone in s.habitats.keys.sorted()) {
-                if (zone in MOUNTAINS || zone == "water") continue
-                val reached = main.any { rv -> rv.zones.count { it == zone } >= 30 } || rivers.any { rv -> rv.zones.count { it == zone } >= 30 }
-                if (reached) continue
-                tributary(s, zone, rivers.size, rivers, forbid)?.let { rivers += it }
+            // (a few rounds: a habitat far from any water gets its stream once its neighbour has one to run into)
+            repeat(3) {
+                for (zone in s.habitats.keys.sorted()) {
+                    if (zone in MOUNTAINS || zone == "water") continue
+                    if (rivers.any { rv -> rv.zones.count { it == zone } >= 30 }) continue
+                    tributary(s, zone, rivers.size, rivers, forbid)?.let { rivers += it; why.remove("stream $zone") }
+                }
             }
         }
         // each column near a river: how far from it, and which river point is nearest
