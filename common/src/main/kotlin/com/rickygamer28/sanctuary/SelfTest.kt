@@ -805,7 +805,22 @@ object SelfTest {
             val b = halls.firstOrNull { it.zone == l.b } ?: continue
             val ca = comp[key(a.hallX.toInt(), a.hallZ.toInt())]
             val cb = comp[key(b.hallX.toInt(), b.hallZ.toInt())]
-            if (ca == null || ca != cb) find("joining tunnel doesn't get through").add(s, a.hallX.toInt(), 0, a.hallZ.toInt(), "${l.a}-${l.b}")
+            if (ca == null || ca != cb) {
+                // where along it the walk from the first hall stopped
+                var stop = "-"
+                var prev: Caves.Spot? = null
+                for ((px, pz) in t.points) {
+                    val x = kotlin.math.floor(px).toInt()
+                    val z = kotlin.math.floor(pz).toInt()
+                    val sp = Caves.at(s, x, z)
+                    if (comp[key(x, z)] != ca || sp == null) {
+                        stop = "at ($x, $z): ${sp?.let { "floor ${it.floor} ceil ${it.ceil} centre ${"%.2f".format(it.centre)} ${it.zone}" }} (before: floor ${prev?.floor}) blocks ${(sp?.floor ?: 60).let { f -> (f - 1..f + 2).joinToString(",") { yy -> net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(BlockPos(x, yy, z)).block).path } }}"
+                        break
+                    }
+                    prev = sp
+                }
+                find("joining tunnel doesn't get through").add(s, a.hallX.toInt(), 0, a.hallZ.toInt(), "${l.a}-${l.b} hall ${ca} vs ${cb}; stopped $stop")
+            }
         }
         // lava running loose, or water inside the caves
         for (k in reached) {
