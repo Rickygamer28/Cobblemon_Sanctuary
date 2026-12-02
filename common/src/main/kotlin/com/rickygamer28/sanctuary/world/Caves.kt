@@ -281,7 +281,8 @@ object Caves {
             val half = TUNNEL_HALF + w * 0.8
             if (d >= half) continue
             val k = d / half
-            val f = baseFloor - linkDip(t, along).toInt()
+            // (rounded once, the slope and the floor's wobble together: never a step of two down along it)
+            val f = kotlin.math.floor(net.floor + Noise.value(s.seed + 6262, x / 9.0, z / 9.0) * 1.6 - linkDip(t, along)).toInt()
             val c = f + (4 + (TUNNEL_HIGH - 4) * sqrt(max(0.0, 1 - k * k))).toInt()
             if (c > ceil) ceil = c
             if (f < floor) floor = f
