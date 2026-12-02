@@ -689,6 +689,8 @@ object HabitatUpgrades {
         // a brushed block of the fossil wall is plain gravel (or sand) now: that's how it should be
         // (a pond in the snow freezes over: still the pond)
         if (placed == WATER_ID && now == "minecraft:ice") return true
+        // (a bit of path trodden back to dirt, or grown over: still the path's ground)
+        if (placed == "minecraft:dirt_path" && (now == "minecraft:dirt" || now == "minecraft:grass_block" || now == "minecraft:coarse_dirt")) return true
         return placed == "minecraft:suspicious_gravel" && now == "minecraft:gravel" || placed == "minecraft:suspicious_sand" && now == "minecraft:sand"
     }
 
@@ -1301,7 +1303,7 @@ object HabitatUpgrades {
                 if (kotlin.math.abs(g - lastY) > 1 || g < W || !b.column(qx, qz) || ctx.route(qx, qz) > 6.0) return
                 val top = BlockPos(qx, g, qz)
                 val cur = b.level.getBlockState(top)
-                if (b.plan.containsKey(top.asLong()) || !BiomeDresser.isNatural(cur) || !cur.fluidState.isEmpty || cur == pathState) continue
+                if (b.plan.containsKey(top.asLong()) || b.plan.containsKey(top.above().asLong()) || !BiomeDresser.isNatural(cur) || !cur.fluidState.isEmpty || cur == pathState) continue
                 if (!b.ground(top, pathState)) return
                 val above = top.above()
                 if (!b.level.getBlockState(above).isAir && Build.isFree(b.level.getBlockState(above))) b.put(above, bs(Blocks.AIR), optional = true)
