@@ -265,6 +265,20 @@ object SelfTest {
                 // and from above at a slant (how it meets the path on both banks)
                 runCatching { Showcase.render(level, c.x, c.z, 22, BiomeDresser.WATER_Y - 6, BiomeDresser.WATER_Y + 22, "selftest-bridge3d-$name-${c.route}-${c.index}.png", "${c.key} $name") }
             }
+            // each river where the land beside it is highest (its valley's sides: sloping, never a wall)
+            if (name == "stage7" || name == "stage1") for ((i, rv) in com.rickygamer28.sanctuary.world.Rivers.rivers(s).withIndex().take(4)) {
+                var best = -1
+                var bestH = Int.MIN_VALUE
+                for (j in rv.xs.indices step 12) {
+                    val x = kotlin.math.floor(rv.xs[j]).toInt()
+                    val z = kotlin.math.floor(rv.zs[j]).toInt()
+                    if (kotlin.math.hypot(x - s.center.x.toDouble(), z - s.center.z.toDouble()) > s.size.radius - 20) continue
+                    val h = (0 until 8).maxOf { k -> BiomeDresser.baseHeight(s, x + (Math.cos(k * 0.785) * 14).toInt(), z + (Math.sin(k * 0.785) * 14).toInt()) }
+                    if (h > bestH) { bestH = h; best = j }
+                }
+                if (best < 0) continue
+                runCatching { Showcase.render(level, kotlin.math.floor(rv.xs[best]).toInt(), kotlin.math.floor(rv.zs[best]).toInt(), 22, BiomeDresser.WATER_Y - 6, BiomeDresser.WATER_Y + 44, "selftest-valley-$name-$i.png", "river $i $name (land up to $bestH)") }
+            }
             // each route where it passes a cave mouth, from the side along it (its middle line and behind)
             for (zone in s.habitats.keys.filter { it in s.unlocked }) {
                 val pts = BiomeDresser.routePoints(s, zone, 1.0)
@@ -601,7 +615,7 @@ object SelfTest {
             // (a spring's stream is cut into the slope on purpose)
             val stream = com.rickygamer28.sanctuary.world.HabitatUpgrades.flowColumn(s, x, z)
             if (diff > 3 && !stream) find("ground too high (>3 over its height)").add(s, x, ground, z, "zone ${hit.zone} +$diff ${why()}")
-            if (diff < -3 && !stream) find("ground too low (>3 under its height)").add(s, x, ground, z, "zone ${hit.zone} $diff ${why()}")
+            if (diff < -3 && !stream) find("ground too low (>3 under its height)").add(s, x, ground, z, "zone ${hit.zone} $diff ${why()} river=${com.rickygamer28.sanctuary.world.Rivers.at(s, x, z)?.let { "%.1f/%.1f".format(it.dist, it.half) }} pieces=${(ground..ground + 8).filter { piece(it) }} keys=${s.habitatPieces.filter { (_, p) -> p.blocks.any { b -> BlockPos.getX(b) == x && BlockPos.getZ(b) == z } }.keys}")
             // water where the ground is under the water line
             if (target < water && cave == null) {
                 val st = level.getBlockState(BlockPos(x, water, z))

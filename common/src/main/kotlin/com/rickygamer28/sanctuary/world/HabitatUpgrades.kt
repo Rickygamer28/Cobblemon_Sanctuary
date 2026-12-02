@@ -671,7 +671,15 @@ object HabitatUpgrades {
             // the land under it changed height
             val target = BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS)
             when (p.orig[i]) {
-                AIR_ID -> if (p.placed[i] != AIR_ID && q.y <= target) return broke(s, key, "land rose to $target")
+                AIR_ID -> {
+                    if (p.placed[i] != AIR_ID && q.y <= target) return broke(s, key, "land rose to $target")
+                    // (a spring's stones were laid on the ground: the ground fell away under them, as when a habitat
+                    // falls asleep and its land sinks back)
+                    if (key[0] == 'r' && p.placed[i] != AIR_ID && p.placed[i] != WATER_ID && q.y > target + 1) {
+                        val under = level.getBlockState(q.below())
+                        if (Build.isFree(under) && p.blocks.indexOf(q.below().asLong()).let { j -> j < 0 || p.placed[j] == AIR_ID }) return broke(s, key, "nothing under it at y${q.y}")
+                    }
+                }
                 WATER_ID -> if (q.y > W || q.y <= target) return broke(s, key, "lake bed now $target")
                 else -> if (q.y > target) return broke(s, key, "land fell to $target")
             }
