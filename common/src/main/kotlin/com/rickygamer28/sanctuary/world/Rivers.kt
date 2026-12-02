@@ -154,7 +154,8 @@ object Rivers {
         val r = at(s, x, z) ?: return h
         var v: Int
         if (r.dist < r.half) {
-            val depth = if (r.half >= 2.6) 3 else 2
+            // (newer valleys: deeper, so bigger swimmers get through: five blocks down the middle of a big one)
+            val depth = if (s.riverStyle >= 3) (2 + r.half * 0.55).roundToInt().coerceIn(2, 5) else if (r.half >= 2.6) 3 else 2
             val k = BiomeDresser.smoothstep(1 - r.dist / r.half)
             v = W - 1 - ((depth - 1) * k).roundToInt()
         } else {
@@ -339,6 +340,132 @@ object Rivers {
         return ZoneLayout.locate(s, xi, zi)?.zone == "water" && BiomeDresser.baseHeight(s, xi, zi, asIfAwake = true) < W - 1
     }
 
+    /**
+     * A stream for [zone]: from a spring well inside it (clear of its landmark, its pockets and the caves) the
+     * cheapest way down to the nearest river's water or the lake, on a grid of three-block steps. Narrow at its
+     * spring, a small river where it joins.
+     */
+    private fun tributary(s: Sanctuary, zone: String, index: Int, into: List<River>, forbid: Forbid): River? {
+        val G = 3
+        val rnd = net.minecraft.util.RandomSource.create(s.seed * 31 + zone.hashCode())
+        // where the water it can join is: each river point (every few) and, by its height, the lake
+        val joinPts = ArrayList<DoubleArray>()
+        for (rv in into) { var i = 0; while (i < rv.size) { if (rv.half[i] >= 1.8) joinPts += doubleArrayOf(rv.xs[i], rv.zs[i], rv.half[i]); i += 6 } }
+        fun joins(x: Double, z: Double): Boolean {
+            for (p in joinPts) { val dx = x - p[0]; val dz = z - p[1]; if (dx * dx + dz * dz < (p[2] - 0.5) * (p[2] - 0.5)) return true }
+            return inLake(s, x, z)
+        }
+        fun nearestJoin(x: Double, z: Double): Double {
+            var best = Double.MAX_VALUE
+            for (p in joinPts) { val dx = x - p[0]; val dz = z - p[1]; best = min(best, dx * dx + dz * dz) }
+            val lake = s.habitats["water"]
+            if (lake != null) { val dx = x - lake.x; val dz = z - lake.z; best = min(best, max(0.0, sqrt(dx * dx + dz * dz) - 20.0).pow(2)) }
+            return sqrt(best)
+        }
+        val (ax, az) = ZoneLayout.anchor(s, zone)
+        // its spring: deep inside the habitat, away from the landmark, not too far from water
+        var spring: Pair<Double, Double>? = null
+        var bestScore = -1e9
+        repeat(60) {
+            val pt = ZoneLayout.randomPoint(s, zone, rnd) ?: return@repeat
+            val x = pt.first + 0.5
+            val z = pt.second + 0.5
+            val hit = ZoneLayout.locate(s, pt.first, pt.second) ?: return@repeat
+            if (hit.zone != zone || hit.edgeDistance < 10) return@repeat
+            if (forbid.at(x, z)) return@repeat
+            val dl = sqrt((x - ax - 0.5) * (x - ax - 0.5) + (z - az - 0.5) * (z - az - 0.5))
+            if (dl < 22) return@repeat
+            val dj = nearestJoin(x, z)
+            if (dj < 30 || dj > 150) return@repeat
+            val score = hit.edgeDistance + dj * 0.3
+            if (score > bestScore) { bestScore = score; spring = x to z }
+        }
+        val (sx, sz) = spring ?: run { why["stream $zone"] = "no spring"; return null }
+        // the cheapest way down to the water
+        val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
+        val best = HashMap<Long, Double>()
+        val back = HashMap<Long, Long>()
+        fun key(i: Int, j: Int) = (i.toLong() shl 32) or (j.toLong() and 0xFFFFFFFFL)
+        fun xOf(i: Int) = sx + i * G
+        fun zOf(j: Int) = sz + j * G
+        val start = key(0, 0)
+        best[start] = 0.0
+        open += 0.0 to start
+        var goal: Long? = null
+        var n = 0
+        // (each cell's cost asked once; and it heads for the water: A*, by the distance still to go)
+        val cellCost = HashMap<Long, Double>()
+        while (open.isNotEmpty() && n++ < 40_000) {
+            val (f, k) = open.poll()
+            val c = best[k] ?: INF
+            if (f - nearestJoin(xOf((k shr 32).toInt()), zOf(k.toInt())) > c + 1e-6) continue
+            val i = (k shr 32).toInt()
+            val j = k.toInt()
+            val x = xOf(i)
+            val z = zOf(j)
+            if (k != start && joins(x, z)) { goal = k; break }
+            if (abs(i) > 70 || abs(j) > 70) continue
+            for (di in -1..1) for (dj in -1..1) {
+                if (di == 0 && dj == 0) continue
+                val ni = i + di
+                val nj = j + dj
+                val nx = xOf(ni)
+                val nz = zOf(nj)
+                val nk = key(ni, nj)
+                val togo = nearestJoin(nx, nz)
+                val cc = cellCost.getOrPut(nk) {
+                    val near = togo < 8.0
+                    val hz = ZoneLayout.locate(s, floor(nx).toInt(), floor(nz).toInt())?.zone
+                    when {
+                        !near && forbid.at(nx, nz) -> INF
+                        hz == null || hz in MOUNTAINS && !near -> INF
+                        else -> nodeCost(s, nx, nz, 77) + (if (hz != zone && hz != "water") 3.0 else 0.0) +
+                            (if (BiomeDresser.routeAt(s, floor(nx).toInt(), floor(nz).toInt(), all = true)?.let { it.dist < 6 } == true) 6.0 else 0.0)
+                    }
+                }
+                if (cc >= INF) continue
+                val nc = c + sqrt((di * di + dj * dj).toDouble()) * G * cc
+                if (nc < (best[nk] ?: INF)) { best[nk] = nc; back[nk] = k; open += (nc + togo) to nk }
+            }
+        }
+        if (goal == null) { why["stream $zone"] = "no way down to the water (searched $n)"; return null }
+        val cells = ArrayList<DoubleArray>()
+        var cur: Long? = goal
+        while (cur != null) { cells += doubleArrayOf(xOf((cur shr 32).toInt()), zOf(cur.toInt())); cur = back[cur] }
+        cells.reverse()
+        // a little smoothing (two rounds of cutting the corners), then a point every half block
+        var pts: List<DoubleArray> = cells
+        repeat(2) {
+            if (pts.size < 3) return@repeat
+            val o = ArrayList<DoubleArray>()
+            o += pts.first()
+            for (q in 0 until pts.size - 1) {
+                val a = pts[q]; val b2 = pts[q + 1]
+                o += doubleArrayOf(a[0] * 0.75 + b2[0] * 0.25, a[1] * 0.75 + b2[1] * 0.25)
+                o += doubleArrayOf(a[0] * 0.25 + b2[0] * 0.75, a[1] * 0.25 + b2[1] * 0.75)
+            }
+            o += pts.last()
+            pts = o
+        }
+        val xs = ArrayList<Double>()
+        val zs = ArrayList<Double>()
+        for (q in 0 until pts.size - 1) {
+            val a = pts[q]; val b2 = pts[q + 1]
+            val len = sqrt((b2[0] - a[0]) * (b2[0] - a[0]) + (b2[1] - a[1]) * (b2[1] - a[1]))
+            val steps = max(1, (len / 0.5).toInt())
+            for (t in 0 until steps) { xs += a[0] + (b2[0] - a[0]) * t / steps; zs += a[1] + (b2[1] - a[1]) * t / steps }
+        }
+        xs += pts.last()[0]; zs += pts.last()[1]
+        if (xs.size < 40) { why["stream $zone"] = "too short"; return null }
+        val along = DoubleArray(xs.size)
+        for (q in 1 until xs.size) along[q] = along[q - 1] + sqrt((xs[q] - xs[q - 1]).pow(2) + (zs[q] - zs[q - 1]).pow(2))
+        val top = min(2.6, maxHalf(s) - 1.0)
+        val half = DoubleArray(xs.size) { q -> (1.3 + (top - 1.3) * min(1.0, along[q] / 50.0)) * (1 + 0.08 * sin(along[q] / 9.0)) }
+        val zones = Array(xs.size) { q -> ZoneLayout.locate(s, floor(xs[q]).toInt(), floor(zs[q]).toInt())?.zone ?: zone }
+        why["stream $zone"] = "${along.last().toInt()} long, to ${zones.last()}"
+        return River(xs.toDoubleArray(), zs.toDoubleArray(), along, half, zones)
+    }
+
     /** What it costs a river to run through (x, z): hills it must cut through cost the most. */
     private fun nodeCost(s: Sanctuary, x: Double, z: Double, salt: Int): Double {
         val h = BiomeDresser.baseHeight(s, floor(x).toInt(), floor(z).toInt(), asIfAwake = true)
@@ -378,6 +505,17 @@ object Rivers {
             }
             if (span < Math.toRadians(45.0)) continue
             trace(s, thL + dir * span, span, -dir, n, forbid, maxHalf, prefer)?.let { rivers += it }
+        }
+        // newer valleys: a stream into every habitat neither river reaches (but the mountains and the volcano), from
+        // a spring in it down to the nearest river or the lake
+        if (s.riverStyle >= 3) {
+            val main = rivers.toList()
+            for (zone in s.habitats.keys.sorted()) {
+                if (zone in MOUNTAINS || zone == "water") continue
+                val reached = main.any { rv -> rv.zones.count { it == zone } >= 30 } || rivers.any { rv -> rv.zones.count { it == zone } >= 30 }
+                if (reached) continue
+                tributary(s, zone, rivers.size, rivers, forbid)?.let { rivers += it }
+            }
         }
         // each column near a river: how far from it, and which river point is nearest
         val cols = HashMap<Long, Long>()

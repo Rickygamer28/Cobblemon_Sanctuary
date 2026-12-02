@@ -1147,6 +1147,11 @@ object HabitatUpgrades {
         var a1 = a0
         while (a0 > -34 && wet(a0 - 1)) a0--
         while (a1 < 34 && wet(a1 + 1)) a1++
+        // (a strip of bank too short to come down onto and go up again from, with water past it, as where the river
+        // bends back across its line: the bridge carries on over that water too, rather than land in it)
+        fun more(from: Int, dir: Int): Int? { for (k in 1..7) if (wet(from + dir * k)) return from + dir * k; return null }
+        while (a1 < 34) { val n = more(a1, 1) ?: break; a1 = n; while (a1 < 34 && wet(a1 + 1)) a1++ }
+        while (a0 > -34) { val n = more(a0, -1) ?: break; a0 = n; while (a0 > -34 && wet(a0 - 1)) a0-- }
         if (a1 - a0 + 1 > 32) return b.no("too long")
         val span = a1 - a0 + 1
         // how high it walks (in half blocks: the top of a full block at y is 2y+2, of a slab 2y+1): over the water two
@@ -1174,6 +1179,8 @@ object HabitatUpgrades {
         }
         val aStart = ramp(-1) ?: return b.no("no bank for the ramp")
         val aEnd = ramp(1) ?: return b.no("no bank for the ramp")
+        // (each end comes down onto dry land)
+        for (a in listOf(aStart, aEnd)) if ((-1..1).any { w -> t(a, w) < W }) return b.no("lands in the water")
         fun deckY(p: Int) = if (p % 2 == 0) p / 2 - 1 else (p - 1) / 2
         fun deckBlock(p: Int): BlockState = if (p % 2 == 0) bs(st.deck) else bs(st.slab)
         fun noteTree(p: BlockPos) { if (b.level.getBlockState(p).`is`(BlockTags.LOGS)) b.treeAt = p }
@@ -1256,7 +1263,51 @@ object HabitatUpgrades {
                 } else if (!set(q, bs(st.rail))) return false
             }
         }
+        // where the path doesn't run straight on from an end (it crosses at a slant): a short stretch of path from
+        // the end to it, so the two meet
+        for ((end, dir) in listOf(aStart to -1, aEnd to 1)) connect(b, cx(end, 0), cz(end, 0), d, dir, deckY(plane[end]!!))
         return b.ok
+    }
+
+    /** A bit of path from a bridge's end at (x, z) on to the route's middle line, if that isn't straight ahead. */
+    private fun connect(b: Build, x: Int, z: Int, d: Direction, dir: Int, endY: Int) {
+        val ctx = b.ctx
+        val fx = d.stepX * dir
+        val fz = d.stepZ * dir
+        // the route's middle nearest ahead (within a few blocks)
+        var best: Pair<Int, Int>? = null
+        var bestD = Double.MAX_VALUE
+        for (k in 1..9) for (w in -9..9) {
+            val px = x + fx * k + (if (fx == 0) w else 0)
+            val pz = z + fz * k + (if (fz == 0) w else 0)
+            if (ctx.route(px, pz) > 0.9) continue
+            val dd = (k * k + w * w).toDouble()
+            if (dd < bestD) { bestD = dd; best = px to pz }
+        }
+        val (tx, tz) = best ?: return
+        if (kotlin.math.abs((tx - x) * (1 - kotlin.math.abs(fx)) + (tz - z) * (1 - kotlin.math.abs(fz))) <= 1) return // straight on already
+        // what the path's made of there
+        val ty = ctx.target(tx, tz)
+        val pathState = b.level.getBlockState(BlockPos(tx, ty, tz)).takeIf { BiomeDresser.isNatural(it) && !it.`is`(Blocks.GRASS_BLOCK) && !it.`is`(Blocks.DIRT) } ?: bs(Blocks.DIRT_PATH)
+        val steps = maxOf(kotlin.math.abs(tx - x), kotlin.math.abs(tz - z))
+        var lastY = endY
+        for (i in 1..steps) {
+            val px = x + Math.round((tx - x) * i.toDouble() / steps).toInt()
+            val pz = z + Math.round((tz - z) * i.toDouble() / steps).toInt()
+            for ((ox, oz) in listOf(0 to 0, (1 - kotlin.math.abs(fx)) to (1 - kotlin.math.abs(fz)))) {
+                val qx = px + ox
+                val qz = pz + oz
+                val g = ctx.target(qx, qz)
+                if (kotlin.math.abs(g - lastY) > 1 || g < W || !b.column(qx, qz) || ctx.route(qx, qz) > 6.0) return
+                val top = BlockPos(qx, g, qz)
+                val cur = b.level.getBlockState(top)
+                if (b.plan.containsKey(top.asLong()) || !BiomeDresser.isNatural(cur) || !cur.fluidState.isEmpty || cur == pathState) continue
+                if (!b.ground(top, pathState)) return
+                val above = top.above()
+                if (!b.level.getBlockState(above).isAir && Build.isFree(b.level.getBlockState(above))) b.put(above, bs(Blocks.AIR), optional = true)
+            }
+            lastY = ctx.target(px, pz)
+        }
     }
 
     // ================================================================== building

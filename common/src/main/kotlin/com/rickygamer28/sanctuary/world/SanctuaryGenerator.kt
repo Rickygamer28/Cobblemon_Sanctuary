@@ -987,9 +987,9 @@ object SanctuaryGenerator {
                 return
             }
             // made before the rivers ran through more habitats: the old courses and the new are built again, once
-            if (s.riverStyle < 2 && !com.rickygamer28.sanctuary.SelfTest.riversOff && !com.rickygamer28.sanctuary.SelfTest.holdRivers) {
+            if (s.riverStyle < 3 && !com.rickygamer28.sanctuary.SelfTest.riversOff && !com.rickygamer28.sanctuary.SelfTest.holdRivers) {
                 val old = if (Rivers.enabled(s)) Rivers.allColumns(s) else emptySet()
-                s.riverStyle = 2
+                s.riverStyle = 3
                 val now2 = if (Rivers.enabled(s)) Rivers.allColumns(s) else emptySet()
                 var n = 0
                 for (k in old + now2) {

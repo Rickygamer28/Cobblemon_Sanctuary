@@ -653,7 +653,7 @@ object Residents {
             // has none, in the lake
             if (swimmer && spawnZone != "water") {
                 repeat(8) {
-                    val (pt, pool) = Behaviour.waterSpotIn(level, s, spawnZone, level.random) ?: return@repeat
+                    val (pt, pool) = Behaviour.waterSpotIn(level, s, spawnZone, level.random, Behaviour.waterNeed(pokemon)) ?: return@repeat
                     if (!level.hasChunk(pt.first shr 4, pt.second shr 4) || !unseen(players, pt.first, pt.second)) return@repeat
                     inPocket = pool
                     return@run BlockPos(pt.first, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pt.first, pt.second), pt.second)
