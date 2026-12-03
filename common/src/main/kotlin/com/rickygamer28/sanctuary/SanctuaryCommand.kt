@@ -190,7 +190,8 @@ object SanctuaryCommand {
     /** Forms that only exist in battle (or for a while): not added. */
     private fun battleForm(name: String): Boolean {
         val n = name.lowercase()
-        return n.startsWith("mega") || n.startsWith("primal") || n.startsWith("gmax") || n.contains("gigantamax") || n.contains("eternamax") || n.startsWith("ultra")
+        // (anywhere in the name: "Clone-Mega-Y" and "Galar-Gmax" are battle forms too)
+        return com.rickygamer28.sanctuary.life.MegaCompat.battleFormName(n) || n.split('-', '_', ' ').any { it == "ultra" }
     }
 
     /** Every implemented Pokémon (with [forms], every form too) into the player's PC, marked so they can be taken out again. */
@@ -203,7 +204,7 @@ object SanctuaryCommand {
             if ("not_modeled" in sp.labels) continue
             // (and ones whose models crash the game)
             if (runCatching { SanctuaryConfig.hiddenSpecies.get().any { it.trim().lowercase().substringAfter(':') == sp.resourceIdentifier.path.lowercase() } }.getOrDefault(false)) continue
-            val list = listOf(sp.standardForm) + if (forms) sp.forms.filter { it.name != sp.standardForm.name && !battleForm(it.name) && it.aspects.isNotEmpty() } else emptyList()
+            val list = listOf(sp.standardForm) + if (forms) sp.forms.filter { f -> f.name != sp.standardForm.name && !battleForm(f.name) && f.aspects.isNotEmpty() && f.aspects.none { battleForm(it) } } else emptyList()
             for (f in list.distinctBy { it.name }) runCatching {
                 val p = sp.create(30)
                 if (f.name != sp.standardForm.name) {

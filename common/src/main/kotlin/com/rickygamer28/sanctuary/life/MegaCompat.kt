@@ -78,7 +78,13 @@ object MegaCompat {
     private val partySeen = HashMap<UUID, Set<UUID>>()
     /** Leftover Megas already taken out of it once (one that stays one is its own form: it isn't tried again). */
     private val staleTried = HashSet<UUID>()
-    private val MEGA_ASPECTS = setOf("mega", "mega_x", "mega_y", "mega-x", "mega-y", "primal")
+    private val MEGA_ASPECTS = setOf("mega", "mega_x", "mega_y", "mega_z", "mega-x", "mega-y", "mega-z", "primal", "gmax", "gigantamax", "eternamax")
+    /** Words in a form's name that make it a battle-only form ("Mega-Y", "Clone-Mega-Y", "Galar-Gmax"…). */
+    private val BATTLE_WORDS = setOf("mega", "megax", "megay", "megaz", "primal", "gmax", "gigantamax", "eternamax")
+
+    /** Is a form's name one of a battle-only form's (a Mega, Primal, Gigantamax, whatever comes before it)? */
+    fun battleFormName(name: String): Boolean =
+        name.lowercase().split('-', '_', ' ').any { it in BATTLE_WORDS }
 
     /** The server's own record of the Pokémon play-fights changed (see SanctuaryData.formChanges). */
     private fun record(): HashMap<UUID, net.minecraft.nbt.CompoundTag>? =
@@ -149,7 +155,7 @@ object MegaCompat {
     }
 
     fun isMega(pokemon: Pokemon): Boolean =
-        pokemon.aspects.any { it.lowercase() in MEGA_ASPECTS } || pokemon.form.name.lowercase().startsWith("mega")
+        pokemon.aspects.any { it.lowercase() in MEGA_ASPECTS } || battleFormName(pokemon.form.name)
 
     /** Is the Pokémon in a form it took for a while in the sanctuary (a Mega, a Primal, Sky Forme…)? Its home stays its normal form's. */
     fun isChanged(pokemon: Pokemon): Boolean =
@@ -237,9 +243,12 @@ object MegaCompat {
         val key = p.substringBefore('=', "").trim()
         val value = p.substringAfter('=', "").trim()
         if (key.isEmpty() || key.contains(' ') || value.isEmpty() || value.contains(' ')) return false
-        val existing = pokemon.features.firstOrNull { it.name.equals(key, true) } as? StringSpeciesFeature ?: return false
+        val existing = pokemon.features.firstOrNull { it.name.equals(key, true) }
+        // (a flag the Pokémon has, or a true/false value: Cobblemon's properties take those fine)
+        if (existing is FlagSpeciesFeature || value.equals("true", true) || value.equals("false", true)) return false
+        // (otherwise the way Mega Showdown itself does it: the feature set straight, whether it has one yet or not)
         runCatching {
-            val f = StringSpeciesFeature(existing.name, value)
+            val f = StringSpeciesFeature((existing as? StringSpeciesFeature)?.name ?: key, value)
             if (entity != null && !entity.isRemoved && entity.pokemon === pokemon) f.apply(entity) else f.apply(pokemon)
         }.onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't set {}", p, it) }
         // (and if that didn't take either, by hand)
@@ -427,13 +436,14 @@ object MegaCompat {
         if (record()?.remove(pokemon.uuid) != null) dirty()
     }
 
-    /** Takes a Mega or Primal out of it, whichever way it was made (Mega Showdown's features, or an aspect added by hand). */
+    /** Takes a Mega, Primal or Gigantamax out of it, whichever way it was made (Mega Showdown's features, or an aspect added by hand). */
     private fun unMega(pokemon: Pokemon, entity: PokemonEntity?) {
         val forced = pokemon.forcedAspects.filter { it.lowercase() !in MEGA_ASPECTS }.toSet()
         val props = ArrayList<String>()
         if (megaShowdownLoaded) {
             if (pokemon.features.any { it.name == "mega_evolution" }) props += "mega_evolution=none"
             if (pokemon.features.any { it.name == "reversion_state" }) props += "reversion_state=standard"
+            if (pokemon.features.any { it.name == "dynamax_form" }) props += "dynamax_form=none"
         }
         props += FORCED + forced.joinToString(",")
         applyTo(pokemon, entity, props)
@@ -479,12 +489,16 @@ object MegaCompat {
             if (!fighting && data != null) for (pokemon in list) {
                 if (seen != null && pokemon.uuid in seen) continue
                 if (!isMega(pokemon) || saved(pokemon, SAVED_REVERT).isNotEmpty()) continue
-                if (pokemon.uuid !in staleTried && data.sanctuaries.values.any { pokemon.uuid in it.residents }) {
+                val test = runCatching { pokemon.persistentData.getBoolean("sanctuary_test") }.getOrDefault(false)
+                if (pokemon.uuid !in staleTried && (test || data.sanctuaries.values.any { pokemon.uuid in it.residents })) {
                     staleTried += pokemon.uuid
                     runCatching { unMega(pokemon, null) }
+                    if (isMega(pokemon)) CobblemonSanctuary.LOGGER.warn("Sanctuary: {} in {}'s party is still in its {} form (aspects {}, features {})",
+                        pokemon.species.name, player.gameProfile.name, pokemon.form.name, pokemon.aspects, pokemon.features.joinToString { it.name })
                 }
             }
-            partySeen[player.uuid] = list.map { it.uuid }.toSet()
+            // (looked at again once the battle is over)
+            if (!fighting) partySeen[player.uuid] = list.map { it.uuid }.toSet()
         }
         partySeen.keys.retainAll(online)
     }
