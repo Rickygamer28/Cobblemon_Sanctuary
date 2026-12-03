@@ -57,6 +57,9 @@ jobs:
           EXP_F=$(curl -fsSL 'https://api.modrinth.com/v2/project/HtRy1shF/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].id')
           # JEI (optional compatibility): the newest 1.21.1 API
           JEI=$(curl -fsSL https://maven.blamejared.com/mezz/jei/jei-1.21.1-common-api/maven-metadata.xml | latest '19\.\d+\.\d+\.\d+')
+          # (its maven can be down: then the mirror, then the version pinned in gradle.properties)
+          [ -n "$JEI" ] || JEI=$(curl -fsSL https://modmaven.dev/mezz/jei/jei-1.21.1-common-api/maven-metadata.xml | latest '19\.\d+\.\d+\.\d+' || true)
+          [ -n "$JEI" ] || JEI=$(grep '^jei_version=' gradle.properties | cut -d= -f2)
           # more optional compatibility (compiled against, never needed): the newest 1.21.1 build of each, per loader
           mr() { curl -fsSL "https://api.modrinth.com/v2/project/$1/version?loaders=%5B%22$2%22%5D&game_versions=%5B%221.21.1%22%5D" | jq -r '.[0].id'; }
           JADE_N=$(mr jade neoforge); JADE_F=$(mr jade fabric)
