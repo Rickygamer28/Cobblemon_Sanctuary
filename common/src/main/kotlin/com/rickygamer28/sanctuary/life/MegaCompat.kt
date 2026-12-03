@@ -74,6 +74,19 @@ object MegaCompat {
     private val lastRoll = HashMap<UUID, Long>()
     private val MEGA_ASPECTS = setOf("mega", "mega_x", "mega_y", "mega-x", "mega-y", "primal")
 
+    /** The server's own record of the Pokémon play-fights changed (see SanctuaryData.formChanges). */
+    private fun record(): HashMap<UUID, net.minecraft.nbt.CompoundTag>? =
+        CobblemonSanctuary.server?.let { runCatching { com.rickygamer28.sanctuary.data.SanctuaryData.get(it).formChanges }.getOrNull() }
+
+    private fun dirty() { CobblemonSanctuary.server?.let { runCatching { com.rickygamer28.sanctuary.data.SanctuaryData.get(it).setDirty() } } }
+
+    /** What's kept about a change, under [key]: on the Pokémon, or failing that in the server's record. */
+    private fun saved(pokemon: Pokemon, key: String): String =
+        runCatching { pokemon.persistentData.getString(key) }.getOrDefault("").ifEmpty { record()?.get(pokemon.uuid)?.getString(key).orEmpty() }
+
+    private fun savedUntil(pokemon: Pokemon): Long =
+        runCatching { pokemon.persistentData.getLong(SAVED_UNTIL) }.getOrDefault(0L).takeIf { it != 0L } ?: (record()?.get(pokemon.uuid)?.getLong(SAVED_UNTIL) ?: 0L)
+
     private fun strings(e: JsonElement?): List<String> = when {
         e == null || e.isJsonNull -> emptyList()
         e.isJsonArray -> e.asJsonArray.mapNotNull { if (it.isJsonPrimitive) it.asString else null }
@@ -286,6 +299,15 @@ object MegaCompat {
             pokemon.persistentData.putString(SAVED_FORM, formBefore)
             pokemon.persistentData.putString(SAVED_FALLBACK, stone.revert.joinToString("\n"))
         }
+        runCatching {
+            record()?.put(pokemon.uuid, net.minecraft.nbt.CompoundTag().also { t ->
+                t.putString(SAVED_REVERT, back.joinToString("\n"))
+                t.putLong(SAVED_UNTIL, until)
+                t.putString(SAVED_FORM, formBefore)
+                t.putString(SAVED_FALLBACK, stone.revert.joinToString("\n"))
+            })
+            dirty()
+        }
         level.playSound(null, entity.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.NEUTRAL, 1f, 1.4f)
         level.sendParticles(ParticleTypes.END_ROD, entity.x, entity.y + entity.bbHeight * 0.6, entity.z, 40, 0.6, 0.8, 0.6, 0.08)
         level.sendParticles(ParticleTypes.FLASH, entity.x, entity.y + entity.bbHeight * 0.6, entity.z, 1, 0.0, 0.0, 0.0, 0.0)
@@ -330,9 +352,9 @@ object MegaCompat {
                 if (a.entity !== e) active[pokemon.uuid] = Active(a.revertAt, a.revert, e)
                 continue
             }
-            val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
+            val saved = saved(pokemon, SAVED_REVERT)
             if (saved.isEmpty()) continue
-            val until = runCatching { pokemon.persistentData.getLong(SAVED_UNTIL) }.getOrDefault(0L)
+            val until = savedUntil(pokemon)
             if (until in (now + 1)..(now + 20L * 3600)) active[pokemon.uuid] = Active(until, saved.split('\n'), e)
             else { putBack(pokemon, e, saved.split('\n')); budget-- }
         }
@@ -344,17 +366,18 @@ object MegaCompat {
      */
     private fun putBack(pokemon: Pokemon, entity: PokemonEntity?, revert: List<String>) {
         val data = runCatching { pokemon.persistentData }.getOrNull()
-        val saved = data?.getString(SAVED_REVERT).orEmpty()
+        val saved = saved(pokemon, SAVED_REVERT)
         applyTo(pokemon, entity, if (saved.isNotEmpty()) saved.split('\n') else revert)
-        val formBefore = data?.getString(SAVED_FORM).orEmpty()
+        val formBefore = saved(pokemon, SAVED_FORM)
         if (formBefore.isNotEmpty() && !pokemon.form.name.equals(formBefore, true)) {
-            val fallback = data?.getString(SAVED_FALLBACK).orEmpty()
+            val fallback = saved(pokemon, SAVED_FALLBACK)
             if (fallback.isNotEmpty()) applyTo(pokemon, entity, fallback.split('\n'))
         }
         if (formBefore.isNotEmpty() && !pokemon.form.name.equals(formBefore, true) && isMega(pokemon)) unMega(pokemon, entity)
         if (!pokemon.form.name.equals(formBefore, true) && formBefore.isNotEmpty())
             CobblemonSanctuary.LOGGER.warn("Sanctuary: {} didn't go back to its {} form (it's {})", pokemon.species.name, formBefore, pokemon.form.name)
         runCatching { for (k in listOf(SAVED_REVERT, SAVED_UNTIL, SAVED_FORM, SAVED_FALLBACK)) data?.remove(k) }
+        if (record()?.remove(pokemon.uuid) != null) dirty()
     }
 
     /** Takes a Mega or Primal out of it, whichever way it was made (Mega Showdown's features, or an aspect added by hand). */
@@ -372,7 +395,7 @@ object MegaCompat {
     /** Before a resident goes back to its PC (despawn, server stop): it shouldn't stay changed. */
     fun onDespawn(entity: PokemonEntity) {
         val a = active.remove(entity.pokemon.uuid)
-        val saved = runCatching { entity.pokemon.persistentData.contains(SAVED_REVERT) }.getOrDefault(false)
+        val saved = saved(entity.pokemon, SAVED_REVERT).isNotEmpty()
         if (a != null || saved) putBack(entity.pokemon, null, a?.revert ?: emptyList())
     }
 
@@ -381,7 +404,7 @@ object MegaCompat {
      * while it was), it comes out normal.
      */
     fun cleanStale(pokemon: Pokemon) {
-        val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
+        val saved = saved(pokemon, SAVED_REVERT)
         val a = active.remove(pokemon.uuid)
         // (only ones the sanctuary changed: a Mega its trainer made or got some other way is left as it is)
         if (saved.isNotEmpty() || a != null) putBack(pokemon, null, a?.revert ?: saved.split('\n'))
@@ -403,7 +426,7 @@ object MegaCompat {
 
     /** Puts [pokemon] back now if the sanctuary changed it (and it isn't one of its residents out and about). */
     fun revertNow(pokemon: Pokemon) {
-        val saved = runCatching { pokemon.persistentData.getString(SAVED_REVERT) }.getOrDefault("")
+        val saved = saved(pokemon, SAVED_REVERT)
         val a = active[pokemon.uuid]
         if (saved.isEmpty() && a == null) return
         active.remove(pokemon.uuid)

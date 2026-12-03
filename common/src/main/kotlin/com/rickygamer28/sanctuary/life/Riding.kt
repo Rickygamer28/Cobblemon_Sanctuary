@@ -23,6 +23,10 @@ object Riding {
                 runCatching { if (!allowed(e.player, e.pokemon)) e.cancel() }
                     .onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't check a ride in a sanctuary", it) }
             }
+            // (whichever way they got on, they're told how to get off)
+            com.cobblemon.mod.common.api.events.CobblemonEvents.RIDE_EVENT_POST.subscribe(com.cobblemon.mod.common.api.Priority.NORMAL) { e ->
+                runCatching { if (e.pokemon.tethering is SanctuaryTethering) e.player.displayClientMessage(Text.info("Hold sneak to get off."), true) }
+            }
         }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: couldn't watch for riding", it) }
     }
 
@@ -65,6 +69,9 @@ object Riding {
             sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} can't be ridden."), true)
             return net.minecraft.world.InteractionResult.SUCCESS
         }
+        // its own trainer gets Cobblemon's wheel as anywhere (its Ride goes through the same checks, see [hook]),
+        // when the wheel can offer the ride; otherwise on it goes here
+        if (entity.ownerUUID == sp.uuid && runCatching { entity.isRideableFor(sp) }.getOrDefault(false)) return null
         lastTry[sp.uuid] = now
         if (!allowed(sp, entity)) return net.minecraft.world.InteractionResult.SUCCESS
         if (entity.isVehicle) {
@@ -80,7 +87,6 @@ object Riding {
         // (the game won't seat anyone who's sneaking, and the click to get on is a sneaking one: as Cobblemon does)
         sp.setShiftKeyDown(false)
         val ok = sp.startRiding(entity)
-        if (ok) sp.displayClientMessage(Text.info("Hold sneak to get off."), true)
         if (ok) runCatching {
             val post = com.cobblemon.mod.common.api.events.pokemon.RidePokemonEvent.Post(sp, entity)
             com.cobblemon.mod.common.api.events.CobblemonEvents.RIDE_EVENT_POST.post(post)

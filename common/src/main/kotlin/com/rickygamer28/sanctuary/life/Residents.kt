@@ -601,9 +601,15 @@ object Residents {
         var sent = 0
         for (r in rt.live.values.toList()) {
             if (r.leaving && r.pokemonId in wantedIds) { r.leaving = false; r.leaveTarget = null; r.busyUntil = 0 } // wanted again
-            // another mod changed its mark (an alpha's): the trainer's choice stays
+            // its mark changed: the Alpha mark put back on an alpha by Cobblemon is undone (the trainer's choice
+            // stays); any other change is the trainer's own choice, kept from now on
             val pk = r.entity.pokemon
-            if (pk.activeMark != r.mark && pk.uuid == r.pokemonId) runCatching { pk.activeMark = r.mark }
+            if (pk.activeMark != r.mark && pk.uuid == r.pokemonId) {
+                val now2 = pk.activeMark?.identifier?.toString() ?: "-"
+                val chosen = s.resident(pk.uuid).mark
+                if (now2 == ALPHA_MARK && pk.isAlpha && chosen != null && chosen != ALPHA_MARK) runCatching { pk.activeMark = r.mark }
+                else { r.mark = pk.activeMark; s.resident(pk.uuid).mark = now2 }
+            }
             // boxed in by blocks for a few seconds (a giant in a den, a cave, a hedge): out to open ground nearby
             if (!r.entity.isVehicle) unstick(level, r, now)
             // its link's "pasture" follows it (pasture mods pull Pokémon back to their pasture otherwise)
@@ -649,6 +655,8 @@ object Residents {
         // (the habitats' little pockets, ponds and patches are only for the smaller ones: a giant would fill one)
         // (as big as any form it could take: a small one with a giant Mega or form goes elsewhere too)
         val fitsPocket = com.rickygamer28.sanctuary.world.Dens.maxSizeOf(pokemon).let { (w, h) -> w <= 1.8f && h <= 2.2f }
+        // (and only a few to each: a small pond or patch holds one or two, a big one a handful)
+        fun roomIn(p: ZoneLayout.Pocket): Boolean = rt.live.values.count { it.pocket == p } < maxOf(1, (p.r * p.r / 28.0).toInt()).coerceAtMost(6)
         var inCave = false
         val pos = at ?: run {
             val range = SanctuaryConfig.spawnRange.get().toDouble()
@@ -659,6 +667,7 @@ object Residents {
                 repeat(8) {
                     val (pt, pool) = Behaviour.waterSpotIn(level, s, spawnZone, level.random, Behaviour.waterNeed(pokemon)) ?: return@repeat
                     if (!level.hasChunk(pt.first shr 4, pt.second shr 4) || !unseen(players, pt.first, pt.second)) return@repeat
+                    if (pool != null && !roomIn(pool)) return@repeat
                     inPocket = pool
                     return@run BlockPos(pt.first, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pt.first, pt.second), pt.second)
                 }
@@ -682,6 +691,7 @@ object Residents {
             if (ownPocket != null && fitsPocket && level.random.nextDouble() < 0.8) {
                 repeat(4) {
                     val (p, pt) = ZoneLayout.pocketPoint(s, ownPocket, level.random) ?: return@repeat
+                    if (!roomIn(p)) return@repeat
                     if (!level.hasChunk(pt.first shr 4, pt.second shr 4)) return@repeat
                     if (!unseen(players, pt.first, pt.second)) return@repeat
                     inPocket = p
@@ -693,6 +703,7 @@ object Residents {
                 val near = players.randomOrNull()?.let { it.blockX to it.blockZ }
                 repeat(4) {
                     val (p, pt) = ZoneLayout.pocketPoint(s, spawnZone, level.random, near) ?: return@repeat
+                    if (!roomIn(p)) return@repeat
                     if (!level.hasChunk(pt.first shr 4, pt.second shr 4)) return@repeat
                     if (swimmer && !Behaviour.isWater(level, pt.first, pt.second)) return@repeat
                     if (!unseen(players, pt.first, pt.second)) return@repeat

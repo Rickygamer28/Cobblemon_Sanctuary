@@ -37,10 +37,11 @@ object Behaviour {
         if (need >= 2) return null
         // a river through the habitat: mostly its stretch here, now and then a swim on along it into the next habitat
         if (zone in com.rickygamer28.sanctuary.world.Rivers.zones(s)) {
-            repeat(if (need >= 1) 4 else 1) {
+            // (mostly the river: a few tries before a pond)
+            repeat(4) {
                 val roam = random.nextInt(6) == 0
                 val spot = if (roam) com.rickygamer28.sanctuary.world.Rivers.spotAlong(s, zone, random, 40, 110)
-                    else if (need >= 1 || random.nextInt(3) != 0) com.rickygamer28.sanctuary.world.Rivers.spotIn(s, zone, random) else null
+                    else if (need >= 1 || random.nextInt(6) != 0) com.rickygamer28.sanctuary.world.Rivers.spotIn(s, zone, random) else null
                 // (a big one: only where the river's wide)
                 if (spot != null && need >= 1 && (com.rickygamer28.sanctuary.world.Rivers.at(s, spot.first, spot.second)?.half ?: 0.0) < 3.0) return@repeat
                 if (spot != null && level.hasChunk(spot.first shr 4, spot.second shr 4) && isWater(level, spot.first, spot.second)) return spot to null
