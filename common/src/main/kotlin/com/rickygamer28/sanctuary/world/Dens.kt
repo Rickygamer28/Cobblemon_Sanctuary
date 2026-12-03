@@ -100,6 +100,25 @@ object Dens {
         f.hitbox.width * k to f.hitbox.height * k
     }.getOrDefault(1f to 1f)
 
+    /**
+     * The biggest it can ever be: of every form its species has (a Mega, Hoopa unbound…) and the one it's in now, at
+     * its own size. For where only the smaller ones fit, in case it changes form there.
+     */
+    fun maxSizeOf(pokemon: com.cobblemon.mod.common.pokemon.Pokemon): Pair<Float, Float> {
+        val (w0, h0) = sizeOf(pokemon)
+        var w = w0
+        var h = h0
+        runCatching {
+            val k = pokemon.scaleModifier
+            runCatching { w = maxOf(w, pokemon.species.hitbox.width * pokemon.species.baseScale * k); h = maxOf(h, pokemon.species.hitbox.height * pokemon.species.baseScale * k) }
+            for (f in pokemon.species.forms) {
+                w = maxOf(w, f.hitbox.width * f.baseScale * k)
+                h = maxOf(h, f.hitbox.height * f.baseScale * k)
+            }
+        }
+        return w to h
+    }
+
     fun intact(level: ServerLevel, d: Den): Boolean =
         level.getBlockState(d.mouth).isAir && !level.getBlockState(d.roof).isAir
 

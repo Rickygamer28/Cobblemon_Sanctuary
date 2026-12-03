@@ -647,7 +647,8 @@ object Residents {
         var fromDen: com.rickygamer28.sanctuary.world.Dens.Den? = null
         var inPocket: ZoneLayout.Pocket? = null
         // (the habitats' little pockets, ponds and patches are only for the smaller ones: a giant would fill one)
-        val fitsPocket = com.rickygamer28.sanctuary.world.Dens.sizeOf(pokemon).let { (w, h) -> w <= 1.8f && h <= 2.2f }
+        // (as big as any form it could take: a small one with a giant Mega or form goes elsewhere too)
+        val fitsPocket = com.rickygamer28.sanctuary.world.Dens.maxSizeOf(pokemon).let { (w, h) -> w <= 1.8f && h <= 2.2f }
         var inCave = false
         val pos = at ?: run {
             val range = SanctuaryConfig.spawnRange.get().toDouble()

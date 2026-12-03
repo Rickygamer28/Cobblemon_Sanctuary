@@ -28,7 +28,7 @@ object Behaviour {
      * (a Wailord: only the lake).
      */
     fun waterNeed(pokemon: com.cobblemon.mod.common.pokemon.Pokemon): Int {
-        val (w, h) = com.rickygamer28.sanctuary.world.Dens.sizeOf(pokemon)
+        val (w, h) = com.rickygamer28.sanctuary.world.Dens.maxSizeOf(pokemon)
         return when { w > 4.5f || h > 4.5f -> 2; w > 2.2f || h > 2.5f -> 1; else -> 0 }
     }
 
