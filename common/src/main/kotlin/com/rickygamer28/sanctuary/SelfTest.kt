@@ -265,6 +265,18 @@ object SelfTest {
                 // and from above at a slant (how it meets the path on both banks)
                 runCatching { Showcase.render(level, c.x, c.z, 22, BiomeDresser.WATER_Y - 6, BiomeDresser.WATER_Y + 22, "selftest-bridge3d-$name-${c.route}-${c.index}.png", "${c.key} $name") }
             }
+            // the Region page's map, as the player sees it
+            runCatching {
+                val t = com.rickygamer28.sanctuary.ui.RegionMap.build(s)
+                val map = t.getByteArray("map")
+                val n = kotlin.math.sqrt(map.size.toDouble()).toInt()
+                val colorOf = com.rickygamer28.sanctuary.world.ZoneLayout.HABITATS.withIndex().associate { (k, z) -> (k + 2) to com.rickygamer28.sanctuary.ui.typeColor(z) }
+                val px = com.rickygamer28.sanctuary.ui.RegionMapPainter.paint(n, map, t.getByteArray("mapH"), t.getByteArray("mapF"), colorOf)
+                val side = n * com.rickygamer28.sanctuary.ui.RegionMapPainter.SCALE
+                val pic = java.awt.image.BufferedImage(side, side, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                for (yy in 0 until side) for (xx in 0 until side) pic.setRGB(xx, yy, if (px[yy * side + xx] == 0) 0x2E2B25 else px[yy * side + xx] and 0xFFFFFF)
+                javax.imageio.ImageIO.write(pic, "png", File("selftest-regionmap-$name.png"))
+            }.onFailure { log("region map picture failed: $it") }
             // each river where the land beside it is highest (its valley's sides: sloping, never a wall)
             if (name == "stage7" || name == "stage1") for ((i, rv) in com.rickygamer28.sanctuary.world.Rivers.rivers(s).withIndex().take(4)) {
                 var best = -1
