@@ -170,6 +170,8 @@ object Rivers {
             v = W - 1 - ((depth - 1) * k).roundToInt()
         } else {
             if (onRoute) return h
+            // (newest: a pond's rim, a landmark's or a town building's ground isn't cut down for a river's bank)
+            if (s.riverStyle >= 6 && (ZoneLayout.pocketAt(s, x, z) != null || Landmarks.near(s, x, z))) return h
             val bankW = if (s.riverStyle >= 5) r.bank else bank(s)
             if (r.dist >= r.half + bankW) return h
             if (s.riverStyle >= 4) {
@@ -309,7 +311,9 @@ object Rivers {
         private val kinds = ArrayList<String>()
 
         init {
-            val reach = maxHalf + bank(s)
+            // (newest: the banks stop short of what keeps its ground themselves, see [shape]: so only the water and a
+            // little room need keeping away, and the river has room to wind between them)
+            val reach = if (s.riverStyle >= 6) maxHalf + 3.0 else maxHalf + bank(s)
             val sc = scale(s)
             // the landmarks' spots (in the middle of every habitat), and anything already standing there
             // (the river stops a few blocks into the lake, so the lake's own only needs its own room)
