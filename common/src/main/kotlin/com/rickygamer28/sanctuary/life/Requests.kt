@@ -65,7 +65,7 @@ object Requests {
         Level(8, "Decorated Routes", "Benches, flower posts and signposts appear along the routes, and every habitat gets little details of its own: reeds and stepping stones by the lake, mushroom rings in the forest, snow drifts and icicles on the peak, graves and cobwebs by the haunted tower, bones in the dragons' den, sparking cables at the power plant…"),
         Level(15, "Lit Landmarks", "Lantern posts go up around every landmark."),
         Level(25, "An Even Bigger Basket", "The basket grows to 81 slots, with twice the room for each thing, and residents gather more often."),
-        Level(40, "Grateful Gifts", "Residents you've helped bring you gifts twice as often, and you can craft the Sanctuary Charm (wild visitors trust you faster)."),
+        Level(40, "Grateful Gifts", "Residents you've helped bring you gifts twice as often, you can craft the Sanctuary Charm (wild visitors trust you faster), and residents let you ride them: sneak and right-click one that can be ridden, by land, water or sky."),
         Level(60, "The Biggest Basket", "The basket grows to 108 slots, with three times the room for each thing, and more finds every trip."),
         Level(85, "New Looks", "Every habitat and the town get a fourth look to choose on the Region tab."),
         Level(100, "Basket Link", "Craft a Basket Link: place it anywhere, even in the overworld, to open the basket from there, and hoppers under it can pull the items out."),
@@ -84,6 +84,8 @@ object Requests {
     const val GIFTS_LEVEL = 5
     /** The Sanctuary Charm can be crafted (with Grateful Gifts). */
     const val CHARM_LEVEL = 5
+    /** Residents let the valley's members ride them (with Grateful Gifts). */
+    const val RIDE_LEVEL = 5
     const val LOOKS_LEVEL = 7
     const val LINK_LEVEL = 8
     const val BLOOM_LEVEL = 13

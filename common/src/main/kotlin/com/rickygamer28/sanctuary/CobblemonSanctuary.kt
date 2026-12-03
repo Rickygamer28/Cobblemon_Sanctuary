@@ -38,7 +38,7 @@ object CobblemonSanctuary {
     @Volatile
     var server: MinecraftServer? = null
 
-    fun serverStarting(s: MinecraftServer) { server = s; com.rickygamer28.sanctuary.life.MegaCompat.hookBattles() }
+    fun serverStarting(s: MinecraftServer) { server = s; com.rickygamer28.sanctuary.life.MegaCompat.hookBattles(); com.rickygamer28.sanctuary.life.Riding.hook() }
     // types can change when the game loads its data (Gravelmon retypes some Pokémon) or on /reload: read them again
     fun serverStarted() {
         com.rickygamer28.sanctuary.world.TypeLogic.clearCache()

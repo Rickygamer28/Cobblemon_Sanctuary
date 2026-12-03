@@ -50,3 +50,4 @@
 ^com/cobblemon/mod/common/api/abilities/Ability\.class$
 ^com/cobblemon/mod/common/pokemon/ai/
 ^com/cobblemon/mod/common/block/[A-Za-z]*(Tumblestone|Cluster|Gem|Crystal)
+^com/cobblemon/mod/common/api/events/pokemon/RidePokemonEvent

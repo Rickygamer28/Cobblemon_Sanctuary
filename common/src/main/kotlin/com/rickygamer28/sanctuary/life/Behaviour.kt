@@ -111,6 +111,8 @@ object Behaviour {
         for (r in residents) {
             val e = r.entity
             if (e.isRemoved) continue
+            // (someone's riding it: it goes where they take it)
+            if (e.isVehicle) continue
             if (r.leaving) { Leaving.tick(level, s, rt, r, now); continue }
             if (Greeting.follow(level, s, rt, r, now)) continue
             if (r.swimmer) { swim(level, s, rt, r, now); continue }
