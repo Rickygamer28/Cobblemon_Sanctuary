@@ -802,14 +802,16 @@ object Rivers {
                 val z = cz + sin(th) * r
                 cost[i][j] = when {
                     forbid.at(x, z) -> INF
-                    r < rInner && i < n - 1 && !inLake(s, x, z) -> INF
                     i == n - 1 && !inLake(s, x, z) -> INF // it ends in the lake
                     else -> nodeCost(s, x, z, salt) + (if (s.riverStyle >= 2) 0.03 else 0.01) * (r - min(prefer, rMax - 8)) * (r - min(prefer, rMax - 8)) +
                         // (across a route, not along it: every route, the sleeping habitats' too, so it never moves)
-                        (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0)
+                        (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0) +
+                        (if (r < rInner && !inLake(s, x, z)) 0.3 * (rInner - r) * (rInner - r) else 0.0)
                 }
             }
         }
+        // (newest: it may swing out or in more sharply, to find its way between what's kept clear)
+        val swing = if (s.riverStyle >= 6) 4 else 2
         var acc = cost[0].copyOf()
         val back = Array(n) { ByteArray(m) }
         for (i in 1 until n) {
@@ -819,7 +821,7 @@ object Rivers {
                 if (c >= INF) continue
                 var best = INF
                 var bk = 0
-                for (dk in -2..2) {
+                for (dk in -swing..swing) {
                     val pj = j - dk
                     if (pj < 0 || pj >= m) continue
                     val v = acc[pj]
@@ -911,6 +913,7 @@ object Rivers {
         val cz = s.center.z + 0.5
         val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
         val rMax = s.size.radius - 18.0 - 10.0 * scale(s)
+        val rInner = rMin + (prefer - rMin) * 0.45
         val G = 4.0
         // the spring: the first spot along its stretch, nearest the distance it likes, that's free (and failing
         // that, the next ones on along it)
@@ -944,8 +947,9 @@ object Rivers {
             when {
                 r < rMin || r > rMax -> INF
                 forbid.at(x, z) && !inLake(s, x, z) -> INF
-                else -> nodeCost(s, x, z, salt) + 0.03 * (r - prefer) * (r - prefer) +
-                    (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0)
+                else -> nodeCost(s, x, z, salt) + 0.04 * (r - prefer) * (r - prefer) +
+                    (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0) +
+                    (if (r < rInner && !inLake(s, x, z)) 0.3 * (rInner - r) * (rInner - r) else 0.0)
             }
         }
         val best = HashMap<Long, Double>()
