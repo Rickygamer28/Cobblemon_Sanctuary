@@ -950,8 +950,10 @@ object Rivers {
             while (t >= 2 * PI) t -= 2 * PI
             val inStretch = t <= span + 0.3 || t >= 2 * PI - 0.3
             when {
-                r < rMin || r > rMax || !inStretch -> INF
+                // (it may pass closer to the town, or nearer the wall, than a river round the ring: dearly)
+                r < s.size.hubRadius + 6.0 || r > s.size.radius - 14.0 || !inStretch -> INF
                 forbid.at(x, z) && !inLake(s, x, z) -> INF
+                r < rMin || r > rMax -> 60.0 + nodeCost(s, x, z, salt)
                 else -> nodeCost(s, x, z, salt) + 0.04 * (r - prefer) * (r - prefer) +
                     (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0) +
                     (if (r < rInner && !inLake(s, x, z)) 0.3 * (rInner - r) * (rInner - r) else 0.0)
