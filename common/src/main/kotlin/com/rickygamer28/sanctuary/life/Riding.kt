@@ -69,12 +69,11 @@ object Riding {
             sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} can't be ridden."), true)
             return net.minecraft.world.InteractionResult.SUCCESS
         }
-        // its own trainer gets Cobblemon's wheel as anywhere (its Ride goes through the same checks, see [hook]),
-        // when the wheel can offer the ride; otherwise on it goes here
-        // (Cobblemon itself only shows it for a Pokémon in its trainer's party: a resident lives in the PC, so Cobblemon
-        // would just put them on it. So the wheel is sent from here; its Ride option comes back through Cobblemon.)
+        // its own trainer gets Cobblemon's wheel, as with a Pokémon out of the party. Cobblemon only shows it for party
+        // Pokémon (a resident lives in the PC), so it's sent from here; and Cobblemon's own riding turns down any
+        // tethered Pokémon, residents included, so the wheel's Ride comes back to [fromWheel] (ResidentRideMixin)
         val mine = entity.ownerUUID == sp.uuid || runCatching { entity.pokemon.getOwnerUUID() == sp.uuid }.getOrDefault(false)
-        if (mine && runCatching { entity.isRideableFor(sp) }.getOrDefault(false)) {
+        if (mine) {
             lastTry[sp.uuid] = now
             val sent = runCatching {
                 com.cobblemon.mod.common.net.messages.client.ui.InteractPokemonUIPacket(entity.uuid, false, false, false, true).sendToPlayer(sp)
@@ -82,10 +81,26 @@ object Riding {
             if (sent) return net.minecraft.world.InteractionResult.SUCCESS
         }
         lastTry[sp.uuid] = now
-        if (!allowed(sp, entity)) return net.minecraft.world.InteractionResult.SUCCESS
+        mount(sp, entity)
+        return net.minecraft.world.InteractionResult.SUCCESS
+    }
+
+    /** The wheel's Ride option on a resident (Cobblemon's own riding turns tethered Pokémon down). */
+    @JvmStatic
+    fun fromWheel(sp: ServerPlayer, entity: PokemonEntity): Boolean {
+        if (entity.tethering !is SanctuaryTethering) return false
+        if (sp.isPassenger) return false
+        val rideable = runCatching { entity.ridingController != null && entity.seats.isNotEmpty() }.getOrDefault(false)
+        if (!rideable) { sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} can't be ridden."), true); return false }
+        if (sp.distanceToSqr(entity) > 64.0) return false
+        return mount(sp, entity)
+    }
+
+    private fun mount(sp: ServerPlayer, entity: PokemonEntity): Boolean {
+        if (!allowed(sp, entity)) return false
         if (entity.isVehicle) {
             sp.displayClientMessage(Text.info("Someone's already riding ${entity.pokemon.getDisplayName(false).string}."), true)
-            return net.minecraft.world.InteractionResult.SUCCESS
+            return false
         }
         // (it stops whatever it was doing)
         runCatching {
@@ -101,7 +116,7 @@ object Riding {
             com.cobblemon.mod.common.api.events.CobblemonEvents.RIDE_EVENT_POST.post(post)
         }
         if (!ok) sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} has no room for you right now."), true)
-        return net.minecraft.world.InteractionResult.SUCCESS
+        return ok
     }
 
     private val sneaking = HashMap<java.util.UUID, Int>()
