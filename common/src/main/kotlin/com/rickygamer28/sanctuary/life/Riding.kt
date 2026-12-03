@@ -77,7 +77,13 @@ object Riding {
             entity.brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET)
             entity.brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LOOK_TARGET)
         }
+        // (the game won't seat anyone who's sneaking, and the click to get on is a sneaking one: as Cobblemon does)
+        sp.setShiftKeyDown(false)
         val ok = sp.startRiding(entity)
+        if (ok) runCatching {
+            val post = com.cobblemon.mod.common.api.events.pokemon.RidePokemonEvent.Post(sp, entity)
+            com.cobblemon.mod.common.api.events.CobblemonEvents.RIDE_EVENT_POST.post(post)
+        }
         if (!ok) sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} has no room for you right now."), true)
         return net.minecraft.world.InteractionResult.SUCCESS
     }

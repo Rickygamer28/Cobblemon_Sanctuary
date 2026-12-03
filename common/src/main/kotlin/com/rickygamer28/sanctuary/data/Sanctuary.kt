@@ -188,6 +188,9 @@ class Sanctuary(
     var awayRivals = 0
     var awayEggs = 0
 
+    /** Things players had placed in the valley, picked up before it was rebuilt, waiting to go back to the owner. */
+    val returns: MutableList<net.minecraft.world.item.ItemStack> = ArrayList()
+
     /** The Gathering Basket's contents (shared by every basket placed in the valley). */
     val basket: net.minecraft.world.SimpleContainer = net.minecraft.world.SimpleContainer(108)
 
@@ -389,6 +392,7 @@ class Sanctuary(
                 if (!st.isEmpty) items.add(CompoundTag().also { it.putInt("Slot", i); it.put("Item", st.save(registries)) })
             }
             t.put("Basket", items)
+            t.put("Returns", ListTag().also { l -> returns.filter { !it.isEmpty }.forEach { l.add(it.save(registries)) } })
         }
         basketPos?.let { t.putLong("BasketPos", it.asLong()) }
         t.putLongArray("BerrySpots", berrySpots.toLongArray())
@@ -529,6 +533,9 @@ class Sanctuary(
                 val c = e as CompoundTag
                 val slot = c.getInt("Slot")
                 if (slot in 0 until s.basket.containerSize) s.basket.setItem(slot, net.minecraft.world.item.ItemStack.parse(registries, c.getCompound("Item")).orElse(net.minecraft.world.item.ItemStack.EMPTY))
+            }
+            if (registries != null) t.getList("Returns", Tag.TAG_COMPOUND.toInt()).forEach { e ->
+                net.minecraft.world.item.ItemStack.parse(registries, e as CompoundTag).ifPresent { s.returns += it }
             }
             if (t.contains("BasketPos")) s.basketPos = BlockPos.of(t.getLong("BasketPos"))
             t.getLongArray("BerrySpots").forEach { s.berrySpots += it }

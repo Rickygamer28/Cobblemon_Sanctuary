@@ -255,6 +255,8 @@ object SanctuaryGenerator {
             if (dx * dx + dz * dz > radius * radius) continue
             val idx = ColumnOrder.indexOf(x + dx - s.center.x, z + dz - s.center.z)
             if (idx < 0 || !s.dressed.get(idx)) continue
+            // (a landmark or town building stands as it is: its walls would be cut down as if they were ground)
+            if (Landmarks.near(s, x + dx, z + dz)) continue
             s.dressed.clear(idx)
             s.meadow.clear(idx)
             s.wipe.set(idx)

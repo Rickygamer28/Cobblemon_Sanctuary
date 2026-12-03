@@ -561,6 +561,9 @@ object ScreenActions {
             }
             "reshape" -> {
                 if (ownerOnly()) {
+                    // (what players put down is picked up and handed back first)
+                    val packed = com.rickygamer28.sanctuary.life.PackUp.pack(level, s)
+                    if (packed > 0) say(player, "$packed thing${if (packed == 1) "" else "s"} players placed in the valley were picked up and go back to the owner.", ChatFormatting.GRAY)
                     s.reshape()
                     Sanctuaries.data(level).setDirty()
                     say(player, "Reshaping the valley. Stay inside so it stays loaded.", ChatFormatting.GREEN)
@@ -573,6 +576,7 @@ object ScreenActions {
                     if (!SanctuaryDimension.isSanctuary(here) || Sanctuaries.current(player)?.second?.id != s.id) {
                         say(player, "Stand in your valley, where you want the land repaired.", ChatFormatting.RED)
                     } else {
+                        com.rickygamer28.sanctuary.life.PackUp.pack(here, s, player.blockX, player.blockZ, 44)
                         val n = com.rickygamer28.sanctuary.world.SanctuaryGenerator.repairArea(here, s, player.blockX, player.blockZ, 40)
                         Sanctuaries.data(level).setDirty()
                         say(player, if (n == 0) "There's nothing built around here to repair yet." else "Rebuilding the land around you (about 40 blocks). Give it a moment.", if (n == 0) ChatFormatting.GRAY else ChatFormatting.GREEN)
@@ -619,6 +623,7 @@ object ScreenActions {
                         say(player, "A habitat's look was just changed. Wait about a minute before the next change.", ChatFormatting.RED)
                     else -> {
                         lookChanged[s.id] = now
+                        if (zone != ZoneLayout.HUB) com.rickygamer28.sanctuary.life.PackUp.pack(level, s, zone = zone)
                         s.variants[zone] = look
                         s.rebuildZones += zone
                         // its landmark is built again in the new look
