@@ -72,6 +72,10 @@ object MegaCompat {
     private var loadedFor: MinecraftServer? = null
     private val active = HashMap<UUID, Active>()
     private val lastRoll = HashMap<UUID, Long>()
+    /** Pokémon whose way back didn't take: tried again each second, a few times, before giving up on the record. */
+    private val tries = HashMap<UUID, Int>()
+    /** Each player's party as it was a second ago, to spot a Pokémon that has just joined it. */
+    private val partySeen = HashMap<UUID, Set<UUID>>()
     private val MEGA_ASPECTS = setOf("mega", "mega_x", "mega_y", "mega-x", "mega-y", "primal")
 
     /** The server's own record of the Pokémon play-fights changed (see SanctuaryData.formChanges). */
@@ -353,7 +357,12 @@ object MegaCompat {
                 continue
             }
             val saved = saved(pokemon, SAVED_REVERT)
-            if (saved.isEmpty()) continue
+            if (saved.isEmpty()) {
+                // a resident out in the valley as a Mega with nothing saying when it ends (left over from an older
+                // version, or what it carried was lost): it can only be a leftover, so it ends now
+                if (isMega(pokemon) && !runCatching { e.isBattling }.getOrDefault(true)) { unMega(pokemon, e); budget-- }
+                continue
+            }
             val until = savedUntil(pokemon)
             if (until in (now + 1)..(now + 20L * 3600)) active[pokemon.uuid] = Active(until, saved.split('\n'), e)
             else { putBack(pokemon, e, saved.split('\n')); budget-- }
@@ -374,8 +383,13 @@ object MegaCompat {
             if (fallback.isNotEmpty()) applyTo(pokemon, entity, fallback.split('\n'))
         }
         if (formBefore.isNotEmpty() && !pokemon.form.name.equals(formBefore, true) && isMega(pokemon)) unMega(pokemon, entity)
-        if (!pokemon.form.name.equals(formBefore, true) && formBefore.isNotEmpty())
+        if (!pokemon.form.name.equals(formBefore, true) && formBefore.isNotEmpty()) {
+            val n = (tries[pokemon.uuid] ?: 0) + 1
+            // kept, and tried again next second (by the sweep or the party check), a few times
+            if (n < 5) { tries[pokemon.uuid] = n; return }
             CobblemonSanctuary.LOGGER.warn("Sanctuary: {} didn't go back to its {} form (it's {})", pokemon.species.name, formBefore, pokemon.form.name)
+        }
+        tries.remove(pokemon.uuid)
         runCatching { for (k in listOf(SAVED_REVERT, SAVED_UNTIL, SAVED_FORM, SAVED_FALLBACK)) data?.remove(k) }
         if (record()?.remove(pokemon.uuid) != null) dirty()
     }
@@ -418,10 +432,25 @@ object MegaCompat {
      */
     fun serverSecond(server: MinecraftServer) {
         tick(server.overworld().gameTime)
+        val data = runCatching { com.rickygamer28.sanctuary.data.SanctuaryData.get(server) }.getOrNull()
+        val online = HashSet<UUID>()
         for (player in server.playerList.players) {
+            online += player.uuid
             val party = runCatching { com.cobblemon.mod.common.Cobblemon.storage.getParty(player) }.getOrNull() ?: continue
-            for (pokemon in party.toList()) revertNow(pokemon)
+            val list = party.toList()
+            for (pokemon in list) revertNow(pokemon)
+            // a sanctuary resident that has just joined the party still a Mega (with nothing saved to undo it, from an
+            // older version): out of its Mega, unless the trainer is battling
+            val seen = partySeen[player.uuid]
+            val fighting = runCatching { com.cobblemon.mod.common.Cobblemon.battleRegistry.getBattleByParticipatingPlayer(player) != null }.getOrDefault(true)
+            if (!fighting && data != null) for (pokemon in list) {
+                if (seen != null && pokemon.uuid in seen) continue
+                if (!isMega(pokemon) || saved(pokemon, SAVED_REVERT).isNotEmpty()) continue
+                if (data.sanctuaries.values.any { pokemon.uuid in it.residents }) runCatching { unMega(pokemon, null) }
+            }
+            partySeen[player.uuid] = list.map { it.uuid }.toSet()
         }
+        partySeen.keys.retainAll(online)
     }
 
     /** Puts [pokemon] back now if the sanctuary changed it (and it isn't one of its residents out and about). */
