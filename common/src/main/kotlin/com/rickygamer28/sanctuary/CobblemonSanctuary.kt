@@ -73,6 +73,8 @@ object CobblemonSanctuary {
         // (forms the sanctuary gave end on time, and never follow a Pokémon into its trainer's party)
         if (server.tickCount % 20 == 7) runCatching { com.rickygamer28.sanctuary.life.MegaCompat.serverSecond(server) }
         if (server.tickCount % 20 == 13) runCatching { com.rickygamer28.sanctuary.life.PackUp.serverSecond(server) }
+        // riders of residents get off by holding sneak (Cobblemon's own way off doesn't always reach a resident)
+        runCatching { com.rickygamer28.sanctuary.life.Riding.tick(server) }
         // where each player's residents live, for Cobblemon Expeditions' board
         if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
         val level = SanctuaryDimension.level(server) ?: return

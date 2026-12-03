@@ -80,12 +80,41 @@ object Riding {
         // (the game won't seat anyone who's sneaking, and the click to get on is a sneaking one: as Cobblemon does)
         sp.setShiftKeyDown(false)
         val ok = sp.startRiding(entity)
+        if (ok) sp.displayClientMessage(Text.info("Hold sneak to get off."), true)
         if (ok) runCatching {
             val post = com.cobblemon.mod.common.api.events.pokemon.RidePokemonEvent.Post(sp, entity)
             com.cobblemon.mod.common.api.events.CobblemonEvents.RIDE_EVENT_POST.post(post)
         }
         if (!ok) sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} has no room for you right now."), true)
         return net.minecraft.world.InteractionResult.SUCCESS
+    }
+
+    private val sneaking = HashMap<java.util.UUID, Int>()
+
+    /**
+     * Every tick: a player riding a resident who holds sneak for a second gets off, once it's on the ground, in the
+     * water or close above the ground (a flyer comes down first: sneak is its way down). Cobblemon gets riders off
+     * its own way too, but some ride styles only let you off with a key of its own, and that can't be counted on.
+     */
+    fun tick(server: net.minecraft.server.MinecraftServer) {
+        val level = com.rickygamer28.sanctuary.SanctuaryDimension.level(server) ?: return
+        if (sneaking.isNotEmpty()) sneaking.keys.retainAll(level.players().map { it.uuid }.toSet())
+        for (p in level.players()) {
+            val mount = p.vehicle as? PokemonEntity
+            if (mount == null || mount.tethering !is SanctuaryTethering) { sneaking.remove(p.uuid); continue }
+            if (!p.isShiftKeyDown) { sneaking.remove(p.uuid); continue }
+            val held = (sneaking[p.uuid] ?: 0) + 1
+            sneaking[p.uuid] = held
+            if (held < 20) continue
+            val low = mount.onGround() || mount.isInWater || run {
+                val below = mount.blockPosition()
+                (1..3).any { !level.getBlockState(below.below(it)).isAir }
+            }
+            if (!low) continue
+            sneaking.remove(p.uuid)
+            p.stopRiding()
+            p.setShiftKeyDown(false)
+        }
     }
 
     /** Someone's riding it. */
