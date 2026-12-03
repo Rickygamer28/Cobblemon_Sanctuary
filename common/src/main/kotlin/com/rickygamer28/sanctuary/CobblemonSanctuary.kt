@@ -149,9 +149,20 @@ object CobblemonSanctuary {
      * May [entity] join [level]? Residents saved with the world come back with a plain tethering: they're dropped and
      * the sanctuary respawns them. Also keeps wild Pokémon out of the sanctuaries.
      */
+    /** Is the column at [p] in a valley being built again (cleared, or not yet built back)? */
+    private fun rebuilding(level: ServerLevel, p: net.minecraft.core.BlockPos): Boolean {
+        val s = Sanctuaries.at(level, p) ?: return false
+        val idx = com.rickygamer28.sanctuary.world.ColumnOrder.indexOf(p.x - s.center.x, p.z - s.center.z)
+        if (idx < 0 || idx >= com.rickygamer28.sanctuary.world.ColumnOrder.countWithin(s.size.radius + Sanctuaries.RIM)) return false
+        return s.wipe.get(idx) || !s.dressed.get(idx)
+    }
+
     fun allowJoin(entity: Entity, level: Level): Boolean {
         if (level !is ServerLevel) return true
         if (entity !is PokemonEntity) {
+            // a block's drop where the valley is being built again (a door, reeds, a torch knocked loose as the old
+            // land is cleared): not left lying about (what players throw, or anything where it's finished, stays)
+            if (entity is net.minecraft.world.entity.item.ItemEntity && SanctuaryDimension.isSanctuary(level) && entity.owner == null && rebuilding(level, entity.blockPosition())) return false
             if (!isOutsideTrainer(entity) || !SanctuaryDimension.isSanctuary(level)) return true
             // a trainer the sanctuary invited to visit the town comes in
             if (com.rickygamer28.sanctuary.compat.TrainerVisits.placing) return true

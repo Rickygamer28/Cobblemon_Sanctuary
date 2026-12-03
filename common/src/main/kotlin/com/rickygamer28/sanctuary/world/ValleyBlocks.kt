@@ -90,6 +90,7 @@ object ValleyBlocks {
     /** Takes away a block a player built: anything it held is dropped where it stood. */
     fun remove(level: ServerLevel, p: BlockPos) {
         (level.getBlockEntity(p) as? net.minecraft.world.Container)?.let { net.minecraft.world.Containers.dropContents(level, p, it) }
-        level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)
+        // (without its neighbours noticing: a door's other half, reeds or a torch beside it don't pop off as items)
+        level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE)
     }
 }

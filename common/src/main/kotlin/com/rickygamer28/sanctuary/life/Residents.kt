@@ -646,6 +646,8 @@ object Residents {
         if (swimmer && spawnZone == "water" && "water" !in s.unlocked) return null
         var fromDen: com.rickygamer28.sanctuary.world.Dens.Den? = null
         var inPocket: ZoneLayout.Pocket? = null
+        // (the habitats' little pockets, ponds and patches are only for the smaller ones: a giant would fill one)
+        val fitsPocket = com.rickygamer28.sanctuary.world.Dens.sizeOf(pokemon).let { (w, h) -> w <= 1.8f && h <= 2.2f }
         var inCave = false
         val pos = at ?: run {
             val range = SanctuaryConfig.spawnRange.get().toDouble()
@@ -676,7 +678,7 @@ object Residents {
             // a custom type's Pokémon mostly live in its pocket, while it has one
             val ownPocket = if (swimmer) null else runCatching { TypeLogic.customTypes(pokemon) }.getOrDefault(emptyList())
                 .firstOrNull { t -> ZoneLayout.customPocket(s, t)?.live(s) == true }
-            if (ownPocket != null && level.random.nextDouble() < 0.8) {
+            if (ownPocket != null && fitsPocket && level.random.nextDouble() < 0.8) {
                 repeat(4) {
                     val (p, pt) = ZoneLayout.pocketPoint(s, ownPocket, level.random) ?: return@repeat
                     if (!level.hasChunk(pt.first shr 4, pt.second shr 4)) return@repeat
@@ -686,7 +688,7 @@ object Residents {
                 }
             }
             // some live out in a pocket of their habitat (a pond in the forest, an outcrop in the meadow…)
-            if (home != null && home != ZoneLayout.HUB && level.random.nextDouble() < SanctuaryConfig.pocketShare.get()) {
+            if (home != null && home != ZoneLayout.HUB && fitsPocket && level.random.nextDouble() < SanctuaryConfig.pocketShare.get()) {
                 val near = players.randomOrNull()?.let { it.blockX to it.blockZ }
                 repeat(4) {
                     val (p, pt) = ZoneLayout.pocketPoint(s, spawnZone, level.random, near) ?: return@repeat
