@@ -76,6 +76,8 @@ object MegaCompat {
     private val tries = HashMap<UUID, Int>()
     /** Each player's party as it was a second ago, to spot a Pokémon that has just joined it. */
     private val partySeen = HashMap<UUID, Set<UUID>>()
+    /** Leftover Megas already taken out of it once (one that stays one is its own form: it isn't tried again). */
+    private val staleTried = HashSet<UUID>()
     private val MEGA_ASPECTS = setOf("mega", "mega_x", "mega_y", "mega-x", "mega-y", "primal")
 
     /** The server's own record of the Pokémon play-fights changed (see SanctuaryData.formChanges). */
@@ -226,7 +228,9 @@ object MegaCompat {
     }
 
     /** Applies form properties to the Pokémon (through its entity while it's out, so everyone sees it). */
-    private fun applyTo(pokemon: Pokemon, entity: PokemonEntity?, props: List<String>) {
+    private fun applyTo(pokemon: Pokemon, entity: PokemonEntity?, props: List<String>) = QuietMoves.run(pokemon) { applyLoud(pokemon, entity, props) }
+
+    private fun applyLoud(pokemon: Pokemon, entity: PokemonEntity?, props: List<String>) {
         for (p in props) {
             if (p.isBlank() || ownAspect(pokemon, p)) continue
             if (p.startsWith(FORCED)) {
@@ -360,7 +364,10 @@ object MegaCompat {
             if (saved.isEmpty()) {
                 // a resident out in the valley as a Mega with nothing saying when it ends (left over from an older
                 // version, or what it carried was lost): it can only be a leftover, so it ends now
-                if (isMega(pokemon) && !runCatching { e.isBattling }.getOrDefault(true)) { unMega(pokemon, e); budget-- }
+                if (isMega(pokemon) && pokemon.uuid !in staleTried && !runCatching { e.isBattling }.getOrDefault(true)) {
+                    staleTried += pokemon.uuid
+                    unMega(pokemon, e); budget--
+                }
                 continue
             }
             val until = savedUntil(pokemon)
@@ -446,7 +453,10 @@ object MegaCompat {
             if (!fighting && data != null) for (pokemon in list) {
                 if (seen != null && pokemon.uuid in seen) continue
                 if (!isMega(pokemon) || saved(pokemon, SAVED_REVERT).isNotEmpty()) continue
-                if (data.sanctuaries.values.any { pokemon.uuid in it.residents }) runCatching { unMega(pokemon, null) }
+                if (pokemon.uuid !in staleTried && data.sanctuaries.values.any { pokemon.uuid in it.residents }) {
+                    staleTried += pokemon.uuid
+                    runCatching { unMega(pokemon, null) }
+                }
             }
             partySeen[player.uuid] = list.map { it.uuid }.toSet()
         }

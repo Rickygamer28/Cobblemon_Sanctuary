@@ -245,7 +245,7 @@ object Evolving {
         val rolled = if (field != null) runCatching { table!!.getDrops(table.amount, pk) }.getOrDefault(emptyList()) else emptyList()
         if (field != null) runCatching { field.set(evo, com.cobblemon.mod.common.api.drop.DropTable()) }
         val ok = try {
-            runCatching { evo.forceEvolve(pk); true }.getOrElse {
+            runCatching { QuietMoves.run(pk) { evo.forceEvolve(pk) }; true }.getOrElse {
                 com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't evolve $beforeSpecies in the sanctuary", it); false
             }
         } finally {
