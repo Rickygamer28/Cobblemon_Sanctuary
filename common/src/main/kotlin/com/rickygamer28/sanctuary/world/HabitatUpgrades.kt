@@ -1398,17 +1398,37 @@ object HabitatUpgrades {
         // deck to the side: so the rails along a slanting stretch still join up)
         val deck = HashMap<Long, Int>() // column -> step
         for (a in aStart..aEnd) for (q in row(a)) deck[pack(q[0], q[1])] = a
-        fun edge(x: Int, z: Int): Boolean {
-            for (dx in -1..1) for (dz in -1..1) {
-                if (dx == 0 && dz == 0) continue
-                val n = pack(x + dx, z + dz)
-                if (n in deck) continue
-                // (off the deck past its ends: open, the path goes on there)
-                val o = offOf[n] ?: return true
-                if (kotlin.math.abs(o) > 2.5) return true
-            }
-            return false
+        // (a column beside it off the deck to the side, not past its ends, where the path goes on)
+        fun outside(x: Int, z: Int): Boolean {
+            val n = pack(x, z)
+            if (n in deck) return false
+            val o = offOf[n] ?: return true
+            return kotlin.math.abs(o) > 2.5
         }
+        // the rails: one row of columns along each side (those with the side right next to them), and where that
+        // row steps sideways along a slanting stretch, the one column inside the corner, so the rail joins up
+        // without doubling into a thick wall
+        val railSet = HashSet<Long>()
+        for (col in deck.keys) {
+            val x = (col shr 32).toInt()
+            val z = col.toInt()
+            if (outside(x + 1, z) || outside(x - 1, z) || outside(x, z + 1) || outside(x, z - 1)) railSet += col
+        }
+        for (col in railSet.toList()) {
+            val x = (col shr 32).toInt()
+            val z = col.toInt()
+            for (dx in intArrayOf(-1, 1)) for (dz in intArrayOf(-1, 1)) {
+                val d = pack(x + dx, z + dz)
+                if (d !in railSet) continue
+                val a = pack(x + dx, z)
+                val b2 = pack(x, z + dz)
+                if (a in railSet || b2 in railSet) continue
+                // (the corner column on the deck, the one nearer the side)
+                val pick = listOf(a, b2).filter { it in deck }.maxByOrNull { kotlin.math.abs(offOf[it] ?: 0.0) } ?: continue
+                railSet += pick
+            }
+        }
+        fun edge(x: Int, z: Int): Boolean = pack(x, z) in railSet
         val pierEvery = 4
         fun pier(a: Int) = a in (a0 + 1)..(a1 - 1) && (a - a0) % pierEvery == pierEvery / 2
         val rails = ArrayList<IntArray>() // x, z, step, side

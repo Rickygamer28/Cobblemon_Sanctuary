@@ -218,6 +218,18 @@ object Evolving {
         }
     }
 
+    /** The field an evolution keeps its drop table in (looked up once per kind of evolution). */
+    private val dropFields = HashMap<Class<*>, java.lang.reflect.Field?>()
+    private fun dropsField(evo: Evolution): java.lang.reflect.Field? = dropFields.getOrPut(evo.javaClass) {
+        var c: Class<*>? = evo.javaClass
+        var found: java.lang.reflect.Field? = null
+        while (c != null && found == null) {
+            found = c.declaredFields.firstOrNull { it.type == com.cobblemon.mod.common.api.drop.DropTable::class.java }
+            c = c.superclass
+        }
+        found?.let { runCatching { it.isAccessible = true }.getOrNull()?.let { _ -> it } }
+    }
+
     private fun evolve(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, pk: Pokemon, evo: Evolution, how: String? = null): Boolean {
         val before = pk.getDisplayName(false).string
         val beforeSpecies = pk.species.name
@@ -226,8 +238,28 @@ object Evolving {
             level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, e.x, e.y + e.bbHeight / 2, e.z, 40, 0.4, 0.6, 0.4, 0.4)
             level.playSound(null, e.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.8f, 1.2f)
         }
-        val ok = runCatching { evo.forceEvolve(pk); true }.getOrElse {
-            com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't evolve $beforeSpecies in the sanctuary", it); false
+        // what the evolution leaves behind goes to the basket, not to its trainer's pockets: Cobblemon's own drop is
+        // held back for the moment (its table swapped for an empty one) and the same roll made here
+        val table = runCatching { evo.drops }.getOrNull()
+        val field = if (table != null && table.entries.isNotEmpty()) dropsField(evo) else null
+        val rolled = if (field != null) runCatching { table!!.getDrops(table.amount, pk) }.getOrDefault(emptyList()) else emptyList()
+        if (field != null) runCatching { field.set(evo, com.cobblemon.mod.common.api.drop.DropTable()) }
+        val ok = try {
+            runCatching { evo.forceEvolve(pk); true }.getOrElse {
+                com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't evolve $beforeSpecies in the sanctuary", it); false
+            }
+        } finally {
+            if (field != null) runCatching { field.set(evo, table) }
+        }
+        if (ok) for (d in rolled) {
+            val entry = d as? com.cobblemon.mod.common.api.drop.ItemDropEntry ?: continue
+            val item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(entry.item)
+            if (item == net.minecraft.world.item.Items.AIR) continue
+            val n = runCatching { entry.quantityRange?.random() }.getOrNull() ?: entry.quantity
+            val left = Gathering.store(s, net.minecraft.world.item.ItemStack(item, n.coerceAtLeast(1)))
+            // (no basket, or it's full: left where it evolved)
+            if (!left.isEmpty) live?.entity?.let { e -> e.spawnAtLocation(left) }
+            else s.logEvent("${pk.species.translatedName.string} left ${n.coerceAtLeast(1)} ${net.minecraft.world.item.ItemStack(item).hoverName.string} in the Gathering Basket.")
         }
         if (!ok || pk.species.name == beforeSpecies) return false
         val after = pk.species.translatedName.string

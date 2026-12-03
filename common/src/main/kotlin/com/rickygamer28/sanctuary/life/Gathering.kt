@@ -180,4 +180,27 @@ object Gathering {
         if (left < start) s.basket.setChanged()
         return left < start
     }
+
+    /**
+     * Puts [stack] in the basket whatever the usual limits on each thing (it's the residents' own, like what an
+     * evolution leaves behind), as far as there's room. Returns what didn't fit (empty if it all went in).
+     */
+    fun store(s: Sanctuary, stack: ItemStack): ItemStack {
+        if (stack.isEmpty || s.basketPos == null) return stack
+        var left = stack.count
+        val slots = slots(s)
+        for (i in 0 until slots) {
+            if (left <= 0) break
+            val cur = s.basket.getItem(i)
+            if (!cur.isEmpty && ItemStack.isSameItemSameComponents(cur, stack) && cur.count < cur.maxStackSize) {
+                val n = minOf(left, cur.maxStackSize - cur.count); cur.grow(n); left -= n
+            }
+        }
+        for (i in 0 until slots) {
+            if (left <= 0) break
+            if (s.basket.getItem(i).isEmpty) { val n = minOf(left, stack.maxStackSize); s.basket.setItem(i, stack.copyWithCount(n)); left -= n }
+        }
+        if (left < stack.count) s.basket.setChanged()
+        return if (left > 0) stack.copyWithCount(left) else ItemStack.EMPTY
+    }
 }

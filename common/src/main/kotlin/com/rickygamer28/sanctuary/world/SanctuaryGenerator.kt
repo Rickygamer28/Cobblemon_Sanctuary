@@ -497,6 +497,7 @@ object SanctuaryGenerator {
         for ((cx, cz) in Rivers.columns(s, rv.river)) {
             val idx = ColumnOrder.indexOf(cx - s.center.x, cz - s.center.z)
             if (idx < 0 || !s.dressed.get(idx)) continue
+            if (Landmarks.near(s, cx, cz)) continue
             s.dressed.clear(idx)
             s.wipe.set(idx)
         }
@@ -985,6 +986,7 @@ object SanctuaryGenerator {
                         if (dx * dx + dz * dz > r * r) continue
                         val idx = ColumnOrder.indexOf(m[0].toInt() + dx - s.center.x, m[1].toInt() + dz - s.center.z)
                         if (idx < 0 || !s.dressed.get(idx)) continue
+                        if (Landmarks.near(s, m[0].toInt() + dx, m[1].toInt() + dz)) continue
                         s.dressed.clear(idx)
                         s.wipe.set(idx)
                     }
@@ -1001,6 +1003,9 @@ object SanctuaryGenerator {
                 for (k in old + now2) {
                     val idx = ColumnOrder.indexOf((k shr 32).toInt() - s.center.x, k.toInt() - s.center.z)
                     if (idx < 0 || !s.dressed.get(idx)) continue
+                    // (a landmark or town building there stays as it is: built again, its walls would be cut down
+                    // as if they were ground)
+                    if (Landmarks.near(s, (k shr 32).toInt(), k.toInt())) continue
                     s.dressed.clear(idx)
                     s.wipe.set(idx)
                     n++
