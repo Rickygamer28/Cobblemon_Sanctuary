@@ -60,7 +60,10 @@ object CobblemonSanctuary {
     }
     fun dataReloaded() = com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
     /** Before Cobblemon saves the PCs, so no Pokémon is saved still linked to the sanctuary. */
-    fun serverStopping() = Residents.shutdownAll()
+    fun serverStopping() {
+        server?.let { s -> runCatching { com.rickygamer28.sanctuary.life.Spectacles.shutdown(s) } }
+        Residents.shutdownAll()
+    }
     fun serverStopped() { server = null; com.rickygamer28.sanctuary.world.StructureGuard.reset() }
 
     fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) = SanctuaryCommand.register(dispatcher)
@@ -75,6 +78,8 @@ object CobblemonSanctuary {
         if (server.tickCount % 20 == 13) runCatching { com.rickygamer28.sanctuary.life.PackUp.serverSecond(server) }
         // riders of residents get off by holding sneak (Cobblemon's own way off doesn't always reach a resident)
         runCatching { com.rickygamer28.sanctuary.life.Riding.tick(server) }
+        // eruptions, meteors, auroras: what flies, flows and cools, a tick at a time
+        runCatching { com.rickygamer28.sanctuary.life.Spectacles.tick(server) }
         // where each player's residents live, for Cobblemon Expeditions' board
         if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
         val level = SanctuaryDimension.level(server) ?: return
@@ -161,6 +166,8 @@ object CobblemonSanctuary {
 
     fun allowJoin(entity: Entity, level: Level): Boolean {
         if (level !is ServerLevel) return true
+        // an event's flying rock or panel of light saved with its chunk (the server stopped during it): not brought back
+        if (entity.tags.contains(com.rickygamer28.sanctuary.life.Spectacles.TAG) && !com.rickygamer28.sanctuary.life.Spectacles.isOurs(entity.uuid)) return false
         if (entity !is PokemonEntity) {
             // a block's drop where the valley is being built again (a door, reeds, a torch knocked loose as the old
             // land is cleared): not left lying about (what players throw, or anything where it's finished, stays)
@@ -205,6 +212,8 @@ object CobblemonSanctuary {
     /** A player breaking a block: crystal nodes are mined, the valley is kept, and Cores have their own rules. False stops it. */
     fun allowBreak(level: Level, player: Player, pos: BlockPos, state: BlockState): Boolean {
         if (com.rickygamer28.sanctuary.life.Activities.onBreak(level, player, pos)) return false
+        if (level is ServerLevel && player is net.minecraft.server.level.ServerPlayer && SanctuaryDimension.isSanctuary(level) &&
+            com.rickygamer28.sanctuary.life.Spectacles.onBreak(level, player, pos)) return false
         val ok = NoBuilding.allowBreak(level, player, state) && coreBreak(level, player, pos, state)
         if (!ok) NoBuilding.resync(level, player, pos)
         return ok

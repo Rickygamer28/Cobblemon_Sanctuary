@@ -85,6 +85,16 @@ object SanctuaryCommand {
                         .executes { ctx -> guardian(ctx, null) }
                         .then(Commands.argument("pokemon", net.minecraft.commands.arguments.UuidArgument.uuid()).executes { ctx -> guardian(ctx, net.minecraft.commands.arguments.UuidArgument.getUuid(ctx, "pokemon")) }),
                 )
+                // the valley's big events, started now to see them (needs cheats / op)
+                .then(
+                    Commands.literal("event").requires { it.hasPermission(2) }
+                        .then(Commands.literal("eruption").executes { ctx -> event(ctx, "eruption") })
+                        .then(Commands.literal("meteor").executes { ctx -> event(ctx, "meteor") })
+                        .then(Commands.literal("meteors").executes { ctx -> event(ctx, "meteors") })
+                        .then(Commands.literal("aurora").executes { ctx -> event(ctx, "aurora") })
+                        .then(Commands.literal("stop").executes { ctx -> event(ctx, "stop") })
+                        .then(Commands.literal("heal").executes { ctx -> event(ctx, "heal") }),
+                )
                 // the Valley Heart, for trying its unlocks out (needs cheats / op)
                 .then(
                     Commands.literal("heart").requires { it.hasPermission(2) }
@@ -95,6 +105,42 @@ object SanctuaryCommand {
                 ),
         )
     }
+
+    /**
+     * /sanctuary event <eruption|meteor|meteors|aurora|stop|heal>: starts one of the valley's big events in the sanctuary
+     * you're in (whatever the time of day), stops the ones going on, or heals at once what they changed.
+     */
+    private fun event(ctx: CommandContext<CommandSourceStack>, kind: String): Int {
+        val player = ctx.source.playerOrException
+        val level = player.serverLevel()
+        val s = (if (SanctuaryDimension.isSanctuary(level)) Sanctuaries.at(level, player.blockPosition()) else null)
+            ?: run { player.sendSystemMessage(Text.error("Go into a sanctuary first.")); return 0 }
+        val S = com.rickygamer28.sanctuary.life.Spectacles
+        val N = com.rickygamer28.sanctuary.life.NightEvents
+        val here = level.players().filter { Sanctuaries.at(level, it.blockPosition())?.id == s.id }
+        val why: String? = when (kind) {
+            "eruption" -> S.erupt(level, s)
+            "meteor" -> S.meteor(level, s, player)
+            "meteors", "aurora" -> N.start(level, s, com.rickygamer28.sanctuary.life.Residents.runtime(s), kind, here, true)
+            "stop" -> { N.stop(s); S.stop(s); null }
+            "heal" -> { S.healNow(s); null }
+            else -> "Unknown event."
+        }
+        if (why != null) { player.sendSystemMessage(Text.error(why)); return 0 }
+        val done = when (kind) {
+            "eruption" -> peakAt(s, "fire")?.let { "The volcano is erupting (at $it)." } ?: "The volcano is erupting."
+            "meteor" -> "A meteor is on its way (look up!)."
+            "meteors" -> "A meteor shower has started (one of them may come down)."
+            "aurora" -> peakAt(s, "ice")?.let { "An aurora is rising over the snowy peak (at $it)." } ?: "An aurora is rising over the snowy peak."
+            "stop" -> "Stopped the events going on (what they changed heals on time; /sanctuary event heal for now)."
+            else -> "What the events changed is healing now."
+        }
+        ctx.source.sendSuccess({ net.minecraft.network.chat.Component.literal(done) }, false)
+        return 1
+    }
+
+    private fun peakAt(s: com.rickygamer28.sanctuary.data.Sanctuary, zone: String): String? =
+        com.rickygamer28.sanctuary.world.BiomeDresser.peakOf(s, zone)?.let { "${it.first.toInt()}, ${it.second.toInt()}" }
 
     /** /sanctuary visit [<player>]: lists the sanctuaries open to visitors, or goes to one. */
     private fun visit(ctx: CommandContext<CommandSourceStack>, target: ServerPlayer?): Int {

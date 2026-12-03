@@ -324,6 +324,56 @@ object SelfTest {
         }.onFailure { log("pictures $name: $it") }
     }
 
+    private fun spectacles(level: ServerLevel, s: Sanctuary) {
+        val S = com.rickygamer28.sanctuary.life.Spectacles
+        log("== events (eruption, meteor, aurora, meteor shower)")
+        fun fx() = level.allEntities.count { it.tags.contains(S.TAG) }
+        fun lava() = s.tempBlocks.keys.count { !level.getBlockState(BlockPos.of(it)).fluidState.isEmpty }
+        val before = s.tempBlocks.size
+        val start = level.gameTime
+        var t = start
+        fun run(ticks: Int) = repeat(ticks) { t++; S.testNow = t; S.tickAt(level, t) }
+        S.testNow = t
+        try { spectaclesRun(level, s, S, ::run, ::fx, ::lava, before) } finally { S.testNow = null }
+    }
+
+    private fun spectaclesRun(level: ServerLevel, s: Sanctuary, S: com.rickygamer28.sanctuary.life.Spectacles, run: (Int) -> Unit, fx: () -> Int, lava: () -> Int, before: Int) {
+        log("eruption: ${S.erupt(level, s) ?: "started"}")
+        run(140)
+        log("eruption after 7 s: ${s.tempBlocks.size - before} blocks changed, ${lava()} of them lava, ${fx()} lava bombs in the air")
+        run(500)
+        val afterEruption = s.tempBlocks.size
+        log("eruption after 32 s: $afterEruption blocks changed, ${lava()} lava, magma ${s.tempBlocks.keys.count { level.getBlockState(BlockPos.of(it)).`is`(Blocks.MAGMA_BLOCK) }}, bombs in the air ${fx()}")
+        run(7000)
+        log("eruption cooled (6 min later): lava ${lava()}, magma ${s.tempBlocks.keys.count { level.getBlockState(BlockPos.of(it)).`is`(Blocks.MAGMA_BLOCK) }}, basalt ${s.tempBlocks.keys.count { level.getBlockState(BlockPos.of(it)).`is`(Blocks.BASALT) }}, still changed ${s.tempBlocks.size}")
+        // a meteor
+        val m0 = s.tempBlocks.size
+        log("meteor: ${S.meteor(level, s, null) ?: "on its way"}; in the air: ${fx()}")
+        run(80)
+        val rock = s.meteorites.firstOrNull()?.let { BlockPos.of(it) }
+        log("meteor landed: crater ${s.tempBlocks.size - m0} blocks, meteorite ${rock?.let { "${level.getBlockState(it).block} at ${it.toShortString()}" } ?: "MISSING"}, in the air ${fx()}")
+        // the aurora's panels, and what a display entity was given
+        log("aurora: ${S.aurora(level, s, 600) ?: "started"}")
+        run(200)
+        val panel = level.allEntities.firstOrNull { it.tags.contains(S.TAG) && it is net.minecraft.world.entity.Display.TextDisplay }
+        log("aurora after 10 s: ${fx()} panels of light; one of them: ${panel?.let { e -> net.minecraft.nbt.CompoundTag().also { e.saveWithoutId(it) }.let { "background ${Integer.toHexString(it.getInt("background"))}, billboard ${it.getString("billboard")}, transformation ${it.get("transformation")}" } } ?: "NONE"}")
+        run(800)
+        log("aurora over: ${fx()} left")
+        // a shower's streaks (only near players: none in the test, so it only has to run)
+        S.shower(level, s, 200, landing = false)
+        run(260)
+        // saved and loaded again (as at a restart): what's changed is still known
+        val saved = s.save(level.registryAccess())
+        val back = Sanctuary.load(saved, level.registryAccess())
+        log("saved and loaded: ${back.tempBlocks.size} changed blocks (of ${s.tempBlocks.size}), ${back.meteorites.size} meteorites; first: ${back.tempBlocks.values.firstOrNull()?.original}")
+        // healed: everything back as it was
+        val sample = s.tempBlocks.entries.take(40).map { BlockPos.of(it.key) to it.value.original }
+        S.healNow(s)
+        run(2000)
+        val wrong = sample.count { (p, st) -> level.getBlockState(p) != st }
+        log("healed: ${s.tempBlocks.size} still changed (want 0), ${s.meteorites.size} meteorites left, $wrong of ${sample.size} sampled blocks not back as they were, ${fx()} effects left")
+    }
+
     /** The other mods the sanctuary works with: loaded, and doing what they should. */
     private fun compatChecks(level: ServerLevel, s: Sanctuary) {
         log("== compatibility")
@@ -360,6 +410,8 @@ object SelfTest {
             val pk = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.getByName("charizard")!!.create(50)
             log("play-fight form found in a party: ${com.rickygamer28.sanctuary.life.MegaCompat.selfTest(pk)}")
         }.onFailure { log("play-fight form found in a party: couldn't test ($it)") }
+        // the big events, run ahead of the clock: what they change, what flies, and that it all goes back
+        runCatching { spectacles(level, s) }.onFailure { log("events: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] events", it) }
         // structures: none in the valley, and the guard did its job
         var starts = 0
         var chunks = 0

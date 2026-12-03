@@ -267,6 +267,11 @@ class Sanctuary(
     val away: MutableMap<UUID, AwayTrip> = linkedMapOf()
     /** Crystal nodes in the caves, ready to mine (position → when they grew). */
     val crystals: MutableMap<Long, Long> = linkedMapOf()
+    /** Blocks an event changed for a while (an eruption's lava, a meteor's crater): what was there, and when it goes back. */
+    class TempBlock(val original: net.minecraft.world.level.block.state.BlockState, var until: Long)
+    val tempBlocks: MutableMap<Long, TempBlock> = linkedMapOf()
+    /** Meteorites that came down and haven't been mined yet. */
+    val meteorites: MutableSet<Long> = linkedSetOf()
     /** Dig spots residents left (position → when). */
     val digs: MutableMap<Long, Long> = linkedMapOf()
     /** Wild Pokémon visiting for a day. */
@@ -408,6 +413,9 @@ class Sanctuary(
         t.putBoolean("OpenToVisitors", openToVisitors)
         t.putLongArray("DigPos", digs.keys.toLongArray())
         t.putLongArray("CrystalPos", crystals.keys.toLongArray())
+        t.put("TempBlocks", ListTag().also { l -> tempBlocks.forEach { (k, v) -> l.add(CompoundTag().apply {
+            putLong("P", k); put("S", net.minecraft.nbt.NbtUtils.writeBlockState(v.original)); putLong("U", v.until) }) } })
+        t.putLongArray("Meteorites", meteorites.toLongArray())
         t.put("Away", ListTag().also { l -> away.forEach { (k, v) -> l.add(v.save().also { c -> c.putUUID("P", k) }) } })
         t.putLongArray("DigAt", digs.values.toLongArray())
         guardian?.let { t.putUUID("Guardian", it) }
@@ -554,6 +562,9 @@ class Sanctuary(
             t.getList("DexEvolved", Tag.TAG_STRING.toInt()).forEach { s.dexEvolved += it.asString }
             s.openToVisitors = t.getBoolean("OpenToVisitors")
             t.getLongArray("CrystalPos").forEach { s.crystals[it] = 0L }
+            t.getList("TempBlocks", Tag.TAG_COMPOUND.toInt()).forEach { e -> val c = e as CompoundTag; runCatching {
+                s.tempBlocks[c.getLong("P")] = TempBlock(net.minecraft.nbt.NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), c.getCompound("S")), c.getLong("U")) } }
+            t.getLongArray("Meteorites").forEach { s.meteorites += it }
             t.getList("Away", Tag.TAG_COMPOUND.toInt()).forEach { e -> val c = e as CompoundTag; if (c.hasUUID("P")) runCatching { s.away[c.getUUID("P")] = AwayTrip.load(c) } }
             run { val dp = t.getLongArray("DigPos"); val da = t.getLongArray("DigAt"); for (i in dp.indices) if (i < da.size) s.digs[dp[i]] = da[i] }
             if (t.hasUUID("Guardian")) s.guardian = t.getUUID("Guardian")

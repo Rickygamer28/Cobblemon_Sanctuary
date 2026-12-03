@@ -208,15 +208,18 @@ object Activities {
 
     private val rumbled = HashMap<UUID, Int>()
 
-    /** At dusk the volcano rumbles and sends up embers; the Fire types gather to watch. */
+    /** At dusk the volcano rumbles and sends up embers (and now and then erupts, see [Spectacles]); the Fire types gather to watch. */
     private fun lavaWatch(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long, players: List<ServerPlayer>, t: Long) {
         if (t !in 12000L..12800L) return
         val peak = BiomeDresser.peakOf(s, "fire") ?: return
         val watchers = players.filter { it.distanceToSqr(peak.first, it.y, peak.second) < 140.0 * 140.0 }
         if (watchers.isEmpty()) return
         val day = dayOf(level)
+        if (Spectacles.erupting(s)) return
         if (rumbled[s.id] != day) {
             rumbled[s.id] = day
+            // now and then the rumble is the start of a real eruption
+            if (level.random.nextInt(4) == 0 && Spectacles.erupt(level, s) == null) return
             Migrations.gather(level, s, rt.live.values.filter { free(it, now) && "fire" in types(it) }.take(8), "fire", now, 20L * 60)
             tell(watchers, "The volcano rumbles! Embers light up the dusk.", ChatFormatting.GOLD)
             s.logEvent("The volcano rumbled at dusk, and the Fire types gathered to watch.")

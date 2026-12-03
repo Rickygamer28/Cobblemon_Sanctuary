@@ -18,7 +18,7 @@ import kotlin.math.sin
  * gather in the town to watch) or an aurora shimmers over the snowy peak (residents gather there).
  */
 object NightEvents {
-    private class Event(val kind: String, val until: Long)
+    private class Event(val kind: String, val until: Long, val forced: Boolean = false)
     private val running = HashMap<java.util.UUID, Event>()
     private val lastNight = HashMap<java.util.UUID, Long>()
 
@@ -27,7 +27,11 @@ object NightEvents {
         val night = t in 13500L..22500L
         val e = running[s.id]
         if (e != null) {
-            if (now > e.until || !night) { running.remove(s.id); return }
+            if (now > e.until || !night && !e.forced) {
+                running.remove(s.id)
+                if (e.kind == "aurora") Spectacles.endAurora(s) else Spectacles.endShower(s)
+                return
+            }
             show(level, s, e.kind, players)
             return
         }
@@ -38,14 +42,31 @@ object NightEvents {
         lastNight[s.id] = day
         if (level.random.nextInt(3) != 0) return
         val aurora = "ice" in s.unlocked && level.random.nextBoolean()
-        val kind = if (aurora) "aurora" else "meteors"
-        running[s.id] = Event(kind, now + 20L * 150)
+        start(level, s, rt, if (aurora) "aurora" else "meteors", players, false)
+    }
+
+    /** Ends the night event going on, if any. */
+    fun stop(s: Sanctuary) {
+        val e = running.remove(s.id) ?: return
+        if (e.kind == "aurora") Spectacles.endAurora(s) else Spectacles.endShower(s)
+    }
+
+    /** Starts a night event now ("aurora" or "meteors"); [forced] keeps it going even by day (the test command). */
+    fun start(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, kind: String, players: List<ServerPlayer>, forced: Boolean): String? {
+        if (s.id in running) return "A night event is already going on."
+        val now = level.gameTime
+        val aurora = kind == "aurora"
+        val ticks = 20L * 150
+        if (aurora) Spectacles.aurora(level, s, ticks)?.let { return it }
+        else Spectacles.shower(level, s, ticks, landing = forced || level.random.nextInt(2) == 0)
+        running[s.id] = Event(kind, now + ticks, forced)
         val where = if (aurora) "ice" else ZoneLayout.HUB
         val crowd = rt.live.values.filter { !it.leaving && !it.cave && !it.napping && it.followParents == null && now >= it.busyUntil }.shuffled().take(12)
         Migrations.gather(level, s, crowd, where, now, 20L * 150)
         val text = if (aurora) "An aurora is shimmering over the ${Residents.zoneName("ice")}! Residents are gathering to watch." else "A meteor shower is crossing the sky! Residents are gathering in the town to watch."
         s.logEvent(text)
         for (p in players) p.sendSystemMessage(Component.literal("✦ $text").withStyle(ChatFormatting.LIGHT_PURPLE))
+        return null
     }
 
     private fun show(level: ServerLevel, s: Sanctuary, kind: String, players: List<ServerPlayer>) {
@@ -62,7 +83,8 @@ object NightEvents {
             val peak = BiomeDresser.peakOf(s, "ice") ?: return
             val colours = listOf(Vector3f(0.3f, 1f, 0.6f), Vector3f(0.3f, 0.8f, 1f), Vector3f(0.7f, 0.4f, 1f))
             val sky = 140.0
-            for (p in players) repeat(40) {
+            // (the curtains themselves are real panels of light, see Spectacles: these are sparkles drifting among them)
+            for (p in players) repeat(6) {
                 // curtains of light that slowly ripple
                 val a = r.nextDouble() * Math.PI * 2
                 val d = 30 + r.nextDouble() * 50
