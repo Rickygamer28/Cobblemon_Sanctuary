@@ -71,7 +71,16 @@ object Riding {
         }
         // its own trainer gets Cobblemon's wheel as anywhere (its Ride goes through the same checks, see [hook]),
         // when the wheel can offer the ride; otherwise on it goes here
-        if (entity.ownerUUID == sp.uuid && runCatching { entity.isRideableFor(sp) }.getOrDefault(false)) return null
+        // (Cobblemon itself only shows it for a Pokémon in its trainer's party: a resident lives in the PC, so Cobblemon
+        // would just put them on it. So the wheel is sent from here; its Ride option comes back through Cobblemon.)
+        val mine = entity.ownerUUID == sp.uuid || runCatching { entity.pokemon.getOwnerUUID() == sp.uuid }.getOrDefault(false)
+        if (mine && runCatching { entity.isRideableFor(sp) }.getOrDefault(false)) {
+            lastTry[sp.uuid] = now
+            val sent = runCatching {
+                com.cobblemon.mod.common.net.messages.client.ui.InteractPokemonUIPacket(entity.uuid, false, false, false, true).sendToPlayer(sp)
+            }.onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't open the wheel", it) }.isSuccess
+            if (sent) return net.minecraft.world.InteractionResult.SUCCESS
+        }
         lastTry[sp.uuid] = now
         if (!allowed(sp, entity)) return net.minecraft.world.InteractionResult.SUCCESS
         if (entity.isVehicle) {
