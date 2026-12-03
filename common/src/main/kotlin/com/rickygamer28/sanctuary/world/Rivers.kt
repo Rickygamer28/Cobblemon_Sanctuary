@@ -944,8 +944,13 @@ object Rivers {
             val x = xOf(i)
             val z = zOf(j)
             val r = sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz))
+            // (within its own stretch of the ring, from its end by the volcano round to the lake)
+            var t = (atan2(z - cz, x - cx) - from) * dir
+            while (t < 0) t += 2 * PI
+            while (t >= 2 * PI) t -= 2 * PI
+            val inStretch = t <= span + 0.3 || t >= 2 * PI - 0.3
             when {
-                r < rMin || r > rMax -> INF
+                r < rMin || r > rMax || !inStretch -> INF
                 forbid.at(x, z) && !inLake(s, x, z) -> INF
                 else -> nodeCost(s, x, z, salt) + 0.04 * (r - prefer) * (r - prefer) +
                     (if ((BiomeDresser.routeAt(s, floor(x).toInt(), floor(z).toInt(), all = true)?.dist ?: 99.0) < 7.0) 8.0 else 0.0) +
