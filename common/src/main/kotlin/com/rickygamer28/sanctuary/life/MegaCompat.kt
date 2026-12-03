@@ -227,6 +227,31 @@ object MegaCompat {
         }
     }
 
+    /**
+     * "feature=value" for a choice feature the Pokémon already has, set straight on it. Through Cobblemon's
+     * properties a value has to be one of the feature's choices, and a feature's default often isn't one: Mega
+     * Showdown's mega_evolution goes back to "none", which isn't among its choices, so "mega_evolution=none" did
+     * nothing and Megas stayed Megas (in the valley and in the party).
+     */
+    private fun setChoice(pokemon: Pokemon, entity: PokemonEntity?, p: String): Boolean {
+        val key = p.substringBefore('=', "").trim()
+        val value = p.substringAfter('=', "").trim()
+        if (key.isEmpty() || key.contains(' ') || value.isEmpty() || value.contains(' ')) return false
+        val existing = pokemon.features.firstOrNull { it.name.equals(key, true) } as? StringSpeciesFeature ?: return false
+        runCatching {
+            val f = StringSpeciesFeature(existing.name, value)
+            if (entity != null && !entity.isRemoved && entity.pokemon === pokemon) f.apply(entity) else f.apply(pokemon)
+        }.onFailure { CobblemonSanctuary.LOGGER.debug("Couldn't set {}", p, it) }
+        // (and if that didn't take either, by hand)
+        val now = pokemon.features.firstOrNull { it.name.equals(key, true) } as? StringSpeciesFeature
+        if (now != null && !now.value.equals(value, true)) runCatching {
+            now.value = value
+            pokemon.markFeatureDirty(now)
+        }
+        runCatching { pokemon.updateAspects(); pokemon.updateForm() }
+        return true
+    }
+
     /** Applies form properties to the Pokémon (through its entity while it's out, so everyone sees it). */
     private fun applyTo(pokemon: Pokemon, entity: PokemonEntity?, props: List<String>) = QuietMoves.run(pokemon) { applyLoud(pokemon, entity, props) }
 
@@ -244,6 +269,7 @@ object MegaCompat {
                 continue
             }
             if (already(pokemon, p)) continue
+            if (setChoice(pokemon, entity, p)) continue
             runCatching {
                 val props = PokemonProperties.parse(p)
                 if (entity != null && !entity.isRemoved && entity.pokemon === pokemon) props.apply(entity) else props.apply(pokemon)
