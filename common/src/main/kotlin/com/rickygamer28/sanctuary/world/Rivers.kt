@@ -629,7 +629,13 @@ object Rivers {
         val raw = (h - (W + 1)).coerceAtLeast(0).toDouble()
         val above = raw.let { if (s.riverStyle >= 2) min(it, 9.0) else it }
         // (newest: but a mountain it goes round, along the low ground between the peaks, rather than through)
-        val mountain = if (s.riverStyle >= 4 && raw > 12.0) (raw - 12.0) * 10.0 else 0.0
+        val mountain = when {
+            // (newest: in a mountain's habitat it keeps to the foothills, the low ground where its slopes start,
+            // never up through the mountain itself)
+            s.riverStyle >= 7 && raw > 4.0 && ZoneLayout.locate(s, floor(x).toInt(), floor(z).toInt())?.zone in MOUNTAINS -> (raw - 4.0).pow(1.5) * 8.0
+            s.riverStyle >= 4 && raw > 12.0 -> (raw - 12.0) * 10.0
+            else -> 0.0
+        }
         // (a slow wobble in the costs, so it meanders across open plains instead of keeping a perfect arc)
         return 1.0 + above.pow(1.5) * 2.0 + mountain + Noise.value(s.seed + 4040 + salt, x / 36.0, z / 36.0) * 6.0
     }

@@ -43,6 +43,45 @@ object Riding {
         return true
     }
 
+    private val lastTry = HashMap<java.util.UUID, Long>()
+
+    /**
+     * A member sneaking and right-clicking a resident with an empty hand: on it goes, if it can be ridden at all
+     * (Cobblemon gives it seats) and the Valley Heart allows it. Done here rather than left to Cobblemon, whose own
+     * wheel only offers a ride on a Pokémon in your party. Null: not ours to handle (Cobblemon's wheel comes up).
+     */
+    fun interact(player: net.minecraft.world.entity.player.Player, entity: PokemonEntity): net.minecraft.world.InteractionResult? {
+        val sp = player as? ServerPlayer ?: return null
+        if (entity.tethering !is SanctuaryTethering) return null
+        if (player.isPassenger) return null
+        // once per click (the game asks for each hand)
+        val now = sp.serverLevel().gameTime
+        if (now - (lastTry[sp.uuid] ?: -100L) < 5) return net.minecraft.world.InteractionResult.SUCCESS
+        val rideable = runCatching { entity.ridingController != null && entity.seats.isNotEmpty() }.getOrDefault(false)
+        if (!rideable) {
+            // (your own: Cobblemon's wheel, as anywhere; someone else's: say why nothing happens)
+            if (entity.ownerUUID == sp.uuid) return null
+            lastTry[sp.uuid] = now
+            sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} can't be ridden."), true)
+            return net.minecraft.world.InteractionResult.SUCCESS
+        }
+        lastTry[sp.uuid] = now
+        if (!allowed(sp, entity)) return net.minecraft.world.InteractionResult.SUCCESS
+        if (entity.isVehicle) {
+            sp.displayClientMessage(Text.info("Someone's already riding ${entity.pokemon.getDisplayName(false).string}."), true)
+            return net.minecraft.world.InteractionResult.SUCCESS
+        }
+        // (it stops whatever it was doing)
+        runCatching {
+            entity.navigation.stop()
+            entity.brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET)
+            entity.brain.eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LOOK_TARGET)
+        }
+        val ok = sp.startRiding(entity)
+        if (!ok) sp.displayClientMessage(Text.info("${entity.pokemon.getDisplayName(false).string} has no room for you right now."), true)
+        return net.minecraft.world.InteractionResult.SUCCESS
+    }
+
     /** Someone's riding it. */
     fun ridden(e: PokemonEntity): Boolean = e.isVehicle
 }

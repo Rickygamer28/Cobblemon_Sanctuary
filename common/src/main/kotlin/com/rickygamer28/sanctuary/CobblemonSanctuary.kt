@@ -102,6 +102,8 @@ object CobblemonSanctuary {
             val sp = player as? ServerPlayer ?: return null
             return if (com.rickygamer28.sanctuary.life.Visitors.interact(sp, target, stack)) InteractionResult.SUCCESS else null
         }
+        // sneak and right-click a resident with an empty hand: get on it (when the valley lets you)
+        if (player.isShiftKeyDown && stack.isEmpty) com.rickygamer28.sanctuary.life.Riding.interact(player, target)?.let { return it }
         if (!stack.`is`(ModContent.JOURNAL.get())) return residentPage(player, target, stack)
         val tethering = target.tethering as? SanctuaryTethering ?: return null
         val sp = player as? ServerPlayer ?: return InteractionResult.SUCCESS

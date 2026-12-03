@@ -12,3 +12,4 @@ com/cobblemon/mod/common/api/events/pokemon/ShinyChanceCalculationEvent*.class
 com/cobblemon/mod/common/client/render/pokemon/AlphaEyeRendererKt*.class
 com/cobblemon/mod/common/pokemon/aspects/PokemonAspectsKt*.class
 com/cobblemon/mod/common/pokemon/Pokemon$Companion*.class
+com/cobblemon/mod/common/net/serverhandling/pokemon/interact/InteractPokemonHandler*.class
