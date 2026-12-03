@@ -644,7 +644,7 @@ object Rivers {
         // habitats, and their routes cross it between the town and their landmark)
         val anchors = s.habitats.keys.map { ZoneLayout.anchor(s, it) }.map { (ax, az) -> sqrt((ax + 0.5 - cx) * (ax + 0.5 - cx) + (az + 0.5 - cz) * (az + 0.5 - cz)) }
         val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
-        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * (if (s.riverStyle >= 6) 0.42 else 0.62)
+        val prefer = if (anchors.isEmpty()) rMin + 30 else rMin + (anchors.average() - rMin) * (if (s.riverStyle >= 6) 0.5 else 0.62)
         val rivers = ArrayList<River>()
         for ((n, dir) in listOf(1, -1).withIndex()) {
             // from the lake round to a little short of the volcano (or at most most of the way round)
@@ -781,6 +781,8 @@ object Rivers {
         val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
         val rFull = s.size.radius - 18.0 - 10.0 * scale(s)
         val rMax = rMin + (rFull - rMin) * outer
+        // (newest: not hugging the town either: a good way out from it, between the town and the landmarks)
+        val rInner = if (s.riverStyle >= 6) rMin + (prefer - rMin) * 0.45 else 0.0
         if (rMax - rMin < 24) { why["river $salt"] = "valley too small"; return null }
         val rMid = (rMin + rMax) / 2
         val m = ((rMax - rMin) / DR).toInt() + 1
@@ -800,6 +802,7 @@ object Rivers {
                 val z = cz + sin(th) * r
                 cost[i][j] = when {
                     forbid.at(x, z) -> INF
+                    r < rInner && i < n - 1 && !inLake(s, x, z) -> INF
                     i == n - 1 && !inLake(s, x, z) -> INF // it ends in the lake
                     else -> nodeCost(s, x, z, salt) + (if (s.riverStyle >= 2) 0.03 else 0.01) * (r - min(prefer, rMax - 8)) * (r - min(prefer, rMax - 8)) +
                         // (across a route, not along it: every route, the sleeping habitats' too, so it never moves)
@@ -871,7 +874,7 @@ object Rivers {
         }
         // softened a little (the grid's steps), the ends kept
         var rs = DoubleArray(n) { rMin + js[it] * DR }
-        repeat(2) {
+        repeat(if (s.riverStyle >= 6) 6 else 2) {
             val o = rs
             rs = DoubleArray(n) { i -> if (i <= first || i >= last) o[i] else (o[i - 1] + 2 * o[i] + o[i + 1]) / 4 }
         }
@@ -909,22 +912,27 @@ object Rivers {
         val rMin = s.size.hubRadius + 10.0 + 8.0 * scale(s)
         val rMax = s.size.radius - 18.0 - 10.0 * scale(s)
         val G = 4.0
-        // the spring: the first spot along its stretch, nearest the distance it likes, that's free
-        var sx = Double.NaN
-        var sz = Double.NaN
+        // the spring: the first spot along its stretch, nearest the distance it likes, that's free (and failing
+        // that, the next ones on along it)
+        val springs = ArrayList<DoubleArray>()
         run {
             val steps = 40
-            for (i in 0..steps) {
-                val th = from + dir * span * 0.45 * i / steps
+            var i = 0
+            while (i <= steps && springs.size < 6) {
+                val th = from + dir * span * 0.5 * i / steps
                 val rs = (0..((rMax - rMin) / 4).toInt()).map { rMin + it * 4.0 }.sortedBy { abs(it - prefer) }
+                var found = false
                 for (r in rs) {
                     val x = cx + cos(th) * r
                     val z = cz + sin(th) * r
-                    if (!forbid.at(x, z) && !inLake(s, x, z)) { sx = x; sz = z; return@run }
+                    if (!forbid.at(x, z) && !inLake(s, x, z)) { springs += doubleArrayOf(x, z); found = true; break }
                 }
+                i += if (found) 6 else 1
             }
         }
-        if (sx.isNaN()) { why["river $salt"] = "no spring"; return null }
+        if (springs.isEmpty()) { why["river $salt"] = "no spring"; return null }
+        var sx = springs[0][0]
+        var sz = springs[0][1]
         fun key(i: Int, j: Int) = (i.toLong() shl 32) or (j.toLong() and 0xFFFFFFFFL)
         fun xOf(i: Int) = sx + i * G
         fun zOf(j: Int) = sz + j * G
@@ -942,13 +950,18 @@ object Rivers {
         }
         val best = HashMap<Long, Double>()
         val back = HashMap<Long, Long>()
-        val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
         val start = key(0, 0)
-        best[start] = 0.0
-        open += 0.0 to start
         var goal: Long? = null
         var n = 0
         val reach = (2 * s.size.radius / G).toInt() + 2
+        for (sp in springs) {
+        sx = sp[0]
+        sz = sp[1]
+        cost.clear(); best.clear(); back.clear()
+        val open = java.util.PriorityQueue<Pair<Double, Long>>(compareBy { it.first })
+        best[start] = 0.0
+        open += 0.0 to start
+        n = 0
         while (open.isNotEmpty() && n++ < 150_000) {
             val (c, k) = open.poll()
             if (c > (best[k] ?: INF) + 1e-9) continue
@@ -972,7 +985,9 @@ object Rivers {
                 if (nc < (best[nk] ?: INF)) { best[nk] = nc; back[nk] = k; open += nc to nk }
             }
         }
-        if (goal == null) { why["river $salt"] = "no way down at all (searched $n)"; return null }
+        if (goal != null) break
+        }
+        if (goal == null) { why["river $salt"] = "no way down at all (from ${springs.size} springs, searched $n)"; return null }
         val cells = ArrayList<DoubleArray>()
         var cur: Long? = goal
         while (cur != null) { cells += doubleArrayOf(xOf((cur shr 32).toInt()), zOf(cur.toInt())); cur = back[cur] }
@@ -1007,7 +1022,7 @@ object Rivers {
     private fun finish(s: Sanctuary, xs: ArrayList<Double>, zs: ArrayList<Double>, salt: Int, forbid: Forbid, maxHalf: Double, rMax: Double): River? {
         // newest: swung from side to side in long, uneven loops, the way a river wanders over its plain
         if (s.riverStyle >= 6) {
-            val (mx, mz) = meander(s, xs.toDoubleArray(), zs.toDoubleArray(), salt, forbid, 11.0 * scale(s), 80.0 * sqrt(scale(s)), rMax + 6)
+            val (mx, mz) = meander(s, xs.toDoubleArray(), zs.toDoubleArray(), salt, forbid, 17.0 * scale(s), 125.0 * sqrt(scale(s)), rMax + 6)
             xs.clear(); zs.clear(); xs.addAll(mx.toList()); zs.addAll(mz.toList())
         }
         // it ends a few blocks out into the lake, where it first reaches it
