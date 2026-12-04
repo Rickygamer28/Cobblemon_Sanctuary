@@ -356,12 +356,6 @@ object SelfTest {
         log("aurora: ${S.aurora(level, s, 600) ?: "started"}; on: ${S.auroraOn(s)}")
         run(700)
         log("aurora over: on ${S.auroraOn(s)}")
-        // a falling meteor's rock, as a display entity was given it
-        S.meteor(level, s, null)
-        run(5)
-        val rockE = level.allEntities.firstOrNull { it.tags.contains(S.TAG) && it is net.minecraft.world.entity.Display.BlockDisplay }
-        log("a meteor in flight: ${rockE?.let { e -> net.minecraft.nbt.CompoundTag().also { e.saveWithoutId(it) }.let { "block ${it.getCompound("block_state").getString("Name")}, transformation ${it.get("transformation")}, brightness ${it.get("brightness")}" } } ?: "NONE"}")
-        run(100)
         // a shower's streaks (only near players: none in the test, so it only has to run)
         S.shower(level, s, 200, landing = false)
         run(260)

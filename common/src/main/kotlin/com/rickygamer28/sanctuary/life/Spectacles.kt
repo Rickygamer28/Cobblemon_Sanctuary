@@ -217,7 +217,8 @@ object Spectacles {
     /** Things in flight: they move a step a tick, leave a trail, and do something when they land (or run out of time). */
     private class Flyer(
         val s: UUID,
-        val e: Display.BlockDisplay,
+        /** What's seen of it, when the server shows it (null: the clients draw it, in step with its fire). */
+        val e: Display.BlockDisplay?,
         var pos: Vec3,
         var vel: Vec3,
         val gravity: Double,
@@ -234,7 +235,7 @@ object Spectacles {
         for (f in flying) {
             f.age++
             // (a meteor that flew through ground nobody has loaded still comes down: only its rock isn't seen there)
-            val gone = f.e.isRemoved
+            val gone = f.e == null || f.e.isRemoved
             if (gone && f.collide) { done += f; continue }
             val next = f.pos.add(f.vel)
             var hit: Vec3? = null
@@ -251,7 +252,7 @@ object Spectacles {
             if (hit != null) { done += f; f.land?.invoke(level, hit); continue }
             f.pos = next
             f.vel = f.vel.add(0.0, -f.gravity, 0.0)
-            if (!gone) f.e.setPos(next.x, next.y, next.z)
+            if (!gone) f.e?.setPos(next.x, next.y, next.z)
             f.trail(level, next)
             if (f.age >= f.life) { done += f; if (!f.collide) f.land?.invoke(level, next) }
         }
@@ -509,8 +510,8 @@ object Spectacles {
         val t = (vy + sqrt(max(0.0, vy * vy + 2 * g * drop))) / g
         val vel = Vec3((tx + 0.5 - from.x) / t, vy, (tz + 0.5 - from.z) / t)
         val scale = 0.5f + r.nextFloat() * 0.9f
-        val disp = blockDisplay(level, from, Blocks.MAGMA_BLOCK.defaultBlockState(), scale) ?: return
-        flying += Flyer(s.id, disp, from, vel, g, 260, true, trail = { _, _ -> }, land = { lvl, p -> bombLands(lvl, s, p, scale) })
+        // (the rock and its fire are drawn by the clients, from the same path, so they stay together)
+        flying += Flyer(s.id, null, from, vel, g, 260, true, trail = { _, _ -> }, land = { lvl, p -> bombLands(lvl, s, p, scale) })
         fx(viewers(level, from, 300.0), tag("bomb") {
             putDouble("x", from.x); putDouble("y", from.y); putDouble("z", from.z)
             putDouble("vx", vel.x); putDouble("vy", vel.y); putDouble("vz", vel.z); putDouble("g", g); putDouble("s", scale.toDouble())
@@ -577,8 +578,8 @@ object Spectacles {
         val end = Vec3(t.x + 0.5, t.y + 1.0, t.z + 0.5)
         val start = end.add(cos(a) * 110, 130.0, sin(a) * 110)
         val vel = end.subtract(start).scale(1.0 / ticks)
-        val disp = blockDisplay(level, start, ModContent.METEORITE.get().defaultBlockState(), 1.6f) ?: return "Couldn't make the meteor."
-        flying += Flyer(s.id, disp, start, vel, 0.0, ticks, false, trail = { _, _ -> }, land = { lvl, _ -> impact(lvl, s, t) })
+        // (the rock and its fire are drawn by the clients, from the same path, so they stay together)
+        flying += Flyer(s.id, null, start, vel, 0.0, ticks, false, trail = { _, _ -> }, land = { lvl, _ -> impact(lvl, s, t) })
         val now = time(level)
         fx(viewers(level, end, 400.0), tag("meteor") {
             putDouble("sx", start.x); putDouble("sy", start.y); putDouble("sz", start.z)

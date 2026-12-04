@@ -45,7 +45,11 @@ object SkyFx {
     private class MeteorFx(val sx: Double, val sy: Double, val sz: Double, val ex: Double, val ey: Double, val ez: Double, val start: Long, val ticks: Int)
     private class ShowerFx(val seed: Long, val start: Long, var end: Long, val dirX: Double, val dirZ: Double)
     private class EruptionFx(val x: Double, val y: Double, val z: Double, val r: Double, val start: Long, var end: Long) { var nextBolt = 0L }
-    private class BombFx(var x: Double, var y: Double, var z: Double, var vx: Double, var vy: Double, var vz: Double, val g: Double, val scale: Double) { var age = 0 }
+    private class BombFx(var x: Double, var y: Double, var z: Double, var vx: Double, var vy: Double, var vz: Double, val g: Double, val scale: Double) {
+        var age = 0
+        var px = x; var py = y; var pz = z
+        val spin = (x * 13.7 + z * 7.3) % 360
+    }
 
     /** A soft sprite (glow or smoke) moving about for a while. */
     private class Sprite(
@@ -290,6 +294,7 @@ object SkyFx {
                 if (hit) repeat(6) { puff(b.x, b.y, b.z, r.s() * 0.1, 0.1, r.s() * 0.1, 60 + r.nextInt(40), 1.2, 4.0, 0x3E3A36, 0x666260, 0.5f, false) }
                 it.remove(); continue
             }
+            b.px = b.x; b.py = b.y; b.pz = b.z
             b.x = nx; b.y = ny; b.z = nz
             b.vy -= b.g
             puff(b.x, b.y, b.z, 0.0, 0.0, 0.0, 9, 1.4 * b.scale + 0.6, 0.3, 0xFFD070, 0xD02808, 0.9f, true)
@@ -365,7 +370,7 @@ object SkyFx {
     /** Draws everything going on. [camera] is the game's camera, [pt] the part of a tick since the last. */
     fun render(camera: Camera, pt: Float) {
         if (broken) return
-        if (auroras.isEmpty() && sprites.isEmpty() && streaks.isEmpty() && rings.isEmpty() && meteors.isEmpty()) return
+        if (auroras.isEmpty() && sprites.isEmpty() && streaks.isEmpty() && rings.isEmpty() && meteors.isEmpty() && bombs.isEmpty()) return
         val level = Minecraft.getInstance().level ?: return
         if (level.dimension() != SanctuaryDimension.KEY) return
         try {
@@ -376,11 +381,13 @@ object SkyFx {
             stack.identity()
             stack.rotate(camera.rotation().conjugate(Quaternionf()))
             RenderSystem.applyModelViewMatrix()
+            val time = level.gameTime + pt.toDouble()
+            // the rocks themselves first (solid blocks), then the light and smoke round them
+            try { drawRocks(cam.x, cam.y, cam.z, time, pt) } catch (e: Throwable) { stack.popMatrix(); RenderSystem.applyModelViewMatrix(); throw e }
             RenderSystem.enableBlend()
             RenderSystem.enableDepthTest()
             RenderSystem.depthMask(false)
             RenderSystem.disableCull()
-            val time = level.gameTime + pt.toDouble()
             try {
                 drawAuroras(cam.x, cam.y, cam.z, time)
                 drawSmoke(camera, cam.x, cam.y, cam.z, pt)
@@ -399,6 +406,36 @@ object SkyFx {
             broken = true
             CobblemonSanctuary.LOGGER.error("Sanctuary: couldn't draw the event effects; they're off until the game restarts", e)
         }
+    }
+
+    /** The meteor's rock and the lava bombs, tumbling, exactly where their fire is. */
+    private fun drawRocks(cx: Double, cy: Double, cz: Double, time: Double, pt: Float) {
+        if (meteors.isEmpty() && bombs.isEmpty()) return
+        val mc = Minecraft.getInstance()
+        val buffers = mc.renderBuffers().bufferSource()
+        val pose = com.mojang.blaze3d.vertex.PoseStack()
+        val meteorite = com.rickygamer28.sanctuary.registry.ModContent.METEORITE.get().defaultBlockState()
+        val magma = net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState()
+        fun rock(x: Double, y: Double, z: Double, size: Float, turn: Double, state: net.minecraft.world.level.block.state.BlockState) {
+            pose.pushPose()
+            pose.translate(x - cx, y - cy, z - cz)
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees((turn * 9).toFloat()))
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees((turn * 6).toFloat()))
+            pose.scale(size, size, size)
+            pose.translate(-0.5, -0.5, -0.5)
+            mc.blockRenderer.renderSingleBlock(state, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+            pose.popPose()
+        }
+        for (m in meteors) {
+            val t = time - m.start
+            if (t < 0 || t > m.ticks) continue
+            val h = meteorPos(m, t)
+            rock(h[0], h[1], h[2], 1.6f, t, meteorite)
+        }
+        for (b in bombs) {
+            rock(b.px + (b.x - b.px) * pt, b.py + (b.y - b.py) * pt, b.pz + (b.z - b.pz) * pt, (0.5 + b.scale * 0.6).toFloat(), b.age + pt + b.spin, magma)
+        }
+        buffers.endBatch()
     }
 
     private fun additive() = RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE)
