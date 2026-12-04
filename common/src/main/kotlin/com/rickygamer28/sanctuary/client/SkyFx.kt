@@ -199,7 +199,7 @@ object SkyFx {
         repeat(9) {
             pts += doubleArrayOf(px, py, pz)
             px += dx * 2.5 + r.s() * 2.2
-            py -= 1.2 + r.nextDouble() * 2.5 * (if (r.nextBoolean()) 1 else -0.3)
+            py -= 1.2 + r.nextDouble() * 2.5 * (if (r.nextBoolean()) 1.0 else -0.3)
             pz += dz * 2.5 + r.s() * 2.2
         }
         streaks += Streak(pts, 7, 0.45, 0.85f, 0.8f, 1f, false)
