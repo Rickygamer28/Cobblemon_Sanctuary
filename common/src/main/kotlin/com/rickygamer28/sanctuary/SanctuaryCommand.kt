@@ -96,6 +96,18 @@ object SanctuaryCommand {
                         .then(Commands.literal("geysers").executes { ctx -> event(ctx, "geysers") })
                         .then(Commands.literal("thunderstorm").executes { ctx -> event(ctx, "thunderstorm") })
                         .then(Commands.literal("fireflies").executes { ctx -> event(ctx, "fireflies") })
+                        .then(Commands.literal("rain").executes { ctx -> event(ctx, "rain") })
+                        .then(Commands.literal("whirlpool").executes { ctx -> event(ctx, "whirlpool") })
+                        .then(Commands.literal("rockslide").executes { ctx -> event(ctx, "rockslide") })
+                        .then(Commands.literal("crystalbloom").executes { ctx -> event(ctx, "crystalbloom") })
+                        .then(Commands.literal("dragonflight").executes { ctx -> event(ctx, "dragonflight") })
+                        .then(Commands.literal("hoard").executes { ctx -> event(ctx, "hoard") })
+                        .then(Commands.literal("wisps").executes { ctx -> event(ctx, "wisps") })
+                        .then(Commands.literal("fog").executes { ctx -> event(ctx, "fog") })
+                        .then(Commands.literal("petals").executes { ctx -> event(ctx, "petals") })
+                        .then(Commands.literal("moonbloom").executes { ctx -> event(ctx, "moonbloom") })
+                        .then(Commands.literal("fireworks").executes { ctx -> event(ctx, "fireworks") })
+                        .then(Commands.literal("lanterns").executes { ctx -> event(ctx, "lanterns") })
                         .then(Commands.literal("stop").executes { ctx -> event(ctx, "stop") })
                         .then(Commands.literal("heal").executes { ctx -> event(ctx, "heal") }),
                 )
@@ -121,6 +133,7 @@ object SanctuaryCommand {
             ?: run { player.sendSystemMessage(Text.error("Go into a sanctuary first.")); return 0 }
         val S = com.rickygamer28.sanctuary.life.Spectacles
         val N = com.rickygamer28.sanctuary.life.NightEvents
+        val M = com.rickygamer28.sanctuary.life.MoreShows
         val here = level.players().filter { Sanctuaries.at(level, it.blockPosition())?.id == s.id }
         val why: String? = when (kind) {
             "eruption" -> S.erupt(level, s)
@@ -130,6 +143,18 @@ object SanctuaryCommand {
             "geysers" -> com.rickygamer28.sanctuary.life.HabitatShows.geysers(level, s)
             "thunderstorm" -> com.rickygamer28.sanctuary.life.HabitatShows.thunderstorm(level, s)
             "fireflies" -> com.rickygamer28.sanctuary.life.HabitatShows.fireflies(level, s)
+            "rain" -> M.rainstorm(level, s)
+            "whirlpool" -> M.whirlpool(level, s)
+            "rockslide" -> M.rockslide(level, s)
+            "crystalbloom" -> M.crystalBloom(level, s)
+            "dragonflight" -> M.dragonFlight(level, s)
+            "hoard" -> M.hoard(level, s)
+            "wisps" -> M.wisps(level, s)
+            "fog" -> M.fog(level, s)
+            "petals" -> M.petals(level, s)
+            "moonbloom" -> M.moonBloom(level, s)
+            "fireworks" -> M.fireworks(level, s)
+            "lanterns" -> M.lanterns(level, s)
             "stop" -> { N.stop(s); S.stop(s); null }
             "heal" -> { S.healNow(s); null }
             else -> "Unknown event."
@@ -144,6 +169,18 @@ object SanctuaryCommand {
             "geysers" -> "The geysers by the volcano are about to burst (stand on a vent!)."
             "thunderstorm" -> "A thunderstorm is gathering over the power plant."
             "fireflies" -> "Fireflies are coming out in the forest or the swamp (go there)."
+            "rain" -> "A rain cloud is gathering over the lake (a rainbow comes after)."
+            "whirlpool" -> "A whirlpool is opening in the lake."
+            "rockslide" -> "A rockslide is coming down in the mountains."
+            "crystalbloom" -> "The cave crystals are blooming with light."
+            "dragonflight" -> "The dragons are taking to the sky over the den."
+            "hoard" -> "A dragon's hoard is glowing somewhere in the den."
+            "wisps" -> "Will-o'-wisps are gathering round the haunted tower."
+            "fog" -> "A spectral fog is rolling in round the haunted tower."
+            "petals" -> "A petal storm is lifting over the flower garden."
+            "moonbloom" -> "The flower garden is blooming in the moonlight."
+            "fireworks" -> "Fireworks over the town!"
+            "lanterns" -> "Paper lanterns are rising from the town."
             "stop" -> "Stopped the events going on (what they changed heals on time; /sanctuary event heal for now)."
             else -> "What the events changed is healing now."
         }

@@ -369,19 +369,40 @@ object SelfTest {
         run(20 * 40)
         log("fireflies: ${H.fireflies(level, s) ?: "started"}; on ${H.on(s, "fireflies")}")
         run(20 * 5)
+        // the other habitats' events
+        val M = com.rickygamer28.sanctuary.life.MoreShows
+        log("rain: ${M.rainstorm(level, s) ?: "started"}")
+        log("whirlpool: ${M.whirlpool(level, s) ?: "started"}")
+        run(20 * 62)
+        val f0 = s.finds.size
+        log("rockslide: ${M.rockslide(level, s) ?: "started"}")
+        run(20 * 40)
+        log("rockslide over: ${s.finds.values.count { it == "boulder" }} boulder blocks to mine (${s.finds.size - f0} new)")
+        log("crystal bloom: ${M.crystalBloom(level, s) ?: "started"} (${s.crystals.size} crystals)")
+        log("dragon flight: ${M.dragonFlight(level, s) ?: "started"}")
+        run(20 * 75)
+        log("hoard: ${M.hoard(level, s) ?: "started"}; ${s.finds.values.count { it == "hoard" }} pieces")
+        log("wisps: ${M.wisps(level, s) ?: "started"}")
+        log("fog: ${M.fog(level, s) ?: "started"}")
+        log("petals: ${M.petals(level, s) ?: "started"}")
+        log("moonlit bloom: ${M.moonBloom(level, s) ?: "started"}; ${s.finds.values.count { it == "moonflower" }} flowers to pick")
+        log("fireworks: ${M.fireworks(level, s) ?: "started"}")
+        log("lanterns: ${M.lanterns(level, s) ?: "started"}")
+        run(20 * 160)
+        log("after: fog left ${level.allEntities.count { it is net.minecraft.world.entity.item.ItemEntity && it.isCurrentlyGlowing }} glowing finds on the ground; moonflowers left ${s.finds.values.count { it == "moonflower" }} (want 0)")
         // a shower's streaks (only near players: none in the test, so it only has to run)
         S.shower(level, s, 200, landing = false)
         run(260)
         // saved and loaded again (as at a restart): what's changed is still known
         val saved = s.save(level.registryAccess())
         val back = Sanctuary.load(saved, level.registryAccess())
-        log("saved and loaded: ${back.tempBlocks.size} changed blocks (of ${s.tempBlocks.size}), ${back.meteorites.size} meteorites; first: ${back.tempBlocks.values.firstOrNull()?.original}")
+        log("saved and loaded: ${back.tempBlocks.size} changed blocks (of ${s.tempBlocks.size}), ${back.meteorites.size} meteorites, ${back.finds.size} finds (of ${s.finds.size}); first: ${back.tempBlocks.values.firstOrNull()?.original}")
         // healed: everything back as it was
         val sample = s.tempBlocks.entries.take(40).map { BlockPos.of(it.key) to it.value.original }
         S.healNow(s)
         run(2000)
         val wrong = sample.count { (p, st) -> level.getBlockState(p) != st }
-        log("healed: ${s.tempBlocks.size} still changed (want 0), ${s.meteorites.size} meteorites left, $wrong of ${sample.size} sampled blocks not back as they were, ${fx()} effects left")
+        log("healed: ${s.tempBlocks.size} still changed (want 0), ${s.meteorites.size} meteorites and ${s.finds.size} finds left, $wrong of ${sample.size} sampled blocks not back as they were, ${fx()} effects left")
     }
 
     /** The other mods the sanctuary works with: loaded, and doing what they should. */

@@ -64,6 +64,7 @@ object Activities {
         if ("fairy" in s.unlocked) dance(level, s, rt, now, players, t)
         if ("dragon" in s.unlocked) challenge(level, s, rt, now, players, t)
         runCatching { HabitatShows.schedule(level, s, players) }
+        runCatching { MoreShows.schedule(level, s, players) }
     }
 
     // ------------------------------------------------------------------ lake & coast
@@ -181,6 +182,7 @@ object Activities {
         if (r.nextInt(10) < 3) give(level, p, ItemStack(Items.EMERALD))
         if (r.nextInt(100) < 15) item("cobblemon", STONES[r.nextInt(STONES.size)])?.let { give(level, p, ItemStack(it)) }
         if (r.nextInt(100) < 3) give(level, p, ItemStack(Items.DIAMOND))
+        runCatching { MoreShows.bloomBonus(level, s, p, pos) }
         s.logEvent("${p.gameProfile.name} mined a crystal in the caves.")
         Sanctuaries.data(level).setDirty()
         return true

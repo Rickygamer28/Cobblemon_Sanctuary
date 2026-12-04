@@ -52,7 +52,7 @@ object SkyFx {
     }
 
     /** A soft sprite (glow or smoke) moving about for a while. */
-    private class Sprite(
+    internal class Sprite(
         var x: Double, var y: Double, var z: Double,
         var vx: Double, var vy: Double, var vz: Double,
         val life: Int, val size0: Double, val size1: Double,
@@ -62,7 +62,7 @@ object SkyFx {
         /** A drop of water or a grain of sand: the soft round sprite, but laid over what's behind rather than glowing. */
         val drop: Boolean = false,
         /** Where it may be: blown out of there, it fades away quickly (a sandstorm's sand outside the desert). */
-        val bound: SandFx? = null,
+        val bound: Area? = null,
     ) {
         var px = x; var py = y; var pz = z
         var age = 0
@@ -70,13 +70,13 @@ object SkyFx {
     }
 
     /** A bright streak across the sky (a shower's meteor, a bolt of lightning): a line of points that fades. */
-    private class Streak(val pts: List<DoubleArray>, val life: Int, val width: Double, val r: Float, val g: Float, val b: Float, val head: Boolean) { var age = 0 }
+    internal class Streak(val pts: List<DoubleArray>, val life: Int, val width: Double, val r: Float, val g: Float, val b: Float, val head: Boolean) { var age = 0 }
 
     /** A flat ring spreading out over the ground (a meteor's shockwave). */
-    private class Ring(val x: Double, val y: Double, val z: Double, val r1: Double, val life: Int) { var age = 0 }
+    internal class Ring(val x: Double, val y: Double, val z: Double, val r1: Double, val life: Int) { var age = 0 }
 
     /** Where a habitat is, as the server sent it: 4-block cells over a square round it. */
-    private class Area(val mask: ByteArray, val mx: Int, val mz: Int, val mn: Int, val mc: Int) {
+    internal class Area(val mask: ByteArray, val mx: Int, val mz: Int, val mn: Int, val mc: Int) {
         constructor(t: CompoundTag) : this(t.getByteArray("mask"), t.getInt("mx"), t.getInt("mz"), t.getInt("mn"), t.getInt("mc"))
         fun has(i: Int, j: Int): Boolean {
             if (i < 0 || j < 0 || i >= mn || j >= mn) return false
@@ -90,7 +90,7 @@ object SkyFx {
         }
     }
 
-    private class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long, val area: Area) {
+    internal class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long, val area: Area) {
         fun desert(x: Double, z: Double) = area.contains(x, z)
     }
     private class GeyserFx(val x: Double, val y: Double, val z: Double, val start: Long, val pre: Long, val dur: Long, val h: Double)
@@ -115,15 +115,16 @@ object SkyFx {
     /** How thick the sand in the air is where you stand (0 to 1), eased in and out. */
     private var haze = 0.0
     private var hazePrev = 0.0
+    private var hazeColor = floatArrayOf(0.80f, 0.66f, 0.44f)
 
     private val auroras = ArrayList<AuroraFx>()
     private val meteors = ArrayList<MeteorFx>()
     private val showers = ArrayList<ShowerFx>()
     private val eruptions = ArrayList<EruptionFx>()
     private val bombs = ArrayList<BombFx>()
-    private val sprites = ArrayList<Sprite>()
-    private val streaks = ArrayList<Streak>()
-    private val rings = ArrayList<Ring>()
+    internal val sprites = ArrayList<Sprite>()
+    internal val streaks = ArrayList<Streak>()
+    internal val rings = ArrayList<Ring>()
     private const val MAX_SPRITES = 4500
 
     private var broken = false
@@ -164,12 +165,14 @@ object SkyFx {
                 scatterFireflies(f)
             }
             "stop" -> clear()
+            else -> ShowsFx.onFx(t, now)
         }
     }
 
     private fun clear() {
         auroras.clear(); meteors.clear(); showers.clear(); eruptions.clear(); bombs.clear(); sprites.clear(); streaks.clear(); rings.clear()
         sands.clear(); geysers.clear(); storms.clear(); arcs.clear(); flies.clear(); fireflies.clear(); haze = 0.0; hazePrev = 0.0
+        ShowsFx.clear()
     }
 
     // ------------------------------------------------------------------ every client tick
@@ -197,6 +200,9 @@ object SkyFx {
             hazePrev = haze
             var hazeWant = 0.0
             for (sd in sands) hazeWant = max(hazeWant, sandTick(sd, now, r))
+            ShowsFx.tick(now, r)
+            val fog = ShowsFx.fogHaze()
+            if (fog > hazeWant) { hazeWant = fog; hazeColor = floatArrayOf(0.42f, 0.40f, 0.50f) } else if (hazeWant > 0) hazeColor = floatArrayOf(0.80f, 0.66f, 0.44f)
             haze += (hazeWant - haze) * 0.04
             for (g in geysers) geyserTick(g, now, r)
             for (st in storms) stormTick(st, now, r)
@@ -209,7 +215,7 @@ object SkyFx {
                 p.px = p.x; p.py = p.y; p.pz = p.z
                 p.x += p.vx; p.y += p.vy; p.z += p.vz
                 p.vx *= p.drag; p.vy = p.vy * p.drag - p.gravity + p.lift; p.vz *= p.drag
-                if (p.bound != null && !p.bound.desert(p.x, p.z)) p.age += 4
+                if (p.bound != null && !p.bound.contains(p.x, p.z)) p.age += 4
                 if (++p.age >= p.life) it.remove()
             }
             streaks.removeAll { ++it.age >= it.life }
@@ -217,19 +223,19 @@ object SkyFx {
         }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: event effects failed", it); clear() }
     }
 
-    private fun room() = sprites.size < MAX_SPRITES
+    internal fun room() = sprites.size < MAX_SPRITES
 
-    private fun puff(x: Double, y: Double, z: Double, vx: Double, vy: Double, vz: Double, life: Int, s0: Double, s1: Double,
+    internal fun puff(x: Double, y: Double, z: Double, vx: Double, vy: Double, vz: Double, life: Int, s0: Double, s1: Double,
                      c0: Int, c1: Int, a: Float, glow: Boolean, gravity: Double = 0.0, drag: Double = 0.96, lift: Double = 0.0, drop: Boolean = false,
-                     bound: SandFx? = null) {
+                     bound: Area? = null) {
         if (!room()) return
-        if (bound != null && !bound.desert(x, z)) return
+        if (bound != null && !bound.contains(x, z)) return
         sprites += Sprite(x, y, z, vx, vy, vz, life, s0, s1,
             ((c0 shr 16) and 255) / 255f, ((c0 shr 8) and 255) / 255f, (c0 and 255) / 255f,
             ((c1 shr 16) and 255) / 255f, ((c1 shr 8) and 255) / 255f, (c1 and 255) / 255f, a, glow, gravity, drag, lift, drop, bound)
     }
 
-    private fun RandomSource.s(): Double = nextDouble() * 2 - 1
+    internal fun RandomSource.s(): Double = nextDouble() * 2 - 1
 
     // the eruption: an ash plume billowing up, lava thrown out of the crater, glow, lightning in the cloud
     private fun eruptionTick(e: EruptionFx, now: Long, r: RandomSource) {
@@ -412,7 +418,7 @@ object SkyFx {
      * The ground under a spot, below any tree canopy. (A client only gets the heights that count leaves, so it looks
      * down through leaves and trunks itself: with the others, it would get the bottom of the world.)
      */
-    private fun groundY(x: Double, z: Double): Double {
+    internal fun groundY(x: Double, z: Double): Double {
         val level = Minecraft.getInstance().level ?: return 64.0
         if (level.gameTime - groundsAt > 100) { grounds.clear(); groundsAt = level.gameTime }
         val bx = kotlin.math.floor(x).toInt(); val bz = kotlin.math.floor(z).toInt()
@@ -460,7 +466,7 @@ object SkyFx {
             if (hypot2(front / 1.05, v) > sd.ext * 1.2) return@repeat
             val g = groundY(x, z)
             puff(x, g + r.nextDouble() * 18, z, sd.dx * 0.22 + r.s() * 0.04, 0.02 + r.nextDouble() * 0.03, sd.dz * 0.22 + r.s() * 0.04,
-                90 + r.nextInt(50), 3.5, 8.0 + r.nextDouble() * 4, 0xD2B07A, 0xB48E58, 0.55f, false, drag = 0.995, bound = sd)
+                90 + r.nextInt(50), 3.5, 8.0 + r.nextDouble() * 4, 0xD2B07A, 0xB48E58, 0.55f, false, drag = 0.995, bound = sd.area)
         }
         // the dust over all of it (what you see from outside), thickening, and running on ahead of the wall
         if (now <= sd.end) repeat(5) {
@@ -469,7 +475,7 @@ object SkyFx {
             val uu = (x - sd.cx) * sd.dx + (z - sd.cz) * sd.dz
             if (uu > front + sd.ext * 0.5 || hypot2(uu, v) > sd.ext * 1.1) return@repeat
             val g = groundY(x, z)
-            puff(x, g + 2 + r.nextDouble() * 14, z, sd.dx * wind * 0.3, 0.0, sd.dz * wind * 0.3, 110 + r.nextInt(50), 5.5, 11.0, 0xC9A46E, 0xAF8A57, 0.38f, false, drag = 1.0, bound = sd)
+            puff(x, g + 2 + r.nextDouble() * 14, z, sd.dx * wind * 0.3, 0.0, sd.dz * wind * 0.3, 110 + r.nextInt(50), 5.5, 11.0, 0xC9A46E, 0xAF8A57, 0.38f, false, drag = 1.0, bound = sd.area)
         }
         val inside = covered(p.x, p.z) && sd.desert(p.x, p.z) && p.y < groundY(p.x, p.z) + 40
         if (!inside) return 0.0
@@ -479,18 +485,18 @@ object SkyFx {
             val a = r.nextDouble() * 6.283
             val x = p.x + cos(a) * d - sd.dx * 14; val z = p.z + sin(a) * d - sd.dz * 14
             puff(x, p.y - 1.5 + r.nextDouble() * 6, z, sd.dx * (0.7 + r.nextDouble() * 0.4), r.s() * 0.04, sd.dz * (0.7 + r.nextDouble() * 0.4),
-                40 + r.nextInt(25), 0.8, 2.4, 0xD8B880, 0xBC9660, 0.3f, false, drag = 1.0, bound = sd)
+                40 + r.nextInt(25), 0.8, 2.4, 0xD8B880, 0xBC9660, 0.3f, false, drag = 1.0, bound = sd.area)
         }
         repeat(26) {
             val x = p.x + r.s() * 14 - sd.dx * 10; val z = p.z + r.s() * 14 - sd.dz * 10
             puff(x, p.y - 1 + r.nextDouble() * 4.5, z, sd.dx * (1.4 + r.nextDouble()), r.s() * 0.06, sd.dz * (1.4 + r.nextDouble()),
-                20 + r.nextInt(14), 0.07, 0.06, 0xE2C28C, 0xC9A46E, 0.9f, false, drag = 1.0, drop = true, bound = sd)
+                20 + r.nextInt(14), 0.07, 0.06, 0xE2C28C, 0xC9A46E, 0.9f, false, drag = 1.0, drop = true, bound = sd.area)
         }
         // thick for a while once the front has passed you, thinning as the back comes
         return 1.0
     }
 
-    private fun hypot2(a: Double, b: Double) = sqrt(a * a + b * b)
+    internal fun hypot2(a: Double, b: Double) = sqrt(a * a + b * b)
 
     // a geyser: the ground bubbles and steams, then a column of water shoots up, falls back as spray, and steam rolls off
     private fun geyserTick(g: GeyserFx, now: Long, r: RandomSource) {
@@ -557,7 +563,7 @@ object SkyFx {
     }
 
     /** A jagged line from [a] to [b]: [n] pieces, wandering [amp] at most (least at the ends). */
-    private fun jag(a: DoubleArray, b: DoubleArray, n: Int, amp: Double, r: RandomSource): List<DoubleArray> = (0..n).map { i ->
+    internal fun jag(a: DoubleArray, b: DoubleArray, n: Int, amp: Double, r: RandomSource): List<DoubleArray> = (0..n).map { i ->
         val f = i.toDouble() / n
         val w = if (i == 0 || i == n) 0.0 else amp * sin(f * Math.PI).pow(0.6)
         doubleArrayOf(a[0] + (b[0] - a[0]) * f + r.s() * w, a[1] + (b[1] - a[1]) * f + r.s() * w * 0.5, a[2] + (b[2] - a[2]) * f + r.s() * w)
@@ -641,27 +647,15 @@ object SkyFx {
 
     // ------------------------------------------------------------------ drawing
 
-    private val GLOW: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_glow")
-    private val SMOKE: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_smoke")
-    private val RING: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_ring")
+    internal val GLOW: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_glow")
+    internal val SMOKE: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_smoke")
+    internal val RING: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_ring")
     private var textures = false
 
     private fun makeTextures() {
         if (textures) return
         textures = true
-        val tm = Minecraft.getInstance().textureManager
-        fun reg(id: ResourceLocation, f: (Double, Double) -> Double) {
-            val n = 64
-            val img = NativeImage(n, n, true)
-            for (y in 0 until n) for (x in 0 until n) {
-                val u = (x + 0.5) / n * 2 - 1; val v = (y + 0.5) / n * 2 - 1
-                val a = (f(u, v).coerceIn(0.0, 1.0) * 255).toInt()
-                img.setPixelRGBA(x, y, (a shl 24) or 0xFFFFFF)
-            }
-            val t = DynamicTexture(img)
-            tm.register(id, t)
-            t.setFilter(true, false)
-        }
+        fun reg(id: ResourceLocation, f: (Double, Double) -> Double) = makeTexture(id, f)
         // a soft glow: bright in the middle, fading smoothly to nothing
         reg(GLOW) { u, v -> val d = sqrt(u * u + v * v); if (d >= 1) 0.0 else exp(-d * d * 4.5) * (1 - d) * 1.15 }
         // a puff of smoke: soft and lumpy
@@ -675,13 +669,31 @@ object SkyFx {
         }
         // a thin bright ring
         reg(RING) { u, v -> val d = sqrt(u * u + v * v); exp(-((d - 0.86) / 0.07).pow(2)) * (if (d < 0.86) 0.6 + 0.4 * d else 1.0) }
+        ShowsFx.makeTextures()
+    }
+
+    /** A 64x64 white texture whose see-through-ness is [f] over -1..1 both ways, made and registered as [id]. */
+    internal fun makeTexture(id: ResourceLocation, f: (Double, Double) -> Double) {
+        val tm = Minecraft.getInstance().textureManager
+        run {
+            val n = 64
+            val img = NativeImage(n, n, true)
+            for (y in 0 until n) for (x in 0 until n) {
+                val u = (x + 0.5) / n * 2 - 1; val v = (y + 0.5) / n * 2 - 1
+                val a = (f(u, v).coerceIn(0.0, 1.0) * 255).toInt()
+                img.setPixelRGBA(x, y, (a shl 24) or 0xFFFFFF)
+            }
+            val t = DynamicTexture(img)
+            tm.register(id, t)
+            t.setFilter(true, false)
+        }
     }
 
     /** Draws everything going on. [camera] is the game's camera, [pt] the part of a tick since the last. */
     fun render(camera: Camera, pt: Float) {
         if (broken) return
         if (auroras.isEmpty() && sprites.isEmpty() && streaks.isEmpty() && rings.isEmpty() && meteors.isEmpty() && bombs.isEmpty() &&
-            fireflies.isEmpty() && geysers.isEmpty() && haze < 0.005) return
+            fireflies.isEmpty() && geysers.isEmpty() && haze < 0.005 && !ShowsFx.active()) return
         val level = Minecraft.getInstance().level ?: return
         if (level.dimension() != SanctuaryDimension.KEY) return
         try {
@@ -703,7 +715,9 @@ object SkyFx {
                 drawAuroras(cam.x, cam.y, cam.z, time)
                 drawSmoke(camera, cam.x, cam.y, cam.z, pt)
                 drawDrops(camera, cam.x, cam.y, cam.z, pt)
+                ShowsFx.drawNormal(camera, cam.x, cam.y, cam.z, pt, time)
                 drawGlows(camera, cam.x, cam.y, cam.z, pt, time)
+                ShowsFx.drawAdditive(camera, cam.x, cam.y, cam.z, pt, time)
                 drawStreaks(cam.x, cam.y, cam.z, pt)
                 drawRings(cam.x, cam.y, cam.z, pt)
                 drawFireflies(camera, cam.x, cam.y, cam.z, pt, time)
@@ -724,7 +738,7 @@ object SkyFx {
 
     /** The meteor's rock and the lava bombs, tumbling, exactly where their fire is. */
     private fun drawRocks(cx: Double, cy: Double, cz: Double, time: Double, pt: Float) {
-        if (meteors.isEmpty() && bombs.isEmpty()) return
+        if (meteors.isEmpty() && bombs.isEmpty() && !ShowsFx.hasRocks()) return
         val mc = Minecraft.getInstance()
         val buffers = mc.renderBuffers().bufferSource()
         val pose = com.mojang.blaze3d.vertex.PoseStack()
@@ -749,24 +763,25 @@ object SkyFx {
         for (b in bombs) {
             rock(b.px + (b.x - b.px) * pt, b.py + (b.y - b.py) * pt, b.pz + (b.z - b.pz) * pt, (0.5 + b.scale * 0.6).toFloat(), b.age + pt + b.spin, magma)
         }
+        ShowsFx.rocks(time) { x, y, z, size, turn, state -> rock(x, y, z, size, turn, state) }
         buffers.endBatch()
     }
 
-    private fun additive() = RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE)
-    private fun normal() = RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA)
+    internal fun additive() = RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE)
+    internal fun normal() = RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA)
 
-    private fun colorBuffer(): BufferBuilder {
+    internal fun colorBuffer(): BufferBuilder {
         RenderSystem.setShader { GameRenderer.getPositionColorShader() }
         return Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR)
     }
 
-    private fun texBuffer(tex: ResourceLocation): BufferBuilder {
+    internal fun texBuffer(tex: ResourceLocation): BufferBuilder {
         RenderSystem.setShader { GameRenderer.getPositionTexColorShader() }
         RenderSystem.setShaderTexture(0, tex)
         return Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR)
     }
 
-    private fun draw(b: BufferBuilder) { b.build()?.let { BufferUploader.drawWithShader(it) } }
+    internal fun draw(b: BufferBuilder) { b.build()?.let { BufferUploader.drawWithShader(it) } }
 
     // ---- the aurora: tall, folded curtains of light, green at the foot with bright rays, fading to violet above
 
@@ -849,7 +864,7 @@ object SkyFx {
 
     // ---- sprites
 
-    private fun billboard(b: BufferBuilder, camera: Camera, x: Float, y: Float, z: Float, size: Float, spin: Float, r: Float, g: Float, bl: Float, a: Float) {
+    internal fun billboard(b: BufferBuilder, camera: Camera, x: Float, y: Float, z: Float, size: Float, spin: Float, r: Float, g: Float, bl: Float, a: Float) {
         val left = Vector3f(camera.leftVector).mul(size)
         val up = Vector3f(camera.upVector).mul(size)
         if (spin != 0f) {
@@ -960,10 +975,11 @@ object SkyFx {
         val left = Vector3f(camera.leftVector).mul(2f)
         val up = Vector3f(camera.upVector).mul(2f)
         val a = 0.4f * h
-        b.addVertex(look.x - left.x - up.x, look.y - left.y - up.y, look.z - left.z - up.z).setColor(0.80f, 0.66f, 0.44f, a)
-        b.addVertex(look.x + left.x - up.x, look.y + left.y - up.y, look.z + left.z - up.z).setColor(0.80f, 0.66f, 0.44f, a)
-        b.addVertex(look.x + left.x + up.x, look.y + left.y + up.y, look.z + left.z + up.z).setColor(0.86f, 0.73f, 0.50f, a * 0.8f)
-        b.addVertex(look.x - left.x + up.x, look.y - left.y + up.y, look.z - left.z + up.z).setColor(0.86f, 0.73f, 0.50f, a * 0.8f)
+        val (hr, hg, hb) = Triple(hazeColor[0], hazeColor[1], hazeColor[2])
+        b.addVertex(look.x - left.x - up.x, look.y - left.y - up.y, look.z - left.z - up.z).setColor(hr, hg, hb, a)
+        b.addVertex(look.x + left.x - up.x, look.y + left.y - up.y, look.z + left.z - up.z).setColor(hr, hg, hb, a)
+        b.addVertex(look.x + left.x + up.x, look.y + left.y + up.y, look.z + left.z + up.z).setColor(hr * 1.07f, hg * 1.1f, hb * 1.12f, a * 0.8f)
+        b.addVertex(look.x - left.x + up.x, look.y - left.y + up.y, look.z - left.z + up.z).setColor(hr * 1.07f, hg * 1.1f, hb * 1.12f, a * 0.8f)
         draw(b)
         RenderSystem.enableDepthTest()
     }
@@ -1032,7 +1048,7 @@ object SkyFx {
     }
 
     /** A strip from [p] to [q] turned to face the camera, soft at its edges (the glow texture's middle row). */
-    private fun ribbon(b: BufferBuilder, p: DoubleArray, q: DoubleArray, cx: Double, cy: Double, cz: Double, w0: Double, w1: Double, r: Float, g: Float, bl: Float, a0: Float, a1: Float) {
+    internal fun ribbon(b: BufferBuilder, p: DoubleArray, q: DoubleArray, cx: Double, cy: Double, cz: Double, w0: Double, w1: Double, r: Float, g: Float, bl: Float, a0: Float, a1: Float) {
         val px = p[0] - cx; val py = p[1] - cy; val pz = p[2] - cz
         val qx = q[0] - cx; val qy = q[1] - cy; val qz = q[2] - cz
         val dx = qx - px; val dy = qy - py; val dz = qz - pz

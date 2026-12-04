@@ -115,6 +115,7 @@ object Spectacles {
         runCatching { showers(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: meteor shower failed", it); showers.clear() }
         runCatching { smokers(level, now) }
         runCatching { HabitatShows.tick(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat events failed", it) }
+        runCatching { MoreShows.tick(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat events failed", it) }
         runCatching { cooling(level, now) }
         if (now % 5L == 0L) runCatching { restore(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: putting blocks back failed", it) }
     }
@@ -170,6 +171,7 @@ object Spectacles {
                 level.setBlock(pos, t.original, QUIET)
                 it.remove()
                 s.meteorites.remove(key)
+                s.finds.remove(key)
                 changed = true
                 budget--
             }
@@ -667,6 +669,7 @@ object Spectacles {
     /** Mining a meteorite. True when this was one (it's handled here, the normal break is stopped). */
     fun onBreak(level: ServerLevel, player: ServerPlayer, pos: BlockPos): Boolean {
         val s = Sanctuaries.at(level, pos) ?: return false
+        if (pos.asLong() in s.finds) return MoreShows.onBreak(level, s, player, pos)
         if (!s.meteorites.remove(pos.asLong())) return false
         // (the hole stays until the crater heals: it goes back with the rest)
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIET)
@@ -790,6 +793,7 @@ object Spectacles {
         endAurora(s)
         endShower(s)
         HabitatShows.stop(s)
+        MoreShows.stop(s)
         flying.filter { it.s == s.id }.forEach { remove(it.e); flying.remove(it) }
         val level = CobblemonSanctuary.server?.let { SanctuaryDimension.level(it) } ?: return
         fx(level.players().filter { Sanctuaries.at(level, it.blockPosition())?.id == s.id }, tag("stop") {})
@@ -826,6 +830,7 @@ object Spectacles {
         flying.forEach { remove(it.e) }; flying.clear()
         auroras.clear(); eruptions.clear(); showers.clear(); smoking.clear(); cools.clear(); told.clear()
         HabitatShows.clearAll()
+        MoreShows.clearAll()
         ours.clear()
     }
 }

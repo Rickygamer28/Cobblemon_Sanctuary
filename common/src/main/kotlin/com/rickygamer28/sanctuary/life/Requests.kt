@@ -295,6 +295,8 @@ object Requests {
     /** Tells the members about every level the Heart reached since [before]. */
     private fun announce(level: ServerLevel, s: Sanctuary, before: Int) {
         val after = level(s)
+        // a level reached: fireworks over the town
+        if (after > before) MoreShows.heartGrew(level, s)
         for (n in before + 1..after) {
             val lv = LEVELS[n - 1]
             s.logEvent("The Valley Heart grew to level $n: ${lv.title}!")
