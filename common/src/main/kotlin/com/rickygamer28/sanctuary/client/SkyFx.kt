@@ -75,27 +75,36 @@ object SkyFx {
     /** A flat ring spreading out over the ground (a meteor's shockwave). */
     private class Ring(val x: Double, val y: Double, val z: Double, val r1: Double, val life: Int) { var age = 0 }
 
-    private class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long,
-                         val mask: ByteArray, val mx: Int, val mz: Int, val mn: Int, val mc: Int) {
-        /** Is this spot in the desert? (No map sent: anywhere near it.) */
-        fun desert(x: Double, z: Double): Boolean {
-            if (mn <= 0 || mask.isEmpty()) return true
-            val i = kotlin.math.floor((x - mx) / mc).toInt(); val j = kotlin.math.floor((z - mz) / mc).toInt()
+    /** Where a habitat is, as the server sent it: 4-block cells over a square round it. */
+    private class Area(val mask: ByteArray, val mx: Int, val mz: Int, val mn: Int, val mc: Int) {
+        constructor(t: CompoundTag) : this(t.getByteArray("mask"), t.getInt("mx"), t.getInt("mz"), t.getInt("mn"), t.getInt("mc"))
+        fun has(i: Int, j: Int): Boolean {
             if (i < 0 || j < 0 || i >= mn || j >= mn) return false
             val b = j * mn + i
             return (mask[b shr 3].toInt() shr (b and 7)) and 1 == 1
         }
+        /** Is this spot in it? (No map sent: anywhere.) */
+        fun contains(x: Double, z: Double): Boolean {
+            if (mn <= 0 || mask.isEmpty()) return true
+            return has(kotlin.math.floor((x - mx) / mc).toInt(), kotlin.math.floor((z - mz) / mc).toInt())
+        }
+    }
+
+    private class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long, val area: Area) {
+        fun desert(x: Double, z: Double) = area.contains(x, z)
     }
     private class GeyserFx(val x: Double, val y: Double, val z: Double, val start: Long, val pre: Long, val dur: Long, val h: Double)
     private class StormFx(val cx: Double, val cz: Double, val ext: Double, val y: Double, val start: Long, var end: Long) { var nextFlash = 0L }
     private class ArcFx(val a: DoubleArray, val b: DoubleArray) { var left = 14 }
-    private class FlyFx(val cx: Double, val cz: Double, val ext: Double, val start: Long, var end: Long, val swamp: Boolean)
-    private class Firefly(var x: Double, var y: Double, var z: Double, val swarm: Int, val phase: Double, val period: Double) {
-        var px = x; var py = y; var pz = z
-        var vx = 0.0; var vy = 0.0; var vz = 0.0
-        var age = 0
+    private class FlyFx(val cx: Double, val cz: Double, val ext: Double, val start: Long, var end: Long, val swamp: Boolean, val area: Area, val seed: Long)
+    /**
+     * A firefly: it hovers round its own spot, along a slow looping path worked out from the time each frame (so it
+     * moves smoothly, whatever the tick rate), blinking in its own rhythm.
+     */
+    private class Firefly(val hx: Double, val hz: Double, val phase: Double, val period: Double, val fx: Double, val fy: Double, val fz: Double, val reach: Double) {
+        /** Its height (worked out when it's first near you). */
+        var hy = Double.NaN
     }
-    private class Swarm(var x: Double, var y: Double, var z: Double, var heading: Double)
 
     private val sands = ArrayList<SandFx>()
     private val geysers = ArrayList<GeyserFx>()
@@ -103,7 +112,6 @@ object SkyFx {
     private val arcs = ArrayList<ArcFx>()
     private val flies = ArrayList<FlyFx>()
     private val fireflies = ArrayList<Firefly>()
-    private val swarms = ArrayList<Swarm>()
     /** How thick the sand in the air is where you stand (0 to 1), eased in and out. */
     private var haze = 0.0
     private var hazePrev = 0.0
@@ -144,19 +152,24 @@ object SkyFx {
             "eruption_end" -> eruptions.forEach { it.end = min(it.end, now) }
             "bomb" -> bombs += BombFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("vx"), t.getDouble("vy"), t.getDouble("vz"), t.getDouble("g"), t.getDouble("s"))
             "sandstorm" -> { sands.clear(); sands += SandFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("dx"), t.getDouble("dz"), t.getLong("start"), t.getLong("end"),
-                t.getByteArray("mask"), t.getInt("mx"), t.getInt("mz"), t.getInt("mn"), t.getInt("mc")) }
+                Area(t)) }
             "geyser" -> geysers += GeyserFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("pre"), t.getLong("dur"), t.getDouble("h"))
             "storm" -> { storms.clear(); storms += StormFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("y"), t.getLong("start"), t.getLong("end")) }
             "strike" -> strike(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("cloud"))
             "arc" -> arcs += ArcFx(doubleArrayOf(t.getDouble("ax"), t.getDouble("ay"), t.getDouble("az")), doubleArrayOf(t.getDouble("bx"), t.getDouble("by"), t.getDouble("bz")))
-            "fireflies" -> { flies.clear(); flies += FlyFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getLong("start"), t.getLong("end"), t.getBoolean("swamp")) }
+            "fireflies" -> {
+                flies.clear()
+                val f = FlyFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getLong("start"), t.getLong("end"), t.getBoolean("swamp"), Area(t), t.getLong("seed"))
+                flies += f
+                scatterFireflies(f)
+            }
             "stop" -> clear()
         }
     }
 
     private fun clear() {
         auroras.clear(); meteors.clear(); showers.clear(); eruptions.clear(); bombs.clear(); sprites.clear(); streaks.clear(); rings.clear()
-        sands.clear(); geysers.clear(); storms.clear(); arcs.clear(); flies.clear(); fireflies.clear(); swarms.clear(); haze = 0.0; hazePrev = 0.0
+        sands.clear(); geysers.clear(); storms.clear(); arcs.clear(); flies.clear(); fireflies.clear(); haze = 0.0; hazePrev = 0.0
     }
 
     // ------------------------------------------------------------------ every client tick
@@ -585,61 +598,45 @@ object SkyFx {
         }
     }
 
-    // fireflies: swarms drifting between the trees round you, each fly blinking on and off in its own time
+    /**
+     * Fireflies all over the habitat: in loose little groups spread through it (a few flies to each), so wherever you
+     * walk in it there are some.
+     */
+    private fun scatterFireflies(f: FlyFx) {
+        fireflies.clear()
+        val r = java.util.Random(f.seed)
+        val a = f.area
+        val cells = ArrayList<Int>()
+        for (j in 0 until a.mn) for (i in 0 until a.mn) if (a.has(i, j)) cells += j * a.mn + i
+        if (cells.isEmpty()) return
+        // about a group to every 120 square blocks, 3 to 8 flies each, at most 1800 in all
+        val groups = (cells.size * a.mc * a.mc / 120).coerceIn(10, 320)
+        repeat(groups) {
+            if (fireflies.size >= 1800) return@repeat
+            val c = cells[r.nextInt(cells.size)]
+            val gx = a.mx + (c % a.mn + r.nextDouble()) * a.mc
+            val gz = a.mz + (c / a.mn + r.nextDouble()) * a.mc
+            repeat(3 + r.nextInt(6)) {
+                val x = gx + r.nextGaussian() * 2.5; val z = gz + r.nextGaussian() * 2.5
+                if (!a.contains(x, z)) return@repeat
+                fireflies += Firefly(x, z, r.nextDouble() * 6.283, 40.0 + r.nextDouble() * 70,
+                    0.011 + r.nextDouble() * 0.012, 0.017 + r.nextDouble() * 0.015, 0.009 + r.nextDouble() * 0.012, 1.2 + r.nextDouble() * 2.2)
+            }
+        }
+    }
+
+    /** Works out the heights of fireflies coming near you, a few a tick. */
     private fun firefliesTick(now: Long, r: RandomSource) {
-        val p = Minecraft.getInstance().player
-        val f = flies.firstOrNull()
-        if (f == null || p == null) { fireflies.clear(); swarms.clear(); return }
-        val active = now in f.start..f.end
-        val inside = hypot2(p.x - f.cx, p.z - f.cz) < f.ext + 40
-        // the swarms: wandering round near you, inside the habitat, just over the ground
-        if (swarms.isEmpty() && inside && active) repeat(5) {
-            val a = r.nextDouble() * 6.283; val d = 6 + r.nextDouble() * 22
-            var x = p.x + cos(a) * d; var z = p.z + sin(a) * d
-            // (inside the habitat: pulled in towards its middle if that's out of it)
-            val dc = hypot2(x - f.cx, z - f.cz)
-            if (dc > f.ext * 0.9) { x = f.cx + (x - f.cx) / dc * f.ext * 0.85; z = f.cz + (z - f.cz) / dc * f.ext * 0.85 }
-            swarms += Swarm(x, groundY(x, z) + 2.5, z, r.nextDouble() * 6.283)
+        val p = Minecraft.getInstance().player ?: return
+        if (flies.isEmpty()) { fireflies.clear(); return }
+        var budget = 60
+        for (fl in fireflies) {
+            if (!fl.hy.isNaN()) continue
+            val dx = fl.hx - p.x; val dz = fl.hz - p.z
+            if (dx * dx + dz * dz > 110.0 * 110.0) continue
+            fl.hy = groundY(fl.hx, fl.hz) + 1.2 + (fl.phase % 1.0) * 3.2
+            if (--budget <= 0) break
         }
-        for (s in swarms) {
-            s.heading += r.s() * 0.12
-            // drawn back towards you and into the habitat if they stray
-            val toP = kotlin.math.atan2(p.z - s.z, p.x - s.x)
-            if (hypot2(p.x - s.x, p.z - s.z) > 34 && hypot2(p.x - f.cx, p.z - f.cz) < f.ext) s.heading += Math.IEEEremainder(toP - s.heading, 6.283) * 0.1
-            val toC = kotlin.math.atan2(f.cz - s.z, f.cx - s.x)
-            if (hypot2(f.cx - s.x, f.cz - s.z) > f.ext * 0.95) s.heading += Math.IEEEremainder(toC - s.heading, 6.283) * 0.15
-            s.x += cos(s.heading) * 0.07; s.z += sin(s.heading) * 0.07
-            s.y += (groundY(s.x, s.z) + 2.2 + sin(now * 0.01 + s.heading) * 1.2 - s.y) * 0.05
-        }
-        if (active && inside && swarms.isNotEmpty() && fireflies.size < 280) repeat(4) {
-            val sw = r.nextInt(swarms.size)
-            val s = swarms[sw]
-            fireflies += Firefly(s.x + r.s() * 6, s.y + r.s() * 2, s.z + r.s() * 6, sw, r.nextDouble() * 6.283, 40.0 + r.nextDouble() * 70)
-        }
-        val it = fireflies.iterator()
-        while (it.hasNext()) {
-            val fl = it.next()
-            fl.age++
-            fl.px = fl.x; fl.py = fl.y; fl.pz = fl.z
-            val s = swarms.getOrNull(fl.swarm)
-            if (s == null || hypot2(fl.x - p.x, fl.z - p.z) > 90 || (!active && r.nextInt(80) == 0)) { it.remove(); continue }
-            // pulled towards their swarm, circling it, with a little wander of their own
-            val dx = s.x - fl.x; val dy = s.y - fl.y; val dz = s.z - fl.z
-            val d = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.5)
-            fl.vx += dx / d * 0.006 - dz / d * 0.01 + r.s() * 0.012
-            fl.vy += dy / d * 0.004 + r.s() * 0.008
-            fl.vz += dz / d * 0.006 + dx / d * 0.01 + r.s() * 0.012
-            // they shy away from you
-            val ox = fl.x - p.x; val oy = fl.y - (p.y + 1); val oz = fl.z - p.z
-            val od = ox * ox + oy * oy + oz * oz
-            if (od < 9) { fl.vx += ox * 0.02; fl.vy += oy * 0.02; fl.vz += oz * 0.02 }
-            val g = groundY(fl.x, fl.z)
-            if (fl.y < g + 0.6) fl.vy += 0.02
-            if (fl.y > g + 9) fl.vy -= 0.02
-            fl.vx *= 0.92; fl.vy *= 0.92; fl.vz *= 0.92
-            fl.x += fl.vx; fl.y += fl.vy; fl.z += fl.vz
-        }
-        if (!active && fireflies.isEmpty()) swarms.clear()
     }
 
     // ------------------------------------------------------------------ drawing
@@ -912,10 +909,25 @@ object SkyFx {
         val day = level?.let { ((it.getSkyDarken(pt) - 0.2f) / 0.8f).coerceIn(0f, 1f) } ?: 0f
         fun on(fl: Firefly): Float {
             val blink = sin(fl.phase + time * 6.283 / fl.period).toFloat()
-            return (blink.coerceAtLeast(0f)).pow(2f) * min(1f, fl.age / 30f) * fade
+            return (blink.coerceAtLeast(0f)).pow(2f) * fade
         }
-        fun at(fl: Firefly) = floatArrayOf((fl.px + (fl.x - fl.px) * pt - cx).toFloat(), (fl.py + (fl.y - fl.py) * pt - cy).toFloat(), (fl.pz + (fl.z - fl.pz) * pt - cz).toFloat())
+        // where it is right now: looping round its spot, and edging away from you if you come close
+        fun at(fl: Firefly): FloatArray {
+            var x = fl.hx + sin(time * fl.fx + fl.phase) * fl.reach + sin(time * fl.fx * 2.7 + fl.phase * 2) * 0.4
+            var y = fl.hy + sin(time * fl.fy + fl.phase * 1.3) * 0.9
+            var z = fl.hz + cos(time * fl.fz + fl.phase * 0.7) * fl.reach + cos(time * fl.fz * 3.1 + fl.phase) * 0.4
+            val ox = x - cx; val oy = y - cy + 0.6; val oz = z - cz
+            val d = sqrt(ox * ox + oy * oy + oz * oz)
+            if (d < 3) { val k = (3 - d) / 3 * 1.6 / d.coerceAtLeast(0.3); x += ox * k; y += oy * k * 0.5; z += oz * k }
+            return floatArrayOf((x - cx).toFloat(), (y - cy).toFloat(), (z - cz).toFloat())
+        }
+        fun near(fl: Firefly): Boolean {
+            if (fl.hy.isNaN()) return false
+            val dx = fl.hx - cx; val dz = fl.hz - cz
+            return dx * dx + dz * dz < 100.0 * 100.0
+        }
         for (fl in fireflies) {
+            if (!near(fl)) continue
             val on = on(fl)
             if (on < 0.02f) continue
             val q = at(fl)
@@ -927,6 +939,7 @@ object SkyFx {
             normal()
             val d = texBuffer(GLOW)
             for (fl in fireflies) {
+                if (!near(fl)) continue
                 val on = on(fl)
                 if (on < 0.02f) continue
                 val q = at(fl)

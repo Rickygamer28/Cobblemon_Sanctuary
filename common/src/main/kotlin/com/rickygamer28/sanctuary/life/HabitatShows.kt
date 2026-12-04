@@ -77,17 +77,11 @@ object HabitatShows {
         val now = time(level)
         val a = level.random.nextDouble() * Math.PI * 2
         val ext = max(h.radial, h.along) * 1.05
-        // where the desert is, in 4-block cells over a square round it (the storm stays inside it)
-        val cell = 4
-        val n = ((ext * 2.4) / cell).toInt().coerceIn(8, 160)
-        val x0 = h.x - n * cell / 2; val z0 = h.z - n * cell / 2
-        val mask = ByteArray((n * n + 7) / 8)
-        for (i in 0 until n) for (j in 0 until n) {
-            if (ZoneLayout.locate(s, x0 + i * cell + cell / 2, z0 + j * cell + cell / 2)?.zone == "ground") { val b = j * n + i; mask[b shr 3] = (mask[b shr 3].toInt() or (1 shl (b and 7))).toByte() }
-        }
+        // where the desert is (the storm stays inside it)
+        val mask = zoneMask(s, h, "ground", ext)
         val show = Show("sandstorm", s.id, now, now + DURATION_SAND, CompoundTagMaker {
             tag("sandstorm") {
-                putByteArray("mask", mask); putInt("mx", x0); putInt("mz", z0); putInt("mn", n); putInt("mc", cell)
+                mask(this)
                 putDouble("x", h.x.toDouble()); putDouble("z", h.z.toDouble()); putDouble("ext", ext)
                 putDouble("dx", cos(a)); putDouble("dz", sin(a)); putLong("start", now); putLong("end", now + DURATION_SAND)
             }
@@ -101,6 +95,21 @@ object HabitatShows {
     }
 
     private const val DURATION_SAND = 20L * 150
+
+    /**
+     * Where a habitat is, in 4-block cells over a square round it, for the client to keep an effect inside (written
+     * into the message as "mask", "mx", "mz", "mn", "mc").
+     */
+    private fun zoneMask(s: Sanctuary, h: ZoneLayout.Habitat, zone: String, ext: Double): (net.minecraft.nbt.CompoundTag) -> Unit {
+        val cell = 4
+        val n = ((ext * 2.4) / cell).toInt().coerceIn(8, 160)
+        val x0 = h.x - n * cell / 2; val z0 = h.z - n * cell / 2
+        val mask = ByteArray((n * n + 7) / 8)
+        for (i in 0 until n) for (j in 0 until n) {
+            if (ZoneLayout.locate(s, x0 + i * cell + cell / 2, z0 + j * cell + cell / 2)?.zone == zone) { val b = j * n + i; mask[b shr 3] = (mask[b shr 3].toInt() or (1 shl (b and 7))).toByte() }
+        }
+        return { t -> t.putByteArray("mask", mask); t.putInt("mx", x0); t.putInt("mz", z0); t.putInt("mn", n); t.putInt("mc", cell) }
+    }
 
     /** When the storm has passed: a few finds lie half-uncovered in the sand (brush them, like a dig spot). */
     private fun uncover(level: ServerLevel, s: Sanctuary) {
@@ -338,8 +347,11 @@ object HabitatShows {
         val now = time(level)
         val ext = max(h.radial, h.along) * 1.05
         val swamp = z == "poison"
+        val mask = zoneMask(s, h, z, ext)
+        val seed = level.random.nextLong()
         start(Show("fireflies", s.id, now, now + DURATION_FLIES, CompoundTagMaker {
             tag("fireflies") {
+                mask(this); putLong("seed", seed)
                 putDouble("x", h.x.toDouble()); putDouble("z", h.z.toDouble()); putDouble("ext", ext)
                 putLong("start", now); putLong("end", now + DURATION_FLIES); putBoolean("swamp", swamp)
             }
