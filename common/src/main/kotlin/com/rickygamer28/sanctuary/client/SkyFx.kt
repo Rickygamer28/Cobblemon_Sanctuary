@@ -113,6 +113,8 @@ object SkyFx {
     fun onFx(t: CompoundTag) {
         val level = Minecraft.getInstance().level ?: return
         val now = level.gameTime
+        val k = t.getString("k")
+        if (k != "bomb" && k != "arc" && k != "strike") CobblemonSanctuary.LOGGER.info("Sanctuary: event effect '{}' (starts {}, now {})", k, t.getLong("start"), now)
         when (t.getString("k")) {
             "aurora" -> {
                 auroras.clear()
@@ -386,9 +388,9 @@ object SkyFx {
         if (age < 0) return 0.0
         val px = -sd.dz; val pz = sd.dx
         // where the front has got to (along the wind, from the centre), and the back once it's over
-        val travel = 20.0 * 30
-        val front = -sd.ext * 1.25 + (age / travel) * sd.ext * 2.6
-        val back = if (now > sd.end) -sd.ext * 1.25 + ((now - sd.end) / travel.toDouble()) * sd.ext * 2.6 else -1e9
+        val travel = 20.0 * 22
+        val front = -sd.ext * 1.15 + (age / travel) * sd.ext * 2.5
+        val back = if (now > sd.end) -sd.ext * 1.15 + ((now - sd.end) / travel) * sd.ext * 2.5 else -1e9
         fun covered(x: Double, z: Double): Boolean {
             val u = (x - sd.cx) * sd.dx + (z - sd.cz) * sd.dz
             val v = (x - sd.cx) * px + (z - sd.cz) * pz
@@ -405,11 +407,12 @@ object SkyFx {
             puff(x, g + r.nextDouble() * 34, z, sd.dx * 0.32 + r.s() * 0.05, 0.03 + r.nextDouble() * 0.05, sd.dz * 0.32 + r.s() * 0.05,
                 110 + r.nextInt(60), 7.0, 18.0 + r.nextDouble() * 8, 0xD2B07A, 0xB48E58, 0.6f, false, drag = 0.995)
         }
-        // the dust over all of it (what you see from outside)
-        repeat(3) {
+        // the dust over all of it (what you see from outside), thickening, and running on ahead of the wall
+        if (now <= sd.end) repeat(5) {
             val u = r.s() * sd.ext; val v = r.s() * sd.ext
             val x = sd.cx + sd.dx * u + px * v; val z = sd.cz + sd.dz * u + pz * v
-            if (!covered(x, z)) return@repeat
+            val uu = (x - sd.cx) * sd.dx + (z - sd.cz) * sd.dz
+            if (uu > front + sd.ext * 0.5 || hypot2(uu, v) > sd.ext * 1.1) return@repeat
             val g = groundY(x, z)
             puff(x, g + 3 + r.nextDouble() * 26, z, sd.dx * wind * 0.5, 0.0, sd.dz * wind * 0.5, 140 + r.nextInt(60), 12.0, 24.0, 0xC9A46E, 0xAF8A57, 0.4f, false, drag = 1.0)
         }
@@ -546,18 +549,21 @@ object SkyFx {
         val f = flies.firstOrNull()
         if (f == null || p == null) { fireflies.clear(); swarms.clear(); return }
         val active = now in f.start..f.end
-        val inside = hypot2(p.x - f.cx, p.z - f.cz) < f.ext * 1.05
+        val inside = hypot2(p.x - f.cx, p.z - f.cz) < f.ext + 40
         // the swarms: wandering round near you, inside the habitat, just over the ground
         if (swarms.isEmpty() && inside && active) repeat(5) {
             val a = r.nextDouble() * 6.283; val d = 6 + r.nextDouble() * 22
-            val x = p.x + cos(a) * d; val z = p.z + sin(a) * d
+            var x = p.x + cos(a) * d; var z = p.z + sin(a) * d
+            // (inside the habitat: pulled in towards its middle if that's out of it)
+            val dc = hypot2(x - f.cx, z - f.cz)
+            if (dc > f.ext * 0.9) { x = f.cx + (x - f.cx) / dc * f.ext * 0.85; z = f.cz + (z - f.cz) / dc * f.ext * 0.85 }
             swarms += Swarm(x, groundY(x, z) + 2.5, z, r.nextDouble() * 6.283)
         }
         for (s in swarms) {
             s.heading += r.s() * 0.12
             // drawn back towards you and into the habitat if they stray
             val toP = kotlin.math.atan2(p.z - s.z, p.x - s.x)
-            if (hypot2(p.x - s.x, p.z - s.z) > 34) s.heading += Math.IEEEremainder(toP - s.heading, 6.283) * 0.1
+            if (hypot2(p.x - s.x, p.z - s.z) > 34 && hypot2(p.x - f.cx, p.z - f.cz) < f.ext) s.heading += Math.IEEEremainder(toP - s.heading, 6.283) * 0.1
             val toC = kotlin.math.atan2(f.cz - s.z, f.cx - s.x)
             if (hypot2(f.cx - s.x, f.cz - s.z) > f.ext * 0.95) s.heading += Math.IEEEremainder(toC - s.heading, 6.283) * 0.15
             s.x += cos(s.heading) * 0.07; s.z += sin(s.heading) * 0.07
@@ -574,7 +580,7 @@ object SkyFx {
             fl.age++
             fl.px = fl.x; fl.py = fl.y; fl.pz = fl.z
             val s = swarms.getOrNull(fl.swarm)
-            if (s == null || hypot2(fl.x - p.x, fl.z - p.z) > 60 || (!active && r.nextInt(80) == 0)) { it.remove(); continue }
+            if (s == null || hypot2(fl.x - p.x, fl.z - p.z) > 90 || (!active && r.nextInt(80) == 0)) { it.remove(); continue }
             // pulled towards their swarm, circling it, with a little wander of their own
             val dx = s.x - fl.x; val dy = s.y - fl.y; val dz = s.z - fl.z
             val d = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.5)
@@ -859,17 +865,33 @@ object SkyFx {
         val fade = (((time - f.start) / 200.0).coerceIn(0.0, 1.0) * ((f.end + 200 - time) / 200.0).coerceIn(0.0, 1.0)).toFloat()
         // forest ones warm yellow-green, swamp ones a cool blue-green
         val (hr, hg, hb) = if (f.swamp) Triple(0.35f, 1f, 0.75f) else Triple(0.75f, 1f, 0.3f)
-        for (fl in fireflies) {
+        val level = Minecraft.getInstance().level
+        // (how light the sky is: by day a glow alone hardly shows, so they get a solid little body too)
+        val day = level?.let { ((it.getSkyDarken(pt) - 0.2f) / 0.8f).coerceIn(0f, 1f) } ?: 0f
+        fun on(fl: Firefly): Float {
             val blink = sin(fl.phase + time * 6.283 / fl.period).toFloat()
-            val on = (blink.coerceAtLeast(0f)).pow(2.5f) * min(1f, fl.age / 30f) * fade
+            return (blink.coerceAtLeast(0f)).pow(2f) * min(1f, fl.age / 30f) * fade
+        }
+        fun at(fl: Firefly) = floatArrayOf((fl.px + (fl.x - fl.px) * pt - cx).toFloat(), (fl.py + (fl.y - fl.py) * pt - cy).toFloat(), (fl.pz + (fl.z - fl.pz) * pt - cz).toFloat())
+        for (fl in fireflies) {
+            val on = on(fl)
             if (on < 0.02f) continue
-            val x = (fl.px + (fl.x - fl.px) * pt - cx).toFloat()
-            val y = (fl.py + (fl.y - fl.py) * pt - cy).toFloat()
-            val z = (fl.pz + (fl.z - fl.pz) * pt - cz).toFloat()
-            billboard(b, camera, x, y, z, 0.55f, 0f, hr, hg, hb, 0.45f * on)
-            billboard(b, camera, x, y, z, 0.13f, 0f, 1f, 1f, 0.75f, on)
+            val q = at(fl)
+            billboard(b, camera, q[0], q[1], q[2], 0.8f, 0f, hr, hg, hb, 0.5f * on)
+            billboard(b, camera, q[0], q[1], q[2], 0.2f, 0f, 1f, 1f, 0.75f, on)
         }
         draw(b)
+        if (day > 0.05f) {
+            normal()
+            val d = texBuffer(GLOW)
+            for (fl in fireflies) {
+                val on = on(fl)
+                if (on < 0.02f) continue
+                val q = at(fl)
+                billboard(d, camera, q[0], q[1], q[2], 0.22f, 0f, 0.95f, 0.9f, 0.25f, on * day)
+            }
+            draw(d)
+        }
     }
 
     /** Inside a sandstorm the air itself is thick with sand: a tint over everything. */
