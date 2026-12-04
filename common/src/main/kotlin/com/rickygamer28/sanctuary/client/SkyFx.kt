@@ -375,9 +375,35 @@ object SkyFx {
         }
     }
 
+    /** Ground heights already looked up (by column), forgotten now and then. */
+    private val grounds = HashMap<Long, Int>()
+    private var groundsAt = 0L
+
+    /**
+     * The ground under a spot, below any tree canopy. (A client only gets the heights that count leaves, so it looks
+     * down through leaves and trunks itself: with the others, it would get the bottom of the world.)
+     */
     private fun groundY(x: Double, z: Double): Double {
         val level = Minecraft.getInstance().level ?: return 64.0
-        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x.toInt(), z.toInt()).toDouble()
+        if (level.gameTime - groundsAt > 100) { grounds.clear(); groundsAt = level.gameTime }
+        val bx = kotlin.math.floor(x).toInt(); val bz = kotlin.math.floor(z).toInt()
+        val key = BlockPos.asLong(bx, 0, bz)
+        grounds[key]?.let { return it.toDouble() }
+        var y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz)
+        val pos = BlockPos.MutableBlockPos(bx, y - 1, bz)
+        var steps = 0
+        while (steps++ < 48 && y > level.minBuildHeight) {
+            pos.setY(y - 1)
+            val st = level.getBlockState(pos)
+            val through = st.isAir || st.`is`(net.minecraft.tags.BlockTags.LEAVES) || st.`is`(net.minecraft.tags.BlockTags.LOGS) ||
+                st.canBeReplaced() && st.fluidState.isEmpty
+            if (!through) break
+            y--
+        }
+        // (an unloaded column: the player's own height, rather than the bottom of the world)
+        if (y <= level.minBuildHeight + 1) y = Minecraft.getInstance().player?.blockY ?: 64
+        grounds[key] = y
+        return y.toDouble()
     }
 
     // the sandstorm: a wall of sand rolling across the desert, dust filling the sky over it, and sand streaming past you
