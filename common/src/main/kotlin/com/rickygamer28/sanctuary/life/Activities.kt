@@ -63,6 +63,7 @@ object Activities {
         if ("ground" in s.unlocked) { ruins(level, s, now, players); mirage(level, s, rt, now, players, t) }
         if ("fairy" in s.unlocked) dance(level, s, rt, now, players, t)
         if ("dragon" in s.unlocked) challenge(level, s, rt, now, players, t)
+        runCatching { HabitatShows.schedule(level, s, players) }
     }
 
     // ------------------------------------------------------------------ lake & coast

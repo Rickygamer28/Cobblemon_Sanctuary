@@ -92,6 +92,10 @@ object SanctuaryCommand {
                         .then(Commands.literal("meteor").executes { ctx -> event(ctx, "meteor") })
                         .then(Commands.literal("meteors").executes { ctx -> event(ctx, "meteors") })
                         .then(Commands.literal("aurora").executes { ctx -> event(ctx, "aurora") })
+                        .then(Commands.literal("sandstorm").executes { ctx -> event(ctx, "sandstorm") })
+                        .then(Commands.literal("geysers").executes { ctx -> event(ctx, "geysers") })
+                        .then(Commands.literal("thunderstorm").executes { ctx -> event(ctx, "thunderstorm") })
+                        .then(Commands.literal("fireflies").executes { ctx -> event(ctx, "fireflies") })
                         .then(Commands.literal("stop").executes { ctx -> event(ctx, "stop") })
                         .then(Commands.literal("heal").executes { ctx -> event(ctx, "heal") }),
                 )
@@ -122,6 +126,10 @@ object SanctuaryCommand {
             "eruption" -> S.erupt(level, s)
             "meteor" -> S.meteor(level, s, player)
             "meteors", "aurora" -> N.start(level, s, com.rickygamer28.sanctuary.life.Residents.runtime(s), kind, here, true)
+            "sandstorm" -> com.rickygamer28.sanctuary.life.HabitatShows.sandstorm(level, s)
+            "geysers" -> com.rickygamer28.sanctuary.life.HabitatShows.geysers(level, s)
+            "thunderstorm" -> com.rickygamer28.sanctuary.life.HabitatShows.thunderstorm(level, s)
+            "fireflies" -> com.rickygamer28.sanctuary.life.HabitatShows.fireflies(level, s)
             "stop" -> { N.stop(s); S.stop(s); null }
             "heal" -> { S.healNow(s); null }
             else -> "Unknown event."
@@ -132,6 +140,10 @@ object SanctuaryCommand {
             "meteor" -> "A meteor is on its way (look up!)."
             "meteors" -> "A meteor shower has started (one of them may come down)."
             "aurora" -> peakAt(s, "ice")?.let { "An aurora is rising over the snowy peak (at $it)." } ?: "An aurora is rising over the snowy peak."
+            "sandstorm" -> "A sandstorm is rolling over the desert."
+            "geysers" -> "The geysers by the volcano are about to burst (stand on a vent!)."
+            "thunderstorm" -> "A thunderstorm is gathering over the power plant."
+            "fireflies" -> "Fireflies are coming out in the forest or the swamp (go there)."
             "stop" -> "Stopped the events going on (what they changed heals on time; /sanctuary event heal for now)."
             else -> "What the events changed is healing now."
         }

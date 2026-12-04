@@ -67,28 +67,28 @@ object Spectacles {
     private val ours = HashSet<UUID>()
     fun isOurs(id: UUID) = id in ours
 
-    private const val DAY = 24000L
+    internal const val DAY = 24000L
     /** setBlock flags: tell clients, don't update or reshape the neighbours (nothing starts flowing or falling). */
-    private const val QUIET = Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE
+    internal const val QUIET = Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE
 
     // ------------------------------------------------------------------ telling clients what to draw
 
     /** Players who'd see something at [at] (in the sanctuary's dimension, within [range]). */
-    private fun viewers(level: ServerLevel, at: Vec3, range: Double): List<ServerPlayer> =
+    internal fun viewers(level: ServerLevel, at: Vec3, range: Double): List<ServerPlayer> =
         level.players().filter { it.distanceToSqr(at.x, it.y, at.z) < range * range }
 
-    private fun fx(players: List<ServerPlayer>, tag: CompoundTag) {
+    internal fun fx(players: List<ServerPlayer>, tag: CompoundTag) {
         if (players.isEmpty()) return
         val payload = com.rickygamer28.sanctuary.net.FxPayload(tag)
         for (p in players) runCatching { com.rickygamer28.sanctuary.Platform.current.sendToPlayer(p, payload) }
     }
 
-    private fun tag(kind: String, f: CompoundTag.() -> Unit) = CompoundTag().apply { putString("k", kind); f() }
+    internal fun tag(kind: String, f: CompoundTag.() -> Unit) = CompoundTag().apply { putString("k", kind); f() }
 
     /** Who has been told about each long event (an aurora, an eruption, a shower), so those who arrive later are too. */
-    private val told = HashMap<String, MutableSet<UUID>>()
+    internal val told = HashMap<String, MutableSet<UUID>>()
 
-    private fun tellLate(level: ServerLevel, key: String, at: Vec3, range: Double, msg: () -> CompoundTag) {
+    internal fun tellLate(level: ServerLevel, key: String, at: Vec3, range: Double, msg: () -> CompoundTag) {
         val seen = told.getOrPut(key) { HashSet() }
         val fresh = viewers(level, at, range).filter { it.uuid !in seen }
         if (fresh.isEmpty()) return
@@ -105,7 +105,7 @@ object Spectacles {
 
     /** The self-test runs the events ahead of the clock: the time it's at (null: the game's own). */
     var testNow: Long? = null
-    private fun time(level: ServerLevel) = testNow ?: level.gameTime
+    internal fun time(level: ServerLevel) = testNow ?: level.gameTime
 
     /** One tick of everything going on, as at game time [now] (the self-test runs it ahead of the clock). */
     fun tickAt(level: ServerLevel, now: Long) {
@@ -114,6 +114,7 @@ object Spectacles {
         runCatching { auroras(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: aurora failed", it); auroras.clear() }
         runCatching { showers(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: meteor shower failed", it); showers.clear() }
         runCatching { smokers(level, now) }
+        runCatching { HabitatShows.tick(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat events failed", it) }
         runCatching { cooling(level, now) }
         if (now % 5L == 0L) runCatching { restore(level, now) }.onFailure { CobblemonSanctuary.LOGGER.warn("Sanctuary: putting blocks back failed", it) }
     }
@@ -121,7 +122,7 @@ object Spectacles {
     // ------------------------------------------------------------------ blocks changed for a while
 
     /** Sets a block for a while, remembering what was there first (the first time only). */
-    private fun setTemp(level: ServerLevel, s: Sanctuary, pos: BlockPos, state: BlockState, until: Long) {
+    internal fun setTemp(level: ServerLevel, s: Sanctuary, pos: BlockPos, state: BlockState, until: Long) {
         val key = pos.asLong()
         val had = s.tempBlocks[key]
         if (had == null) s.tempBlocks[key] = Sanctuary.TempBlock(level.getBlockState(pos), until)
@@ -133,8 +134,8 @@ object Spectacles {
     }
 
     /** A later change to a block this already changed (lava cooling to magma, magma to basalt). */
-    private class Cool(val s: UUID, val pos: Long, val at: Long, val to: BlockState, val from: Block?)
-    private val cools = ArrayList<Cool>()
+    internal class Cool(val s: UUID, val pos: Long, val at: Long, val to: BlockState, val from: Block?)
+    internal val cools = ArrayList<Cool>()
 
     private fun cooling(level: ServerLevel, now: Long) {
         if (cools.isEmpty()) return
@@ -261,20 +262,20 @@ object Spectacles {
 
     // ------------------------------------------------------------------ particles and sounds, sent to whoever's near
 
-    private fun watchers(level: ServerLevel, at: Vec3, range: Double): List<ServerPlayer> =
+    internal fun watchers(level: ServerLevel, at: Vec3, range: Double): List<ServerPlayer> =
         level.players().filter { it.distanceToSqr(at) < range * range }
 
-    private fun particles(level: ServerLevel, at: Vec3, type: ParticleOptions, n: Int, dx: Double, dy: Double, dz: Double, speed: Double, range: Double = 160.0) {
+    internal fun particles(level: ServerLevel, at: Vec3, type: ParticleOptions, n: Int, dx: Double, dy: Double, dz: Double, speed: Double, range: Double = 160.0) {
         for (p in watchers(level, at, range)) level.sendParticles(p, type, true, at.x, at.y, at.z, n, dx, dy, dz, speed)
     }
 
-    private fun tell(players: List<ServerPlayer>, text: String, c: ChatFormatting) =
+    internal fun tell(players: List<ServerPlayer>, text: String, c: ChatFormatting) =
         players.forEach { it.sendSystemMessage(Component.literal(text).withStyle(c)) }
 
     // ------------------------------------------------------------------ where things may happen
 
     /** The top block of a column, and whether an event may change it (natural ground, nothing built, no water). */
-    private fun ground(level: ServerLevel, s: Sanctuary, x: Int, z: Int): BlockPos? {
+    internal fun ground(level: ServerLevel, s: Sanctuary, x: Int, z: Int): BlockPos? {
         if (!level.hasChunk(x shr 4, z shr 4)) return null
         val top = BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z)
         val st = level.getBlockState(top)
@@ -292,18 +293,18 @@ object Spectacles {
     )
 
     /** No prop a player placed (bed, feeder…) or the sanctuary built within [r] blocks. */
-    private fun clearOfProps(s: Sanctuary, x: Int, z: Int, r: Int): Boolean = s.props.keys.none {
+    internal fun clearOfProps(s: Sanctuary, x: Int, z: Int, r: Int): Boolean = s.props.keys.none {
         val p = BlockPos.of(it); abs(p.x - x) <= r && abs(p.z - z) <= r
     }
 
     /** What sits on a top block that can go for a while (grass, a dead bush, snow): it's cleared with the ground. */
-    private fun clearAbove(level: ServerLevel, s: Sanctuary, top: BlockPos, until: Long) {
+    internal fun clearAbove(level: ServerLevel, s: Sanctuary, top: BlockPos, until: Long) {
         val up = top.above()
         val st = level.getBlockState(up)
         if (!st.isAir && st.canBeReplaced() && st.fluidState.isEmpty) setTemp(level, s, up, Blocks.AIR.defaultBlockState(), until)
     }
 
-    private fun flammableNear(level: ServerLevel, p: BlockPos, r: Int): Boolean {
+    internal fun flammableNear(level: ServerLevel, p: BlockPos, r: Int): Boolean {
         for (dx in -r..r) for (dy in -1..2) for (dz in -r..r) if (level.getBlockState(p.offset(dx, dy, dz)).ignitedByLava()) return true
         return false
     }
@@ -788,6 +789,7 @@ object Spectacles {
         eruptions.remove(s.id)?.let { told.remove(it.key) }
         endAurora(s)
         endShower(s)
+        HabitatShows.stop(s)
         flying.filter { it.s == s.id }.forEach { remove(it.e); flying.remove(it) }
         val level = CobblemonSanctuary.server?.let { SanctuaryDimension.level(it) } ?: return
         fx(level.players().filter { Sanctuaries.at(level, it.blockPosition())?.id == s.id }, tag("stop") {})
@@ -823,6 +825,7 @@ object Spectacles {
     fun clearAll() {
         flying.forEach { remove(it.e) }; flying.clear()
         auroras.clear(); eruptions.clear(); showers.clear(); smoking.clear(); cools.clear(); told.clear()
+        HabitatShows.clearAll()
         ours.clear()
     }
 }

@@ -59,6 +59,8 @@ object SkyFx {
         val r0: Float, val g0: Float, val b0: Float, val r1: Float, val g1: Float, val b1: Float,
         val alpha: Float, val glow: Boolean,
         val gravity: Double = 0.0, val drag: Double = 0.98, val lift: Double = 0.0,
+        /** A drop of water or a grain of sand: the soft round sprite, but laid over what's behind rather than glowing. */
+        val drop: Boolean = false,
     ) {
         var px = x; var py = y; var pz = z
         var age = 0
@@ -71,6 +73,29 @@ object SkyFx {
     /** A flat ring spreading out over the ground (a meteor's shockwave). */
     private class Ring(val x: Double, val y: Double, val z: Double, val r1: Double, val life: Int) { var age = 0 }
 
+    private class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long)
+    private class GeyserFx(val x: Double, val y: Double, val z: Double, val start: Long, val pre: Long, val dur: Long, val h: Double)
+    private class StormFx(val cx: Double, val cz: Double, val ext: Double, val y: Double, val start: Long, var end: Long) { var nextFlash = 0L }
+    private class ArcFx(val a: DoubleArray, val b: DoubleArray) { var left = 14 }
+    private class FlyFx(val cx: Double, val cz: Double, val ext: Double, val start: Long, var end: Long, val swamp: Boolean)
+    private class Firefly(var x: Double, var y: Double, var z: Double, val swarm: Int, val phase: Double, val period: Double) {
+        var px = x; var py = y; var pz = z
+        var vx = 0.0; var vy = 0.0; var vz = 0.0
+        var age = 0
+    }
+    private class Swarm(var x: Double, var y: Double, var z: Double, var heading: Double)
+
+    private val sands = ArrayList<SandFx>()
+    private val geysers = ArrayList<GeyserFx>()
+    private val storms = ArrayList<StormFx>()
+    private val arcs = ArrayList<ArcFx>()
+    private val flies = ArrayList<FlyFx>()
+    private val fireflies = ArrayList<Firefly>()
+    private val swarms = ArrayList<Swarm>()
+    /** How thick the sand in the air is where you stand (0 to 1), eased in and out. */
+    private var haze = 0.0
+    private var hazePrev = 0.0
+
     private val auroras = ArrayList<AuroraFx>()
     private val meteors = ArrayList<MeteorFx>()
     private val showers = ArrayList<ShowerFx>()
@@ -79,7 +104,7 @@ object SkyFx {
     private val sprites = ArrayList<Sprite>()
     private val streaks = ArrayList<Streak>()
     private val rings = ArrayList<Ring>()
-    private const val MAX_SPRITES = 3000
+    private const val MAX_SPRITES = 4500
 
     private var broken = false
     private var lastLevel: Any? = null
@@ -104,12 +129,19 @@ object SkyFx {
             }
             "eruption_end" -> eruptions.forEach { it.end = min(it.end, now) }
             "bomb" -> bombs += BombFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("vx"), t.getDouble("vy"), t.getDouble("vz"), t.getDouble("g"), t.getDouble("s"))
+            "sandstorm" -> { sands.clear(); sands += SandFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("dx"), t.getDouble("dz"), t.getLong("start"), t.getLong("end")) }
+            "geyser" -> geysers += GeyserFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("pre"), t.getLong("dur"), t.getDouble("h"))
+            "storm" -> { storms.clear(); storms += StormFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("y"), t.getLong("start"), t.getLong("end")) }
+            "strike" -> strike(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("cloud"))
+            "arc" -> arcs += ArcFx(doubleArrayOf(t.getDouble("ax"), t.getDouble("ay"), t.getDouble("az")), doubleArrayOf(t.getDouble("bx"), t.getDouble("by"), t.getDouble("bz")))
+            "fireflies" -> { flies.clear(); flies += FlyFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getLong("start"), t.getLong("end"), t.getBoolean("swamp")) }
             "stop" -> clear()
         }
     }
 
     private fun clear() {
         auroras.clear(); meteors.clear(); showers.clear(); eruptions.clear(); bombs.clear(); sprites.clear(); streaks.clear(); rings.clear()
+        sands.clear(); geysers.clear(); storms.clear(); arcs.clear(); flies.clear(); fireflies.clear(); swarms.clear(); haze = 0.0; hazePrev = 0.0
     }
 
     // ------------------------------------------------------------------ every client tick
@@ -130,6 +162,18 @@ object SkyFx {
             meteorsTick(now, r)
             bombsTick(r)
             for (s in showers) showerTick(s, now, r)
+            sands.removeAll { now > it.end + 20L * 40 }
+            geysers.removeAll { now > it.start + it.pre + it.dur + 200 }
+            storms.removeAll { now > it.end + 20L * 20 }
+            flies.removeAll { now > it.end + 20L * 12 }
+            hazePrev = haze
+            var hazeWant = 0.0
+            for (sd in sands) hazeWant = max(hazeWant, sandTick(sd, now, r))
+            haze += (hazeWant - haze) * 0.04
+            for (g in geysers) geyserTick(g, now, r)
+            for (st in storms) stormTick(st, now, r)
+            arcsTick(r)
+            firefliesTick(now, r)
             // sprites move, slow down, rise or fall, and age
             val it = sprites.iterator()
             while (it.hasNext()) {
@@ -147,11 +191,11 @@ object SkyFx {
     private fun room() = sprites.size < MAX_SPRITES
 
     private fun puff(x: Double, y: Double, z: Double, vx: Double, vy: Double, vz: Double, life: Int, s0: Double, s1: Double,
-                     c0: Int, c1: Int, a: Float, glow: Boolean, gravity: Double = 0.0, drag: Double = 0.96, lift: Double = 0.0) {
+                     c0: Int, c1: Int, a: Float, glow: Boolean, gravity: Double = 0.0, drag: Double = 0.96, lift: Double = 0.0, drop: Boolean = false) {
         if (!room()) return
         sprites += Sprite(x, y, z, vx, vy, vz, life, s0, s1,
             ((c0 shr 16) and 255) / 255f, ((c0 shr 8) and 255) / 255f, (c0 and 255) / 255f,
-            ((c1 shr 16) and 255) / 255f, ((c1 shr 8) and 255) / 255f, (c1 and 255) / 255f, a, glow, gravity, drag, lift)
+            ((c1 shr 16) and 255) / 255f, ((c1 shr 8) and 255) / 255f, (c1 and 255) / 255f, a, glow, gravity, drag, lift, drop)
     }
 
     private fun RandomSource.s(): Double = nextDouble() * 2 - 1
@@ -329,6 +373,227 @@ object SkyFx {
         }
     }
 
+    private fun groundY(x: Double, z: Double): Double {
+        val level = Minecraft.getInstance().level ?: return 64.0
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x.toInt(), z.toInt()).toDouble()
+    }
+
+    // the sandstorm: a wall of sand rolling across the desert, dust filling the sky over it, and sand streaming past you
+    // inside it. Returns how thick the air is where you stand.
+    private fun sandTick(sd: SandFx, now: Long, r: RandomSource): Double {
+        val p = Minecraft.getInstance().player ?: return 0.0
+        val age = (now - sd.start).toDouble()
+        if (age < 0) return 0.0
+        val px = -sd.dz; val pz = sd.dx
+        // where the front has got to (along the wind, from the centre), and the back once it's over
+        val travel = 20.0 * 30
+        val front = -sd.ext * 1.25 + (age / travel) * sd.ext * 2.6
+        val back = if (now > sd.end) -sd.ext * 1.25 + ((now - sd.end) / travel.toDouble()) * sd.ext * 2.6 else -1e9
+        fun covered(x: Double, z: Double): Boolean {
+            val u = (x - sd.cx) * sd.dx + (z - sd.cz) * sd.dz
+            val v = (x - sd.cx) * px + (z - sd.cz) * pz
+            return u < front && u > back && hypot2(u / 1.05, v) < sd.ext * 1.15
+        }
+        val wind = 0.9
+        // the wall, while it crosses
+        if (front < sd.ext * 1.3 && now <= sd.end) repeat(7) {
+            val v = r.s() * sd.ext * 1.1
+            val x = sd.cx + sd.dx * front + px * v
+            val z = sd.cz + sd.dz * front + pz * v
+            if (hypot2(front / 1.05, v) > sd.ext * 1.2) return@repeat
+            val g = groundY(x, z)
+            puff(x, g + r.nextDouble() * 34, z, sd.dx * 0.32 + r.s() * 0.05, 0.03 + r.nextDouble() * 0.05, sd.dz * 0.32 + r.s() * 0.05,
+                110 + r.nextInt(60), 7.0, 18.0 + r.nextDouble() * 8, 0xD2B07A, 0xB48E58, 0.6f, false, drag = 0.995)
+        }
+        // the dust over all of it (what you see from outside)
+        repeat(3) {
+            val u = r.s() * sd.ext; val v = r.s() * sd.ext
+            val x = sd.cx + sd.dx * u + px * v; val z = sd.cz + sd.dz * u + pz * v
+            if (!covered(x, z)) return@repeat
+            val g = groundY(x, z)
+            puff(x, g + 3 + r.nextDouble() * 26, z, sd.dx * wind * 0.5, 0.0, sd.dz * wind * 0.5, 140 + r.nextInt(60), 12.0, 24.0, 0xC9A46E, 0xAF8A57, 0.4f, false, drag = 1.0)
+        }
+        val inside = covered(p.x, p.z) && p.y < groundY(p.x, p.z) + 45
+        if (!inside) return 0.0
+        // around you: billows of sand streaming past, and grains whipping by
+        repeat(9) {
+            val d = 4 + r.nextDouble() * 22
+            val a = r.nextDouble() * 6.283
+            val x = p.x + cos(a) * d - sd.dx * 14; val z = p.z + sin(a) * d - sd.dz * 14
+            puff(x, p.y - 1.5 + r.nextDouble() * 7, z, sd.dx * (0.8 + r.nextDouble() * 0.5), r.s() * 0.04, sd.dz * (0.8 + r.nextDouble() * 0.5),
+                45 + r.nextInt(30), 1.2, 3.8, 0xD8B880, 0xBC9660, 0.32f, false, drag = 1.0)
+        }
+        repeat(26) {
+            val x = p.x + r.s() * 14 - sd.dx * 10; val z = p.z + r.s() * 14 - sd.dz * 10
+            puff(x, p.y - 1 + r.nextDouble() * 4.5, z, sd.dx * (1.4 + r.nextDouble()), r.s() * 0.06, sd.dz * (1.4 + r.nextDouble()),
+                20 + r.nextInt(14), 0.07, 0.06, 0xE2C28C, 0xC9A46E, 0.9f, false, drag = 1.0, drop = true)
+        }
+        // thick for a while once the front has passed you, thinning as the back comes
+        return 1.0
+    }
+
+    private fun hypot2(a: Double, b: Double) = sqrt(a * a + b * b)
+
+    // a geyser: the ground bubbles and steams, then a column of water shoots up, falls back as spray, and steam rolls off
+    private fun geyserTick(g: GeyserFx, now: Long, r: RandomSource) {
+        val a = now - g.start
+        if (a < 0) return
+        if (a < g.pre) {
+            val k = a.toDouble() / g.pre
+            repeat(1 + (k * 3).toInt()) {
+                puff(g.x + r.s() * 0.8, g.y, g.z + r.s() * 0.8, r.s() * 0.02, 0.06 + r.nextDouble() * 0.06, r.s() * 0.02, 60 + r.nextInt(40), 0.8, 3.5, 0xF2F4F6, 0xD8DCE0, 0.45f, false, drag = 0.97)
+            }
+            // the pool bubbling up
+            repeat((k * 6).toInt()) {
+                puff(g.x + r.s() * 0.7, g.y, g.z + r.s() * 0.7, r.s() * 0.05, 0.15 + r.nextDouble() * 0.25 * k, r.s() * 0.05, 12 + r.nextInt(8), 0.18, 0.12, 0xF0FAFF, 0xB8E0FF, 0.85f, false, gravity = 0.05, drop = true)
+            }
+            return
+        }
+        val b = a - g.pre
+        if (b < g.dur) {
+            val strength = min(1.0, b / 10.0) * min(1.0, (g.dur - b) / 35.0)
+            val v = sqrt(2 * 0.06 * g.h * strength.coerceAtLeast(0.15))
+            // the water: a dense jet, spreading as it rises and raining back down round the vent
+            repeat((34 * strength).toInt() + 2) {
+                puff(g.x + r.s() * 0.35, g.y + r.nextDouble() * 0.5, g.z + r.s() * 0.35, r.s() * 0.07, v * (0.82 + r.nextDouble() * 0.22), r.s() * 0.07,
+                    (2 * v / 0.06).toInt() + 6 + r.nextInt(10), 0.38 + r.nextDouble() * 0.3, 0.2, 0xFFFFFF, 0x9CCBFF, 0.85f, false, gravity = 0.06, drag = 0.995, drop = true)
+            }
+            // spray blown off the column
+            repeat((8 * strength).toInt()) {
+                val y = g.y + r.nextDouble() * g.h * strength
+                puff(g.x + r.s() * 0.6, y, g.z + r.s() * 0.6, r.s() * 0.25, r.nextDouble() * 0.15, r.s() * 0.25, 25 + r.nextInt(20), 0.25, 0.12, 0xF6FBFF, 0xB0D8FF, 0.7f, false, gravity = 0.03, drop = true)
+            }
+            // steam: billowing off the top and rolling out at the foot
+            repeat((4 * strength).toInt() + 1) {
+                puff(g.x + r.s() * 1.5, g.y + g.h * strength * (0.6 + r.nextDouble() * 0.45), g.z + r.s() * 1.5, r.s() * 0.06, 0.05 + r.nextDouble() * 0.08, r.s() * 0.06,
+                    90 + r.nextInt(70), 3.0, 11.0, 0xFFFFFF, 0xE2E6EA, 0.5f, false, drag = 0.98)
+            }
+            repeat(2) {
+                val an = r.nextDouble() * 6.283
+                puff(g.x + cos(an), g.y + 0.3, g.z + sin(an), cos(an) * 0.12, 0.02, sin(an) * 0.12, 70 + r.nextInt(40), 1.6, 6.0, 0xF4F6F8, 0xD6DADE, 0.45f, false, drag = 0.97)
+            }
+            return
+        }
+        // it dies down to a steaming pool
+        if (b < g.dur + 180 && r.nextInt(2) == 0) puff(g.x + r.s() * 0.8, g.y, g.z + r.s() * 0.8, 0.0, 0.07, 0.0, 70, 1.0, 4.0, 0xF2F4F6, 0xD8DCE0, 0.4f, false)
+    }
+
+    // the thunderstorm: a dark, churning cloud over the power plant, lit from inside by flashes
+    private fun stormTick(st: StormFx, now: Long, r: RandomSource) {
+        val age = now - st.start
+        if (age < 0) return
+        val building = now <= st.end
+        if (building) repeat(if (age < 120) 6 else 3) {
+            val a = r.nextDouble() * 6.283
+            val d = sqrt(r.nextDouble()) * st.ext * 0.85
+            val x = st.cx + cos(a) * d; val z = st.cz + sin(a) * d
+            // slowly turning round the middle
+            puff(x, st.y + r.s() * 3 + (if (r.nextInt(3) == 0) 6.0 else 0.0), z, -sin(a) * 0.05, 0.0, cos(a) * 0.05,
+                260 + r.nextInt(160), 13.0, 22.0 + r.nextDouble() * 8, 0x2B2D35, 0x3A3D47, 0.78f, false, drag = 1.0)
+        }
+        if (building && now >= st.nextFlash) {
+            st.nextFlash = now + 12 + r.nextInt(40)
+            val a = r.nextDouble() * 6.283; val d = r.nextDouble() * st.ext * 0.7
+            puff(st.cx + cos(a) * d, st.y + 2, st.cz + sin(a) * d, 0.0, 0.0, 0.0, 6, 26.0, 32.0, 0xB8C8FF, 0x7088FF, 0.55f, true)
+        }
+    }
+
+    /** A jagged line from [a] to [b]: [n] pieces, wandering [amp] at most (least at the ends). */
+    private fun jag(a: DoubleArray, b: DoubleArray, n: Int, amp: Double, r: RandomSource): List<DoubleArray> = (0..n).map { i ->
+        val f = i.toDouble() / n
+        val w = if (i == 0 || i == n) 0.0 else amp * sin(f * Math.PI).pow(0.6)
+        doubleArrayOf(a[0] + (b[0] - a[0]) * f + r.s() * w, a[1] + (b[1] - a[1]) * f + r.s() * w * 0.5, a[2] + (b[2] - a[2]) * f + r.s() * w)
+    }
+
+    private fun strike(x: Double, y: Double, z: Double, cloud: Double) {
+        val r = Minecraft.getInstance().level?.random ?: return
+        val top = doubleArrayOf(x + r.s() * 7, cloud, z + r.s() * 7)
+        val main = jag(top, doubleArrayOf(x, y, z), 16, 3.2, r)
+        // the bolt: a white core, a blue glow round it, and branches forking off
+        streaks += Streak(main, 9, 0.32, 1f, 1f, 1f, false)
+        streaks += Streak(main, 9, 1.6, 0.55f, 0.65f, 1f, false)
+        repeat(2 + r.nextInt(3)) {
+            val from = main[2 + r.nextInt(main.size - 6)]
+            val to = doubleArrayOf(from[0] + r.s() * 9, from[1] - 5 - r.nextDouble() * 9, from[2] + r.s() * 9)
+            val br = jag(from, to, 7, 1.8, r)
+            streaks += Streak(br, 7, 0.18, 0.9f, 0.92f, 1f, false)
+            streaks += Streak(br, 7, 0.8, 0.5f, 0.6f, 1f, false)
+        }
+        // the flash where it hits, sparks off the rod, and the cloud lit up above
+        puff(x, y, z, 0.0, 0.0, 0.0, 6, 9.0, 12.0, 0xFFFFFF, 0xC0D0FF, 1f, true)
+        puff(top[0], cloud + 2, top[2], 0.0, 0.0, 0.0, 7, 30.0, 34.0, 0xC8D4FF, 0x8090FF, 0.6f, true)
+        repeat(28) { puff(x, y, z, r.s() * 0.35, 0.1 + r.nextDouble() * 0.4, r.s() * 0.35, 12 + r.nextInt(14), 0.28, 0.1, 0xFFFFC0, 0x90B0FF, 1f, true, gravity = 0.04, drag = 0.95) }
+    }
+
+    // electricity crackling along the cables from one pylon to the next
+    private fun arcsTick(r: RandomSource) {
+        val it = arcs.iterator()
+        while (it.hasNext()) {
+            val a = it.next()
+            if (--a.left < 0) { it.remove(); continue }
+            if (r.nextInt(3) == 0) continue
+            val pts = jag(a.a, a.b, 12, 0.9, r)
+            streaks += Streak(pts, 2, 0.12, 0.9f, 0.95f, 1f, false)
+            streaks += Streak(pts, 2, 0.55, 0.45f, 0.6f, 1f, false)
+            val m = pts[r.nextInt(pts.size)]
+            puff(m[0], m[1], m[2], r.s() * 0.2, r.s() * 0.2, r.s() * 0.2, 8, 0.2, 0.08, 0xFFFFD0, 0x80A0FF, 1f, true, gravity = 0.03)
+        }
+    }
+
+    // fireflies: swarms drifting between the trees round you, each fly blinking on and off in its own time
+    private fun firefliesTick(now: Long, r: RandomSource) {
+        val p = Minecraft.getInstance().player
+        val f = flies.firstOrNull()
+        if (f == null || p == null) { fireflies.clear(); swarms.clear(); return }
+        val active = now in f.start..f.end
+        val inside = hypot2(p.x - f.cx, p.z - f.cz) < f.ext * 1.05
+        // the swarms: wandering round near you, inside the habitat, just over the ground
+        if (swarms.isEmpty() && inside && active) repeat(5) {
+            val a = r.nextDouble() * 6.283; val d = 6 + r.nextDouble() * 22
+            val x = p.x + cos(a) * d; val z = p.z + sin(a) * d
+            swarms += Swarm(x, groundY(x, z) + 2.5, z, r.nextDouble() * 6.283)
+        }
+        for (s in swarms) {
+            s.heading += r.s() * 0.12
+            // drawn back towards you and into the habitat if they stray
+            val toP = kotlin.math.atan2(p.z - s.z, p.x - s.x)
+            if (hypot2(p.x - s.x, p.z - s.z) > 34) s.heading += Math.IEEEremainder(toP - s.heading, 6.283) * 0.1
+            val toC = kotlin.math.atan2(f.cz - s.z, f.cx - s.x)
+            if (hypot2(f.cx - s.x, f.cz - s.z) > f.ext * 0.95) s.heading += Math.IEEEremainder(toC - s.heading, 6.283) * 0.15
+            s.x += cos(s.heading) * 0.07; s.z += sin(s.heading) * 0.07
+            s.y += (groundY(s.x, s.z) + 2.2 + sin(now * 0.01 + s.heading) * 1.2 - s.y) * 0.05
+        }
+        if (active && inside && swarms.isNotEmpty() && fireflies.size < 280) repeat(4) {
+            val sw = r.nextInt(swarms.size)
+            val s = swarms[sw]
+            fireflies += Firefly(s.x + r.s() * 6, s.y + r.s() * 2, s.z + r.s() * 6, sw, r.nextDouble() * 6.283, 40.0 + r.nextDouble() * 70)
+        }
+        val it = fireflies.iterator()
+        while (it.hasNext()) {
+            val fl = it.next()
+            fl.age++
+            fl.px = fl.x; fl.py = fl.y; fl.pz = fl.z
+            val s = swarms.getOrNull(fl.swarm)
+            if (s == null || hypot2(fl.x - p.x, fl.z - p.z) > 60 || (!active && r.nextInt(80) == 0)) { it.remove(); continue }
+            // pulled towards their swarm, circling it, with a little wander of their own
+            val dx = s.x - fl.x; val dy = s.y - fl.y; val dz = s.z - fl.z
+            val d = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.5)
+            fl.vx += dx / d * 0.006 - dz / d * 0.01 + r.s() * 0.012
+            fl.vy += dy / d * 0.004 + r.s() * 0.008
+            fl.vz += dz / d * 0.006 + dx / d * 0.01 + r.s() * 0.012
+            // they shy away from you
+            val ox = fl.x - p.x; val oy = fl.y - (p.y + 1); val oz = fl.z - p.z
+            val od = ox * ox + oy * oy + oz * oz
+            if (od < 9) { fl.vx += ox * 0.02; fl.vy += oy * 0.02; fl.vz += oz * 0.02 }
+            val g = groundY(fl.x, fl.z)
+            if (fl.y < g + 0.6) fl.vy += 0.02
+            if (fl.y > g + 9) fl.vy -= 0.02
+            fl.vx *= 0.92; fl.vy *= 0.92; fl.vz *= 0.92
+            fl.x += fl.vx; fl.y += fl.vy; fl.z += fl.vz
+        }
+        if (!active && fireflies.isEmpty()) swarms.clear()
+    }
+
     // ------------------------------------------------------------------ drawing
 
     private val GLOW: ResourceLocation = ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "dynamic/fx_glow")
@@ -370,7 +635,8 @@ object SkyFx {
     /** Draws everything going on. [camera] is the game's camera, [pt] the part of a tick since the last. */
     fun render(camera: Camera, pt: Float) {
         if (broken) return
-        if (auroras.isEmpty() && sprites.isEmpty() && streaks.isEmpty() && rings.isEmpty() && meteors.isEmpty() && bombs.isEmpty()) return
+        if (auroras.isEmpty() && sprites.isEmpty() && streaks.isEmpty() && rings.isEmpty() && meteors.isEmpty() && bombs.isEmpty() &&
+            fireflies.isEmpty() && geysers.isEmpty() && haze < 0.005) return
         val level = Minecraft.getInstance().level ?: return
         if (level.dimension() != SanctuaryDimension.KEY) return
         try {
@@ -391,9 +657,12 @@ object SkyFx {
             try {
                 drawAuroras(cam.x, cam.y, cam.z, time)
                 drawSmoke(camera, cam.x, cam.y, cam.z, pt)
+                drawDrops(camera, cam.x, cam.y, cam.z, pt)
                 drawGlows(camera, cam.x, cam.y, cam.z, pt, time)
                 drawStreaks(cam.x, cam.y, cam.z, pt)
                 drawRings(cam.x, cam.y, cam.z, pt)
+                drawFireflies(camera, cam.x, cam.y, cam.z, pt, time)
+                drawHaze(camera, pt)
             } finally {
                 RenderSystem.depthMask(true)
                 RenderSystem.enableCull()
@@ -558,24 +827,72 @@ object SkyFx {
         if (x * x + y * y + z * z > 600f * 600f) return
         val size = (p.size0 + (p.size1 - p.size0) * f).toFloat()
         // glows fade out; smoke fades in quickly, then out slowly
-        val a = if (p.glow) p.alpha * (1 - f) * (1 - f * 0.3f) else p.alpha * min(1f, f * 8) * (1 - f).pow(1.4f)
+        val a = if (p.glow) p.alpha * (1 - f) * (1 - f * 0.3f) else if (p.drop) p.alpha * min(1f, f * 10) * (1 - f * f) else p.alpha * min(1f, f * 8) * (1 - f).pow(1.4f)
         if (a <= 0.003f) return
         val r = p.r0 + (p.r1 - p.r0) * f; val g = p.g0 + (p.g1 - p.g0) * f; val bl = p.b0 + (p.b1 - p.b0) * f
-        billboard(b, camera, x, y, z, size, if (p.glow) 0f else (p.spin + f * 0.8).toFloat(), r, g, bl, a)
+        billboard(b, camera, x, y, z, size, if (p.glow || p.drop) 0f else (p.spin + f * 0.8).toFloat(), r, g, bl, a)
     }
 
     private fun drawSmoke(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float) {
-        if (sprites.none { !it.glow }) return
+        if (sprites.none { !it.glow && !it.drop }) return
         normal()
         val b = texBuffer(SMOKE)
         // farthest first, so nearer puffs cover the farther ones
-        val list = sprites.filter { !it.glow }.sortedByDescending { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) + (it.z - cz) * (it.z - cz) }
+        val list = sprites.filter { !it.glow && !it.drop }.sortedByDescending { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) + (it.z - cz) * (it.z - cz) }
         for (p in list) spriteDraw(b, camera, p, cx, cy, cz, pt)
         draw(b)
     }
 
+    private fun drawDrops(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float) {
+        if (sprites.none { it.drop }) return
+        normal()
+        val b = texBuffer(GLOW)
+        for (p in sprites) if (p.drop) spriteDraw(b, camera, p, cx, cy, cz, pt)
+        draw(b)
+    }
+
+    private fun drawFireflies(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
+        if (fireflies.isEmpty()) return
+        val f = flies.firstOrNull() ?: return
+        additive()
+        val b = texBuffer(GLOW)
+        val fade = (((time - f.start) / 200.0).coerceIn(0.0, 1.0) * ((f.end + 200 - time) / 200.0).coerceIn(0.0, 1.0)).toFloat()
+        // forest ones warm yellow-green, swamp ones a cool blue-green
+        val (hr, hg, hb) = if (f.swamp) Triple(0.35f, 1f, 0.75f) else Triple(0.75f, 1f, 0.3f)
+        for (fl in fireflies) {
+            val blink = sin(fl.phase + time * 6.283 / fl.period).toFloat()
+            val on = (blink.coerceAtLeast(0f)).pow(2.5f) * min(1f, fl.age / 30f) * fade
+            if (on < 0.02f) continue
+            val x = (fl.px + (fl.x - fl.px) * pt - cx).toFloat()
+            val y = (fl.py + (fl.y - fl.py) * pt - cy).toFloat()
+            val z = (fl.pz + (fl.z - fl.pz) * pt - cz).toFloat()
+            billboard(b, camera, x, y, z, 0.55f, 0f, hr, hg, hb, 0.45f * on)
+            billboard(b, camera, x, y, z, 0.13f, 0f, 1f, 1f, 0.75f, on)
+        }
+        draw(b)
+    }
+
+    /** Inside a sandstorm the air itself is thick with sand: a tint over everything. */
+    private fun drawHaze(camera: Camera, pt: Float) {
+        val h = (hazePrev + (haze - hazePrev) * pt).toFloat()
+        if (h < 0.005f) return
+        normal()
+        RenderSystem.disableDepthTest()
+        val b = colorBuffer()
+        val look = Vector3f(camera.lookVector).mul(0.3f)
+        val left = Vector3f(camera.leftVector).mul(2f)
+        val up = Vector3f(camera.upVector).mul(2f)
+        val a = 0.5f * h
+        b.addVertex(look.x - left.x - up.x, look.y - left.y - up.y, look.z - left.z - up.z).setColor(0.80f, 0.66f, 0.44f, a)
+        b.addVertex(look.x + left.x - up.x, look.y + left.y - up.y, look.z + left.z - up.z).setColor(0.80f, 0.66f, 0.44f, a)
+        b.addVertex(look.x + left.x + up.x, look.y + left.y + up.y, look.z + left.z + up.z).setColor(0.86f, 0.73f, 0.50f, a * 0.8f)
+        b.addVertex(look.x - left.x + up.x, look.y - left.y + up.y, look.z - left.z + up.z).setColor(0.86f, 0.73f, 0.50f, a * 0.8f)
+        draw(b)
+        RenderSystem.enableDepthTest()
+    }
+
     private fun drawGlows(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
-        if (sprites.none { it.glow } && meteors.isEmpty()) return
+        if (sprites.none { it.glow } && meteors.isEmpty() && geysers.isEmpty()) return
         additive()
         val b = texBuffer(GLOW)
         for (p in sprites) if (p.glow) spriteDraw(b, camera, p, cx, cy, cz, pt)
@@ -595,6 +912,19 @@ object SkyFx {
                 val back = min(t, i * 0.9)
                 billboard(b, camera, (x - dx * back).toFloat(), (y - dy * back).toFloat(), (z - dz * back).toFloat(),
                     (5.5f * (1 - k) + 1f) * flick, 0f, 1f, 0.85f - 0.6f * k, 0.5f - 0.45f * k, 0.6f * (1 - k))
+            }
+        }
+        // a geyser's column: bright where the water is thickest, pulsing
+        for (g in geysers) {
+            val since = time - g.start - g.pre
+            if (since < 0 || since > g.dur) continue
+            val strength = min(1.0, since / 10.0) * min(1.0, (g.dur - since) / 35.0)
+            val top = g.h * strength * (0.92 + 0.08 * sin(time * 0.9))
+            val steps = 14
+            for (i in 0 until steps) {
+                val k = i.toFloat() / steps
+                val yy = g.y + top * k
+                billboard(b, camera, (g.x - cx).toFloat(), (yy - cy).toFloat(), (g.z - cz).toFloat(), (1.1f - 0.5f * k), 0f, 0.85f, 0.93f, 1f, (0.32f * (1 - k * 0.7f) * strength).toFloat())
             }
         }
         draw(b)

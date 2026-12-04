@@ -356,6 +356,19 @@ object SelfTest {
         log("aurora: ${S.aurora(level, s, 600) ?: "started"}; on: ${S.auroraOn(s)}")
         run(700)
         log("aurora over: on ${S.auroraOn(s)}")
+        // the habitats' own events
+        val H = com.rickygamer28.sanctuary.life.HabitatShows
+        val digs0 = s.digs.size
+        log("sandstorm: ${H.sandstorm(level, s) ?: "started"}")
+        run(20 * 152)
+        log("sandstorm over: ${s.digs.size - digs0} finds uncovered (want 3 to 5, if there's open sand)")
+        val g0 = s.tempBlocks.size
+        log("geysers: ${H.geysers(level, s) ?: "started"}; vents made of ${s.tempBlocks.size - g0} blocks, ${s.tempBlocks.keys.count { level.getBlockState(BlockPos.of(it)).`is`(Blocks.WATER) }} of them water")
+        run(20 * 70)
+        log("thunderstorm: ${H.thunderstorm(level, s) ?: "started"}")
+        run(20 * 40)
+        log("fireflies: ${H.fireflies(level, s) ?: "started"}; on ${H.on(s, "fireflies")}")
+        run(20 * 5)
         // a shower's streaks (only near players: none in the test, so it only has to run)
         S.shower(level, s, 200, landing = false)
         run(260)
