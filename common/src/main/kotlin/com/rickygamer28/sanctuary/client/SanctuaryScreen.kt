@@ -112,6 +112,10 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
     private var typePicker = false
     private var mineOnly = false
     private var scroll = 0.0
+    /** Where the residents list was scrolled to (and the first card shown) when a resident was opened from it. */
+    private var listScroll = 0.0
+    private var listFirst = 0
+    private var listCols = 1
     private var maxScroll = 0.0
     private var toast: String? = null
     private var toastColor = TEXT
@@ -264,7 +268,16 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         }
     }
 
+    /** Back from a resident to the list, where it was scrolled to (asking for the cards round there). */
+    private fun backToList() {
+        tab = "residents"
+        scroll = listScroll
+        monsAsked = ""
+        askList(maxOf(0, listFirst - listCols * 3))
+    }
+
     private fun openResident(id: UUID) {
+        if (tab == "residents") listScroll = scroll
         if (detailId != id) { detail = null; portrait = null; portraitKey = null }
         detailId = id
         detailTab = "info"
@@ -1175,6 +1188,8 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (monsTotal == 0) g.drawCenteredString(font, "No Pokémon match.", x + w / 2, gy + 40, DIM)
         g.enableScissor(gx - 2, gy, gx + w + 2, gy + gh)
         val first = (scroll / (cardH + gap)).toInt() * cols
+        listFirst = first
+        listCols = cols
         var missing = false
         for (i in first until monsTotal) {
             val row = i / cols
@@ -1226,7 +1241,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
     // ------------------------------------------------------------------ one resident
 
     private fun residentPage(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int, partialTick: Float) {
-        button(g, x, y - 2, 74, 16, "‹ Residents", SUB, mx, my, filled = false) { goTab("residents") }
+        button(g, x, y - 2, 74, 16, "‹ Residents", SUB, mx, my, filled = false) { backToList() }
         val d = detail
         if (d == null) {
             val gone = data.getString("gone")
