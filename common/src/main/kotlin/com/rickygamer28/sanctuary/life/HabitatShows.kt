@@ -77,8 +77,17 @@ object HabitatShows {
         val now = time(level)
         val a = level.random.nextDouble() * Math.PI * 2
         val ext = max(h.radial, h.along) * 1.05
+        // where the desert is, in 4-block cells over a square round it (the storm stays inside it)
+        val cell = 4
+        val n = ((ext * 2.4) / cell).toInt().coerceIn(8, 160)
+        val x0 = h.x - n * cell / 2; val z0 = h.z - n * cell / 2
+        val mask = ByteArray((n * n + 7) / 8)
+        for (i in 0 until n) for (j in 0 until n) {
+            if (ZoneLayout.locate(s, x0 + i * cell + cell / 2, z0 + j * cell + cell / 2)?.zone == "ground") { val b = j * n + i; mask[b shr 3] = (mask[b shr 3].toInt() or (1 shl (b and 7))).toByte() }
+        }
         val show = Show("sandstorm", s.id, now, now + DURATION_SAND, CompoundTagMaker {
             tag("sandstorm") {
+                putByteArray("mask", mask); putInt("mx", x0); putInt("mz", z0); putInt("mn", n); putInt("mc", cell)
                 putDouble("x", h.x.toDouble()); putDouble("z", h.z.toDouble()); putDouble("ext", ext)
                 putDouble("dx", cos(a)); putDouble("dz", sin(a)); putLong("start", now); putLong("end", now + DURATION_SAND)
             }

@@ -61,6 +61,8 @@ object SkyFx {
         val gravity: Double = 0.0, val drag: Double = 0.98, val lift: Double = 0.0,
         /** A drop of water or a grain of sand: the soft round sprite, but laid over what's behind rather than glowing. */
         val drop: Boolean = false,
+        /** Where it may be: blown out of there, it fades away quickly (a sandstorm's sand outside the desert). */
+        val bound: SandFx? = null,
     ) {
         var px = x; var py = y; var pz = z
         var age = 0
@@ -73,7 +75,17 @@ object SkyFx {
     /** A flat ring spreading out over the ground (a meteor's shockwave). */
     private class Ring(val x: Double, val y: Double, val z: Double, val r1: Double, val life: Int) { var age = 0 }
 
-    private class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long)
+    private class SandFx(val cx: Double, val cz: Double, val ext: Double, val dx: Double, val dz: Double, val start: Long, var end: Long,
+                         val mask: ByteArray, val mx: Int, val mz: Int, val mn: Int, val mc: Int) {
+        /** Is this spot in the desert? (No map sent: anywhere near it.) */
+        fun desert(x: Double, z: Double): Boolean {
+            if (mn <= 0 || mask.isEmpty()) return true
+            val i = kotlin.math.floor((x - mx) / mc).toInt(); val j = kotlin.math.floor((z - mz) / mc).toInt()
+            if (i < 0 || j < 0 || i >= mn || j >= mn) return false
+            val b = j * mn + i
+            return (mask[b shr 3].toInt() shr (b and 7)) and 1 == 1
+        }
+    }
     private class GeyserFx(val x: Double, val y: Double, val z: Double, val start: Long, val pre: Long, val dur: Long, val h: Double)
     private class StormFx(val cx: Double, val cz: Double, val ext: Double, val y: Double, val start: Long, var end: Long) { var nextFlash = 0L }
     private class ArcFx(val a: DoubleArray, val b: DoubleArray) { var left = 14 }
@@ -131,7 +143,8 @@ object SkyFx {
             }
             "eruption_end" -> eruptions.forEach { it.end = min(it.end, now) }
             "bomb" -> bombs += BombFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("vx"), t.getDouble("vy"), t.getDouble("vz"), t.getDouble("g"), t.getDouble("s"))
-            "sandstorm" -> { sands.clear(); sands += SandFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("dx"), t.getDouble("dz"), t.getLong("start"), t.getLong("end")) }
+            "sandstorm" -> { sands.clear(); sands += SandFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("dx"), t.getDouble("dz"), t.getLong("start"), t.getLong("end"),
+                t.getByteArray("mask"), t.getInt("mx"), t.getInt("mz"), t.getInt("mn"), t.getInt("mc")) }
             "geyser" -> geysers += GeyserFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("pre"), t.getLong("dur"), t.getDouble("h"))
             "storm" -> { storms.clear(); storms += StormFx(t.getDouble("x"), t.getDouble("z"), t.getDouble("ext"), t.getDouble("y"), t.getLong("start"), t.getLong("end")) }
             "strike" -> strike(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("cloud"))
@@ -183,6 +196,7 @@ object SkyFx {
                 p.px = p.x; p.py = p.y; p.pz = p.z
                 p.x += p.vx; p.y += p.vy; p.z += p.vz
                 p.vx *= p.drag; p.vy = p.vy * p.drag - p.gravity + p.lift; p.vz *= p.drag
+                if (p.bound != null && !p.bound.desert(p.x, p.z)) p.age += 4
                 if (++p.age >= p.life) it.remove()
             }
             streaks.removeAll { ++it.age >= it.life }
@@ -193,11 +207,13 @@ object SkyFx {
     private fun room() = sprites.size < MAX_SPRITES
 
     private fun puff(x: Double, y: Double, z: Double, vx: Double, vy: Double, vz: Double, life: Int, s0: Double, s1: Double,
-                     c0: Int, c1: Int, a: Float, glow: Boolean, gravity: Double = 0.0, drag: Double = 0.96, lift: Double = 0.0, drop: Boolean = false) {
+                     c0: Int, c1: Int, a: Float, glow: Boolean, gravity: Double = 0.0, drag: Double = 0.96, lift: Double = 0.0, drop: Boolean = false,
+                     bound: SandFx? = null) {
         if (!room()) return
+        if (bound != null && !bound.desert(x, z)) return
         sprites += Sprite(x, y, z, vx, vy, vz, life, s0, s1,
             ((c0 shr 16) and 255) / 255f, ((c0 shr 8) and 255) / 255f, (c0 and 255) / 255f,
-            ((c1 shr 16) and 255) / 255f, ((c1 shr 8) and 255) / 255f, (c1 and 255) / 255f, a, glow, gravity, drag, lift, drop)
+            ((c1 shr 16) and 255) / 255f, ((c1 shr 8) and 255) / 255f, (c1 and 255) / 255f, a, glow, gravity, drag, lift, drop, bound)
     }
 
     private fun RandomSource.s(): Double = nextDouble() * 2 - 1
@@ -430,8 +446,8 @@ object SkyFx {
             val z = sd.cz + sd.dz * front + pz * v
             if (hypot2(front / 1.05, v) > sd.ext * 1.2) return@repeat
             val g = groundY(x, z)
-            puff(x, g + r.nextDouble() * 34, z, sd.dx * 0.32 + r.s() * 0.05, 0.03 + r.nextDouble() * 0.05, sd.dz * 0.32 + r.s() * 0.05,
-                110 + r.nextInt(60), 7.0, 18.0 + r.nextDouble() * 8, 0xD2B07A, 0xB48E58, 0.6f, false, drag = 0.995)
+            puff(x, g + r.nextDouble() * 18, z, sd.dx * 0.22 + r.s() * 0.04, 0.02 + r.nextDouble() * 0.03, sd.dz * 0.22 + r.s() * 0.04,
+                90 + r.nextInt(50), 3.5, 8.0 + r.nextDouble() * 4, 0xD2B07A, 0xB48E58, 0.55f, false, drag = 0.995, bound = sd)
         }
         // the dust over all of it (what you see from outside), thickening, and running on ahead of the wall
         if (now <= sd.end) repeat(5) {
@@ -440,22 +456,22 @@ object SkyFx {
             val uu = (x - sd.cx) * sd.dx + (z - sd.cz) * sd.dz
             if (uu > front + sd.ext * 0.5 || hypot2(uu, v) > sd.ext * 1.1) return@repeat
             val g = groundY(x, z)
-            puff(x, g + 3 + r.nextDouble() * 26, z, sd.dx * wind * 0.5, 0.0, sd.dz * wind * 0.5, 140 + r.nextInt(60), 12.0, 24.0, 0xC9A46E, 0xAF8A57, 0.4f, false, drag = 1.0)
+            puff(x, g + 2 + r.nextDouble() * 14, z, sd.dx * wind * 0.3, 0.0, sd.dz * wind * 0.3, 110 + r.nextInt(50), 5.5, 11.0, 0xC9A46E, 0xAF8A57, 0.38f, false, drag = 1.0, bound = sd)
         }
-        val inside = covered(p.x, p.z) && p.y < groundY(p.x, p.z) + 45
+        val inside = covered(p.x, p.z) && sd.desert(p.x, p.z) && p.y < groundY(p.x, p.z) + 40
         if (!inside) return 0.0
         // around you: billows of sand streaming past, and grains whipping by
         repeat(9) {
             val d = 4 + r.nextDouble() * 22
             val a = r.nextDouble() * 6.283
             val x = p.x + cos(a) * d - sd.dx * 14; val z = p.z + sin(a) * d - sd.dz * 14
-            puff(x, p.y - 1.5 + r.nextDouble() * 7, z, sd.dx * (0.8 + r.nextDouble() * 0.5), r.s() * 0.04, sd.dz * (0.8 + r.nextDouble() * 0.5),
-                45 + r.nextInt(30), 1.2, 3.8, 0xD8B880, 0xBC9660, 0.32f, false, drag = 1.0)
+            puff(x, p.y - 1.5 + r.nextDouble() * 6, z, sd.dx * (0.7 + r.nextDouble() * 0.4), r.s() * 0.04, sd.dz * (0.7 + r.nextDouble() * 0.4),
+                40 + r.nextInt(25), 0.8, 2.4, 0xD8B880, 0xBC9660, 0.3f, false, drag = 1.0, bound = sd)
         }
         repeat(26) {
             val x = p.x + r.s() * 14 - sd.dx * 10; val z = p.z + r.s() * 14 - sd.dz * 10
             puff(x, p.y - 1 + r.nextDouble() * 4.5, z, sd.dx * (1.4 + r.nextDouble()), r.s() * 0.06, sd.dz * (1.4 + r.nextDouble()),
-                20 + r.nextInt(14), 0.07, 0.06, 0xE2C28C, 0xC9A46E, 0.9f, false, drag = 1.0, drop = true)
+                20 + r.nextInt(14), 0.07, 0.06, 0xE2C28C, 0xC9A46E, 0.9f, false, drag = 1.0, drop = true, bound = sd)
         }
         // thick for a while once the front has passed you, thinning as the back comes
         return 1.0
@@ -930,7 +946,7 @@ object SkyFx {
         val look = Vector3f(camera.lookVector).mul(0.3f)
         val left = Vector3f(camera.leftVector).mul(2f)
         val up = Vector3f(camera.upVector).mul(2f)
-        val a = 0.5f * h
+        val a = 0.4f * h
         b.addVertex(look.x - left.x - up.x, look.y - left.y - up.y, look.z - left.z - up.z).setColor(0.80f, 0.66f, 0.44f, a)
         b.addVertex(look.x + left.x - up.x, look.y + left.y - up.y, look.z + left.z - up.z).setColor(0.80f, 0.66f, 0.44f, a)
         b.addVertex(look.x + left.x + up.x, look.y + left.y + up.y, look.z + left.z + up.z).setColor(0.86f, 0.73f, 0.50f, a * 0.8f)
