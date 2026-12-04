@@ -81,10 +81,16 @@ object TypeLogic {
     /** The habitat a Pokémon lives in; [ring] is the habitats on the map (a habitat that isn't there yet → meadows). */
     fun homeZone(pokemon: Pokemon, data: ResidentData?, ring: List<String>, s: com.rickygamer28.sanctuary.data.Sanctuary? = null): String? {
         if (waterOnly(pokemon)) {
-            // a Water type lives in the lake; another swimmer in its own habitat's water (a Poison one in the swamp)
+            // a Water type lives in the lake, unless its trainer chose its other type's habitat (the river runs through
+            // the habitats, and those without water get a pond); another swimmer lives in its own habitat's water
+            // (a Poison one in the swamp)
             val own = zoneTypes(pokemon, s).filter { it != ZoneLayout.HUB && it != "water" && it in ring }
-            if (isWaterType(pokemon) || own.isEmpty()) { if ("water" in ring) return "water" }
-            else { val choice = data?.homeChoice; return if (choice != null && choice in own) choice else own.first() }
+            val choice = data?.homeChoice
+            if (isWaterType(pokemon) || own.isEmpty()) {
+                if (choice != null && choice in own) return choice
+                if ("water" in ring) return "water"
+            }
+            else return if (choice != null && choice in own) choice else own.first()
         }
         val all = zoneTypes(pokemon, s)
         val options = all.filter { it == ZoneLayout.HUB || it in ring }.ifEmpty { if (all.isEmpty()) all else listOf(ZoneLayout.HUB) }

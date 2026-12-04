@@ -289,14 +289,14 @@ object HabitatUpgrades {
 
     // ------------------------------------------------------------------ swimmers' ponds
 
-    /** Habitats (not the lake's) that swim-only residents of other types than Water call home. */
+    /** Habitats (not the lake's) that swim-only residents call home (other types than Water, or Water types whose trainer chose their other type's habitat). */
     fun swimmerHomes(s: Sanctuary): Set<String> {
         val rt = com.rickygamer28.sanctuary.life.Residents.runtime(s)
         val ring = ZoneLayout.ring(s)
         val out = HashSet<String>()
         for (e in rt.roster) {
             val pk = e.pokemon
-            if (!TypeLogic.waterOnly(pk) || TypeLogic.isWaterType(pk)) continue
+            if (!TypeLogic.waterOnly(pk)) continue
             val home = TypeLogic.homeZone(pk, s.residents[pk.uuid], ring, s) ?: continue
             if (home != "water" && home in ZONES) out += home
         }

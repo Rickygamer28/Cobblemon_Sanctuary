@@ -104,13 +104,19 @@ object Interactions {
                 if (!owner) return say(player, "Only its trainer can change its home.", net.minecraft.ChatFormatting.RED)
                 val zone = arg ?: return
                 val ring = ZoneLayout.ring(f.s)
-                val options = TypeLogic.zoneTypes(pokemon, f.s).filter { it == ZoneLayout.HUB || it in ring }.ifEmpty { listOf(ZoneLayout.HUB) + ring }
+                val options = if (TypeLogic.waterOnly(pokemon)) TypeLogic.zoneTypes(pokemon, f.s).filter { it != ZoneLayout.HUB && it in ring }
+                    .let { if (TypeLogic.isWaterType(pokemon)) it else it.filter { z -> z != "water" } }
+                    else TypeLogic.zoneTypes(pokemon, f.s).filter { it == ZoneLayout.HUB || it in ring }.ifEmpty { listOf(ZoneLayout.HUB) + ring }
                 if (zone !in options) return say(player, "$name can't live there.", net.minecraft.ChatFormatting.RED)
                 data.homeChoice = zone
                 if (live != null) {
-                    live.home = zone
-                    live.second = TypeLogic.secondZone(pokemon, zone, ring, f.s)
-                    Behaviour.commute(f.level, f.s, live, zone)
+                    // a swimmer can't walk there: it goes back to the PC for a moment and comes out in its new home's water
+                    if (TypeLogic.waterOnly(pokemon)) Residents.despawn(Residents.runtime(f.s), live)
+                    else {
+                        live.home = zone
+                        live.second = TypeLogic.secondZone(pokemon, zone, ring, f.s)
+                        Behaviour.commute(f.level, f.s, live, zone)
+                    }
                 }
                 f.s.logEvent("$name moved to the ${Residents.zoneName(zone)}.")
                 say(player, "$name will now live in the ${Residents.zoneName(zone)}.", net.minecraft.ChatFormatting.GREEN)

@@ -492,8 +492,12 @@ object SanctuaryGuis {
         t.put("children", ListTag().also { l ->
             s.families.entries.filter { it.value.first == id || it.value.second == id }.take(6).forEach { l.add(StringTag.valueOf(nameOf(it.key))) }
         })
-        val swimHomes = if (TypeLogic.waterOnly(pk)) (if (TypeLogic.isWaterType(pk)) listOf("water") else TypeLogic.zoneTypes(pk, s).filter { it != ZoneLayout.HUB && it != "water" && it in ring })
-            .filter { it in ring } else emptyList()
+        // a swimmer can live where there's water for it: the lake (Water types), or its other type's habitat (the
+        // river runs through it, or it gets a pond)
+        val swimHomes = if (TypeLogic.waterOnly(pk)) {
+            val own = TypeLogic.zoneTypes(pk, s).filter { it != ZoneLayout.HUB && it != "water" && it in ring }
+            (if (TypeLogic.isWaterType(pk)) listOf("water") + own else own).filter { it in ring }
+        } else emptyList()
         val options = if (swimHomes.isNotEmpty()) swimHomes else TypeLogic.zoneTypes(pk, s).ifEmpty { listOf(ZoneLayout.HUB) + ring.filter { it in s.unlocked } }.distinct()
         t.put("homes", ListTag().also { l -> options.forEach { l.add(StringTag.valueOf(it)) } })
         return t
