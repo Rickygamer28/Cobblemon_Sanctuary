@@ -24,8 +24,13 @@ object SanctuaryFabricClient : ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(com.rickygamer28.sanctuary.net.HomesPayload.TYPE) { payload, ctx ->
             ctx.client().execute { com.rickygamer28.sanctuary.client.ClientHomes.onHomes(payload.tag) }
         }
+        ClientPlayNetworking.registerGlobalReceiver(com.rickygamer28.sanctuary.net.FxPayload.TYPE) { payload, ctx ->
+            ctx.client().execute { com.rickygamer28.sanctuary.client.SkyFx.onFx(payload.tag) }
+        }
         MenuScreens.register(ModContent.BASKET_MENU.get()) { menu: BasketMenu, inv: Inventory, title: Component -> BasketScreen(menu, inv, title) }
-        ClientTickEvents.END_CLIENT_TICK.register { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick() }
+        ClientTickEvents.END_CLIENT_TICK.register { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick(); com.rickygamer28.sanctuary.client.SkyFx.tick() }
         WorldRenderEvents.LAST.register { PhotoMode.frame() }
+        // the events' look (auroras, meteors, eruptions), over the world after it's drawn
+        WorldRenderEvents.AFTER_TRANSLUCENT.register { ctx -> com.rickygamer28.sanctuary.client.SkyFx.render(ctx.camera(), ctx.tickCounter().getGameTimeDeltaPartialTick(false)) }
     }
 }

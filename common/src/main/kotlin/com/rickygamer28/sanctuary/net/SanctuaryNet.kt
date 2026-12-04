@@ -48,6 +48,16 @@ object SanctuaryNet {
  * Server → client: where each of the player's residents lives, and the home-habitat bonus (for Cobblemon
  * Expeditions' board, which shows it in its tooltips and power).
  */
+/** An event's look for the client to draw (an aurora, a meteor's fire, an eruption's plume…), see client.SkyFx. */
+class FxPayload(val tag: CompoundTag) : CustomPacketPayload {
+    override fun type(): CustomPacketPayload.Type<FxPayload> = TYPE
+
+    companion object {
+        val TYPE = CustomPacketPayload.Type<FxPayload>(ResourceLocation.fromNamespaceAndPath(CobblemonSanctuary.MOD_ID, "fx"))
+        val CODEC: StreamCodec<ByteBuf, FxPayload> = ByteBufCodecs.COMPOUND_TAG.map({ FxPayload(it) }, { it.tag })
+    }
+}
+
 class HomesPayload(val tag: CompoundTag) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<HomesPayload> = TYPE
 

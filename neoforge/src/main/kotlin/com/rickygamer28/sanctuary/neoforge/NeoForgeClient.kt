@@ -24,7 +24,12 @@ object NeoForgeClient {
         modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent::class.java) { e ->
             e.enqueueWork { com.rickygamer28.sanctuary.client.CharmRender.register() }
         }
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick() }
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick(); com.rickygamer28.sanctuary.client.SkyFx.tick() }
+        // the events' look (auroras, meteors, eruptions), over the world after it's drawn
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderLevelStageEvent::class.java) { e ->
+            if (e.stage == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_WEATHER)
+                com.rickygamer28.sanctuary.client.SkyFx.render(e.camera, e.partialTick.getGameTimeDeltaPartialTick(false))
+        }
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post::class.java) { PhotoMode.frame() }
     }
 }

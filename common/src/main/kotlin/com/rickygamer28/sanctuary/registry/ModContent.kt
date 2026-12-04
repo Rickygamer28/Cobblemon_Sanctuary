@@ -44,6 +44,11 @@ object ModContent {
     val BASKET_MENU: Reg<net.minecraft.world.inventory.MenuType<com.rickygamer28.sanctuary.ui.BasketMenu>> =
         Reg("basket") { Platform.current.basketMenuType() }.also { MENUS += it }
 
+    /** A meteorite that came down in the valley (only events put it there; mining it is handled by them). */
+    val METEORITE: Reg<Block> = block("meteorite") {
+        Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(3.0f, 9f).sound(SoundType.ANCIENT_DEBRIS)
+            .lightLevel { 7 }.emissiveRendering { _, _, _ -> true }.hasPostProcess { _, _, _ -> true }.noLootTable())
+    }
     val SANCTUARY_CORE: Reg<SanctuaryCoreBlock> = block("sanctuary_core") {
         SanctuaryCoreBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GREEN).strength(3.5f, 1200f)

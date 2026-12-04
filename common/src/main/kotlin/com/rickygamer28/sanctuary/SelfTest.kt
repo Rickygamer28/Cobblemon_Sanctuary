@@ -352,13 +352,16 @@ object SelfTest {
         run(80)
         val rock = s.meteorites.firstOrNull()?.let { BlockPos.of(it) }
         log("meteor landed: crater ${s.tempBlocks.size - m0} blocks, meteorite ${rock?.let { "${level.getBlockState(it).block} at ${it.toShortString()}" } ?: "MISSING"}, in the air ${fx()}")
-        // the aurora's panels, and what a display entity was given
-        log("aurora: ${S.aurora(level, s, 600) ?: "started"}")
-        run(200)
-        val panel = level.allEntities.firstOrNull { it.tags.contains(S.TAG) && it is net.minecraft.world.entity.Display.TextDisplay }
-        log("aurora after 10 s: ${fx()} panels of light; one of them: ${panel?.let { e -> net.minecraft.nbt.CompoundTag().also { e.saveWithoutId(it) }.let { "background ${Integer.toHexString(it.getInt("background"))}, billboard ${it.getString("billboard")}, transformation ${it.get("transformation")}" } } ?: "NONE"}")
-        run(800)
-        log("aurora over: ${fx()} left")
+        // the aurora (drawn by the clients: here only that it starts and ends)
+        log("aurora: ${S.aurora(level, s, 600) ?: "started"}; on: ${S.auroraOn(s)}")
+        run(700)
+        log("aurora over: on ${S.auroraOn(s)}")
+        // a falling meteor's rock, as a display entity was given it
+        S.meteor(level, s, null)
+        run(5)
+        val rockE = level.allEntities.firstOrNull { it.tags.contains(S.TAG) && it is net.minecraft.world.entity.Display.BlockDisplay }
+        log("a meteor in flight: ${rockE?.let { e -> net.minecraft.nbt.CompoundTag().also { e.saveWithoutId(it) }.let { "block ${it.getCompound("block_state").getString("Name")}, transformation ${it.get("transformation")}, brightness ${it.get("brightness")}" } } ?: "NONE"}")
+        run(100)
         // a shower's streaks (only near players: none in the test, so it only has to run)
         S.shower(level, s, 200, landing = false)
         run(260)
