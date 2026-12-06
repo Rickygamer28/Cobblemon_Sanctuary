@@ -238,7 +238,8 @@ object Spectacles {
         for (f in flying) {
             f.age++
             // (a meteor that flew through ground nobody has loaded still comes down: only its rock isn't seen there)
-            val gone = f.e == null || f.e.isRemoved
+            // (one the server shows whose rock was taken away: over. One the clients draw has no rock here: it flies on)
+            val gone = f.e != null && f.e.isRemoved
             if (gone && f.collide) { done += f; continue }
             val next = f.pos.add(f.vel)
             var hit: Vec3? = null

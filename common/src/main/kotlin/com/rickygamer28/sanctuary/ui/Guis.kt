@@ -132,13 +132,17 @@ object SanctuaryGuis {
 
     fun close(player: ServerPlayer) = SanctuaryNet.send(player, CompoundTag().also { it.putBoolean("close", true) })
 
-    fun send(player: ServerPlayer, s: Sanctuary, page: String, pokemon: UUID? = null, open: Boolean = false) {
+    fun send(player: ServerPlayer, s: Sanctuary, page: String, pokemon: UUID? = null, open: Boolean = false) =
+        com.rickygamer28.sanctuary.Perf.time("screen.$page") { sendNow(player, s, page, pokemon, open) }
+
+    private fun sendNow(player: ServerPlayer, s: Sanctuary, page: String, pokemon: UUID?, open: Boolean) {
         val rt = Residents.runtime(s)
         // (a freshly opened screen starts with no filters)
         if (open) queries.remove(player.uuid)
-        // (the roster is fresh enough if it was read in the last couple of seconds, or is still being counted)
+        // (the roster is read again when something changed in it, or it's older than the valley's own reading of it
+        // every ten seconds: reading a big one, and sorting it for the list, on every click held the server up)
         SanctuaryDimension.level(player.server)?.let {
-            if (rt.roster.isEmpty() || (page != "resident" && rt.counting == null && it.gameTime - rt.rosterAt > 40)) Residents.refreshRoster(it, s, rt, it.gameTime)
+            if (rt.roster.isEmpty() || (page != "resident" && rt.counting == null && (rt.rosterDirty || it.gameTime - rt.rosterAt > 200))) Residents.refreshRoster(it, s, rt, it.gameTime)
         }
         val t = CompoundTag()
         t.putBoolean("open", open)
