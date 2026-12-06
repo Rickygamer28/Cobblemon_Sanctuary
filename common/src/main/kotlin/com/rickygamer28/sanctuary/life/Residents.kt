@@ -145,60 +145,60 @@ object Residents {
         val players = playersNear(level, s)
 
         if (s.state == SanctuaryState.PREVIEW) {
-            if (now % 100L == 0L) refreshRoster(level, s, rt, now) else if (now % 20L == 0L && rt.counting != null) countSlice(level, s, rt, COUNT_SLICE)
+            if (now % 100L == 0L) com.rickygamer28.sanctuary.Perf.time("residents.roster") { refreshRoster(level, s, rt, now) } else if (now % 20L == 0L && rt.counting != null) com.rickygamer28.sanctuary.Perf.time("residents.rosterCount") { countSlice(level, s, rt, COUNT_SLICE) }
             return
         }
 
         if (players.isNotEmpty()) {
-            SanctuaryGenerator.tick(level, data, s)
+            com.rickygamer28.sanctuary.Perf.time("residents.generator") { SanctuaryGenerator.tick(level, data, s) }
             if (now % 100L == 0L) com.rickygamer28.sanctuary.Sanctuaries.ensureCenterCore(level, s)
         }
 
         // scenes run every tick so animations line up
-        Scenes.tick(level, s, rt, now)
+        com.rickygamer28.sanctuary.Perf.time("residents.scenes") { Scenes.tick(level, s, rt, now) }
 
         if ((now + (s.id.hashCode() and 15)) % 20L != 0L) return
         LoadGuard.building = SanctuaryGenerator.isGrowing(s)
         LoadGuard.tick(level.server, now)
 
         // (a big roster is counted a slice a second rather than all at once)
-        if (rt.counting != null && !rt.rosterDirty) countSlice(level, s, rt, COUNT_SLICE)
-        else if (rt.rosterDirty || now - rt.rosterAt > 200) refreshRoster(level, s, rt, now)
-        cleanUp(rt)
-        Gathering.tick(level, s, rt, now)
-        Growth.tick(level, s, rt, now)
-        Milestones.tick(level, s, rt, now)
-        Requests.tick(level, s, rt, now)
-        Families.hatcheryTick(level, s, now)
-        Rank.tick(level, s, rt, now)
-        if (players.isNotEmpty()) Migrations.tick(level, s, rt, now)
-        Visitors.tick(level, s, rt, now, players)
-        com.rickygamer28.sanctuary.compat.TrainerVisits.tick(level, s, now, players)
-        Guardian.tick(level, s, rt, now, players)
-        Dex.tick(s, rt, now)
-        NightEvents.tick(level, s, rt, now, players)
-        Digs.tick(level, s, rt, now, players)
-        Contests.tick(level, s, rt, now, players)
-        Activities.tick(level, s, rt, now, players)
-        Expeditions.tick(level, s, rt, now, players)
-        Bonds.tick(level, s, rt, now)
-        Evolving.tick(level, s, rt, now)
+        if (rt.counting != null && !rt.rosterDirty) com.rickygamer28.sanctuary.Perf.time("residents.rosterCount") { countSlice(level, s, rt, COUNT_SLICE) }
+        else if (rt.rosterDirty || now - rt.rosterAt > 200) com.rickygamer28.sanctuary.Perf.time("residents.roster") { refreshRoster(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.cleanUp") { cleanUp(rt) }
+        com.rickygamer28.sanctuary.Perf.time("residents.gathering") { Gathering.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.growth") { Growth.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.milestones") { Milestones.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.requests") { Requests.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.hatchery") { Families.hatcheryTick(level, s, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.rank") { Rank.tick(level, s, rt, now) }
+        if (players.isNotEmpty()) com.rickygamer28.sanctuary.Perf.time("residents.migrations") { Migrations.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.visitors") { Visitors.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.trainerVisits") { com.rickygamer28.sanctuary.compat.TrainerVisits.tick(level, s, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.guardian") { Guardian.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.dex") { Dex.tick(s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.nightEvents") { NightEvents.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.digs") { Digs.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.contests") { Contests.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.activities") { Activities.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.expeditions") { Expeditions.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.bonds") { Bonds.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.evolving") { Evolving.tick(level, s, rt, now) }
         if (players.isEmpty()) {
-            despawnAll(rt)
+            com.rickygamer28.sanctuary.Perf.time("residents.despawnAll") { despawnAll(rt) }
             Visitors.hideAll(s)
             rt.hadPlayers = false
-            AwayLife.tick(level, s, rt, now)
+            com.rickygamer28.sanctuary.Perf.time("residents.awayLife") { AwayLife.tick(level, s, rt, now) }
             return
         }
         if (!rt.hadPlayers) {
             rt.hadPlayers = true
             AwayLife.welcome(s, players)
         }
-        updateSpawns(level, s, rt, players, now)
-        Greeting.tick(level, s, rt, players, now)
-        Behaviour.tickSecond(level, s, rt, now)
-        MegaCompat.sweep(rt.live.values.map { it.entity }, now)
-        Families.tickSecond(level, s, rt, now)
+        com.rickygamer28.sanctuary.Perf.time("residents.spawns") { updateSpawns(level, s, rt, players, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.greeting") { Greeting.tick(level, s, rt, players, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.behaviour") { Behaviour.tickSecond(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.megas") { MegaCompat.sweep(rt.live.values.map { it.entity }, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.families") { Families.tickSecond(level, s, rt, now) }
     }
 
     private fun playersNear(level: ServerLevel, s: Sanctuary): List<ServerPlayer> {

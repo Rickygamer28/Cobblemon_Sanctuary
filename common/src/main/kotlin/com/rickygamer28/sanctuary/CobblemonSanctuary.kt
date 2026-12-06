@@ -74,21 +74,21 @@ object CobblemonSanctuary {
         com.rickygamer28.sanctuary.compat.Peaceful.tick(server)
         com.rickygamer28.sanctuary.life.Advancements.tick(server)
         // (forms the sanctuary gave end on time, and never follow a Pokémon into its trainer's party)
-        if (server.tickCount % 20 == 7) runCatching { com.rickygamer28.sanctuary.life.MegaCompat.serverSecond(server) }
-        if (server.tickCount % 20 == 13) runCatching { com.rickygamer28.sanctuary.life.PackUp.serverSecond(server) }
+        if (server.tickCount % 20 == 7) runCatching { Perf.time("megas.parties") { com.rickygamer28.sanctuary.life.MegaCompat.serverSecond(server) } }
+        if (server.tickCount % 20 == 13) runCatching { Perf.time("packUp") { com.rickygamer28.sanctuary.life.PackUp.serverSecond(server) } }
         // riders of residents get off by holding sneak (Cobblemon's own way off doesn't always reach a resident)
         runCatching { com.rickygamer28.sanctuary.life.Riding.tick(server) }
         // eruptions, meteors, auroras: what flies, flows and cools, a tick at a time
-        runCatching { com.rickygamer28.sanctuary.life.Spectacles.tick(server) }
+        runCatching { Perf.time("events") { com.rickygamer28.sanctuary.life.Spectacles.tick(server) } }
         // where each player's residents live, for Cobblemon Expeditions' board
-        if (server.tickCount % 100 == 0) com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server)
+        if (server.tickCount % 100 == 0) Perf.time("expeditions.homes") { com.rickygamer28.sanctuary.life.Expeditions.syncHomes(server) }
         val level = SanctuaryDimension.level(server) ?: return
         val data = SanctuaryData.get(server)
         if (data.sanctuaries.isEmpty()) return
         for (s in data.sanctuaries.values.toList()) {
             if (SelfTest.isTest(s)) continue
             try {
-                Residents.tick(level, data, s)
+                Perf.time("sanctuary (all)") { Residents.tick(level, data, s) }
             } catch (e: Exception) {
                 LOGGER.error("Sanctuary tick failed for ${s.id}", e)
             }
