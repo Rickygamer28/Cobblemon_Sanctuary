@@ -902,8 +902,24 @@ object Residents {
         runCatching { entity.brain.hasMemoryValue(CobblemonMemories.POKEMON_SLEEPING) && entity.brain.getMemory(CobblemonMemories.POKEMON_SLEEPING).orElse(false) }
             .getOrDefault(false)
 
-    fun surface(level: ServerLevel, x: Int, z: Int): BlockPos =
-        BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z)
+    fun surface(level: ServerLevel, x: Int, z: Int): BlockPos {
+        val p = BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z)
+        if (!stalk(level.getBlockState(p.below()))) return p
+        // the top of a bamboo or cactus stalk is no place to stand: the open ground nearest instead
+        for (r in 1..3) for (dx in -r..r) for (dz in -r..r) {
+            if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dz)) != r) continue
+            val q = BlockPos(x + dx, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + dx, z + dz), z + dz)
+            if (!stalk(level.getBlockState(q.below()))) return q
+        }
+        // (a thick grove: the ground at the stalk's foot)
+        var y = p.y
+        while (y > level.minBuildHeight && stalk(level.getBlockState(BlockPos(x, y - 1, z)))) y--
+        return BlockPos(x, y, z)
+    }
+
+    /** Bamboo or cactus: a stalk a Pokémon can end up standing on top of, but shouldn't. */
+    private fun stalk(st: net.minecraft.world.level.block.state.BlockState) =
+        st.`is`(net.minecraft.world.level.block.Blocks.BAMBOO) || st.`is`(net.minecraft.world.level.block.Blocks.CACTUS)
 
     /** Is the Pokémon one of the config's hidden species (a model that crashes the game)? */
     fun hidden(pokemon: com.cobblemon.mod.common.pokemon.Pokemon): Boolean = runCatching {
@@ -920,7 +936,10 @@ object Residents {
     private fun unstick(level: ServerLevel, r: LiveResident, now: Long) {
         val e = r.entity
         if (e.isRemoved || r.swimmer) { r.stuckSince = 0L; return }
-        val boxed = !level.noCollision(e, e.boundingBox.deflate(0.2))
+        // inside blocks, or perched on top of a bamboo or cactus stalk (a walker that isn't flying)
+        val perched = e.onGround() && !runCatching { e.pokemon.form.behaviour.moving.fly.canFly }.getOrDefault(false) &&
+            stalk(level.getBlockState(e.blockPosition().below()))
+        val boxed = perched || !level.noCollision(e, e.boundingBox.deflate(0.2))
         if (!boxed) { r.stuckSince = 0L; return }
         if (r.stuckSince == 0L) { r.stuckSince = now; return }
         if (now - r.stuckSince < 100L) return
