@@ -56,6 +56,10 @@ object SanctuaryConfig {
         .comment("When the server has time to spare, building may use up to this many milliseconds per tick (it drops back to generationMillis when the server gets busy). Set it to generationMillis to turn this off.")
         .defineInRange("generationMillisMax", 35, 1, 45)
 
+    val buildFasterWhenEmpty: ModConfigSpec.BooleanValue = builder
+        .comment("While no player is in the sanctuary dimension, building may also use the server's spare time beyond generationMillisMax (up to 45 ms a tick, never pushing a tick past 50 ms), since there's nobody there to see Pokémon move jumpily.")
+        .define("buildFasterWhenEmpty", true)
+
     val townPercent: ModConfigSpec.IntValue = builder
         .comment("Size of the town in the middle of the valley, as a percentage of its radius (the rest is habitats, meadows and routes). Reshape after changing it.")
         .defineInRange("townPercent", 14, 8, 40)

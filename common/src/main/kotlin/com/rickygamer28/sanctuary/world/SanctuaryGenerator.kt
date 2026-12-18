@@ -86,7 +86,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -128,12 +128,18 @@ object SanctuaryGenerator {
         // the change to players and loading chunks, which happens elsewhere in the tick. Keep the tick well under
         // its 50 ms so Pokémon keep moving smoothly; speed up while there's room, back off fast when it gets close.
         val tick = runCatching { level.server.currentSmoothedTickTime.toDouble() }.getOrDefault(0.0)
+        // nobody in the sanctuary: no one to see Pokémon move jumpily, so the builder may also take the server's spare
+        // time beyond generationMillisMax (up to 45 ms), but only while the whole tick stays under 50 ms: players
+        // elsewhere never lose any speed for it
+        val empty = runCatching { SanctuaryConfig.buildFasterWhenEmpty.get() && level.players().isEmpty() }.getOrDefault(false)
+        val cap = if (empty) maxOf(max, EMPTY_MAX) else max
         if (SanctuaryConfig.buildFast.get()) {
             // fast: use the full time; only ease off if the server gets badly behind (over ~70 ms a tick)
             budgetMs = when {
                 tick > 70 -> budgetMs * 0.85
+                budgetMs >= max && tick > 47 -> if (tick > 50) maxOf(max, budgetMs * 0.85) else budgetMs
                 else -> budgetMs * 1.1 + 0.5
-            }.coerceIn(2.0, max)
+            }.coerceIn(2.0, cap)
             return budgetMs.toLong().coerceAtLeast(2)
         }
         budgetMs = when {
@@ -144,6 +150,9 @@ object SanctuaryGenerator {
         }.coerceIn(2.0, max)
         return budgetMs.toLong().coerceAtLeast(2)
     }
+
+    /** The most the builder takes a tick while nobody is in the sanctuary. */
+    private const val EMPTY_MAX = 45.0
 
     /** The builder's time per tick right now (adjusted as the server gets busier or quieter). */
     private var budgetMs = 0.0
@@ -216,6 +225,10 @@ object SanctuaryGenerator {
         val all = c.toLong() + (clearCursors[s.id] ?: total(s)) + (natureCursors[s.id] ?: 0) + (extrasCursors[s.id] ?: 0)
         return (all * 100L / (4L * total(s).coerceAtLeast(1))).toInt().coerceAtMost(99)
     }
+
+    /** When the current building pass started (wall clock, ms), and the builder's own time in it (ms). */
+    private val passStart = HashMap<UUID, Long>()
+    private val passWork = HashMap<UUID, Double>()
 
     /** How fast the builder is getting through the valley: [cursor, time (ms), columns per second]. */
     private val pace = HashMap<UUID, DoubleArray>()
@@ -1044,6 +1057,8 @@ object SanctuaryGenerator {
             natureCursors[s.id] = 0
             extrasCursors[s.id] = 0
             deferred.remove(s.id)
+            passStart[s.id] = System.currentTimeMillis()
+            passWork[s.id] = 0.0
             missedUnloaded[s.id] = false
             if (s.unlockedChanged) { s.unlockedChanged = false; recheckMeadow += s.id }
         }
@@ -1242,6 +1257,7 @@ object SanctuaryGenerator {
         } finally {
             BiomeDresser.endHeights()
             usedMillis = usedMillis * 0.8 + (System.nanoTime() - started) / 1_000_000.0 * 0.2
+            passWork[s.id]?.let { passWork[s.id] = it + (System.nanoTime() - started) / 1_000_000.0 }
         }
         if (now % 20L == 0L) trackPace(s)
         if (i >= total && queue.isEmpty() && clearDone && (natureCursors[s.id] ?: 0) >= total && (extrasCursors[s.id] ?: 0) >= total) {
@@ -1251,6 +1267,12 @@ object SanctuaryGenerator {
             BiomeDresser.beginHeights(s)
             try { BiomeDresser.plantPending(level, s, all = true) } finally { BiomeDresser.endHeights() }
             pace.remove(s.id)
+            passStart.remove(s.id)?.let { t0 ->
+                val secs = (System.currentTimeMillis() - t0) / 1000.0
+                val work = (passWork.remove(s.id) ?: 0.0) / 1000.0
+                CobblemonSanctuary.LOGGER.info("Sanctuary: building pass finished in {} s ({} columns, {} s of building time)",
+                    String.format("%.1f", secs), total, String.format("%.1f", work))
+            }
             cursors.remove(s.id)
             deferred.remove(s.id)
             requested.remove(s.id)
