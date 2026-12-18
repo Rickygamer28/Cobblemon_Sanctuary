@@ -48,13 +48,6 @@ object ColumnOrder {
         for (i in dx.indices) reverse[(dx[i] + R) * side + (dz[i] + R)] = i
     }
 
-    /**
-     * The builder's cursor that puts every column within [r] blocks (a square of side 2r+1) of column [idx] behind
-     * it: the columns are in order of distance from the centre, and none of them is further out than idx's
-     * distance plus r·√2.
-     */
-    fun behindWithin(idx: Int, r: Int): Int = countWithin(kotlin.math.ceil(kotlin.math.sqrt(distSq[idx].toDouble()) + r * 1.4143).toInt())
-
     /** Number of columns within [radius]. */
     fun countWithin(radius: Int): Int {
         val target = radius * radius
@@ -1231,9 +1224,8 @@ object SanctuaryGenerator {
         }
         clearCursors[s.id] = w
         clearDone = w >= total
-        // ---- wave 2: the land, once the clearing has gone over the whole valley (run below, after the waves that
-        // follow it have had their turn this tick)
-        fun landRun() {
+        // ---- wave 2: the land, once the clearing has gone over the whole valley (each wave covers the whole
+        // valley before the next one starts: clear, then land, then nature, then the residents' spots)
         while (clearDone && budget > 0 && i < total) {
             scanned++
             if ((scanned and 31) == 0 && System.nanoTime() > deadline) break
@@ -1278,27 +1270,33 @@ object SanctuaryGenerator {
                 true -> build(idx)
             }
         }
+        // ---- the waves that follow the land: nature, then the residents' spots
+        val landDone = i >= total && queue.isEmpty()
+        // the habitats being rebuilt are done (every column touched once): a pass that starts over won't redo them
+        if (landDone && s.rebuildZones.isNotEmpty()) { s.rebuildZones.clear(); redone.remove(s.id) }
+        val waiting = queue.mapTo(HashSet()) { it.first }
+        /** The land of column [idx] is final (built, or passed and nothing left to do there). */
+        fun landFinal(idx: Int) = landDone || s.dressed.get(idx) || (idx < i && idx !in waiting)
+        /** All columns within [r] of [idx] pass [ok]. */
+        fun around(idx: Int, r: Int, ok: (Int) -> Boolean): Boolean {
+            val ox = ColumnOrder.dx[idx]
+            val oz = ColumnOrder.dz[idx]
+            for (dx in -r..r) for (dz in -r..r) {
+                val n = ColumnOrder.indexOf(ox + dx, oz + dz)
+                if (n < 0 || n >= total) continue
+                if (!ok(n)) return false
+            }
+            return true
         }
-        // ---- the waves that follow the land: nature, then the residents' spots. Each trails the one before it,
-        // working only where everything within its reach is done by the one before (the land within 12 blocks for
-        // nature, nature within 8 for the spots): the same rule as when each waited for the whole valley, but the
-        // trees and spots come in a little way behind the land instead of in sweeps of their own afterwards. They go
-        // first in the tick, with at most half its time (the land gets the rest, and all of it once they've caught up).
-        val span = deadline - started
-        val landWas = i
-        val landDoneBefore = landWas >= total && queue.isEmpty()
-        // (the land isn't final under a column still waiting for its chunk: nothing near the first of those goes ahead)
-        val firstWaiting = if (queue.isEmpty()) Int.MAX_VALUE else queue.minOf { it.first }
-        val landReach = minOf(landWas, firstWaiting)
-        /** Runs one wave over the next columns it may work on, until [until] (nanoTime). Returns its new cursor. */
-        fun wave(start: Int, wavePhase: BiomeDresser.Phase, done: java.util.BitSet, mayGo: (Int) -> Boolean, until: Long): Int {
+        /** Runs one wave over the next columns it may work on. Returns its new cursor. */
+        fun wave(start: Int, wavePhase: BiomeDresser.Phase, done: java.util.BitSet, before: (Int) -> Boolean, beforeAll: Boolean, gap: Int): Int {
             var c = start
             var n = 0
             while (c < total) {
-                if ((++n and 15) == 0 && System.nanoTime() > until) break
+                if ((++n and 15) == 0 && System.nanoTime() > deadline) break
                 if (done.get(c)) { c++; continue }
                 // wait until everything around has had the wave before
-                if (!mayGo(c)) break
+                if (!beforeAll && !around(c, gap, before)) break
                 val ox = ColumnOrder.dx[c]
                 val oz = ColumnOrder.dz[c]
                 val x = s.center.x + ox
@@ -1323,20 +1321,12 @@ object SanctuaryGenerator {
             }
             return c
         }
-        // ---- wave 3: nature, behind the land; wave 4: the residents' spots, behind nature
-        val j = if (!clearDone) (natureCursors[s.id] ?: 0) else wave(natureCursors[s.id] ?: 0, BiomeDresser.Phase.NATURE, s.decorated,
-            { c -> landDoneBefore || minOf(ColumnOrder.behindWithin(c, 12), total) <= landReach },
-            if (landDoneBefore) deadline else started + span * 35 / 100)
+        // ---- wave 3: nature, once the land is done everywhere; wave 4: the residents' spots, once nature is
+        val j = if (landDone) wave(natureCursors[s.id] ?: 0, BiomeDresser.Phase.NATURE, s.decorated, ::landFinal, true, 9) else (natureCursors[s.id] ?: 0)
         natureCursors[s.id] = j
-        val natureDone = landDoneBefore && j >= total
-        val k = if (!clearDone) (extrasCursors[s.id] ?: 0) else wave(extrasCursors[s.id] ?: 0, BiomeDresser.Phase.EXTRAS, s.furnished,
-            { c -> natureDone || minOf(ColumnOrder.behindWithin(c, 8), total) <= j },
-            if (natureDone) deadline else started + span * 50 / 100)
+        val natureDone = landDone && j >= total
+        val k = if (natureDone) wave(extrasCursors[s.id] ?: 0, BiomeDresser.Phase.EXTRAS, s.furnished, { idx -> s.decorated.get(idx) || idx < j }, true, 7) else (extrasCursors[s.id] ?: 0)
         extrasCursors[s.id] = k
-        landRun()
-        val landDone = i >= total && queue.isEmpty()
-        // the habitats being rebuilt are done (every column touched once): a pass that starts over won't redo them
-        if (landDone && s.rebuildZones.isNotEmpty()) { s.rebuildZones.clear(); redone.remove(s.id) }
         } finally {
             BiomeDresser.endHeights()
             usedMillis = usedMillis * 0.8 + (System.nanoTime() - started) / 1_000_000.0 * 0.2
