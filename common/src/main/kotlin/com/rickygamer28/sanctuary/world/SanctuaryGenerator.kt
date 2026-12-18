@@ -1270,7 +1270,8 @@ object SanctuaryGenerator {
             passStart.remove(s.id)?.let { t0 ->
                 val secs = (System.currentTimeMillis() - t0) / 1000.0
                 val work = (passWork.remove(s.id) ?: 0.0) / 1000.0
-                CobblemonSanctuary.LOGGER.info("Sanctuary: building pass finished in {} s ({} columns, {} s of building time)",
+                // (only passes that built something: a quick check over a finished valley says nothing)
+                if (work >= 1.0) CobblemonSanctuary.LOGGER.info("Sanctuary: building pass finished in {} s ({} columns, {} s of building time)",
                     String.format("%.1f", secs), total, String.format("%.1f", work))
             }
             cursors.remove(s.id)
