@@ -48,6 +48,13 @@ object ColumnOrder {
         for (i in dx.indices) reverse[(dx[i] + R) * side + (dz[i] + R)] = i
     }
 
+    /**
+     * The builder's cursor that puts every column within [r] blocks (a square of side 2r+1) of column [idx] behind
+     * it: the columns are in order of distance from the centre, and none of them is further out than idx's
+     * distance plus r·√2.
+     */
+    fun behindWithin(idx: Int, r: Int): Int = countWithin(kotlin.math.ceil(kotlin.math.sqrt(distSq[idx].toDouble()) + r * 1.4143).toInt())
+
     /** Number of columns within [radius]. */
     fun countWithin(radius: Int): Int {
         val target = radius * radius
@@ -86,7 +93,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); toCheck.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -253,6 +260,56 @@ object SanctuaryGenerator {
 
     private val repairCursor = HashMap<UUID, Int>()
     private val repaired = HashMap<UUID, Int>()
+
+    /**
+     * The columns the builder has worked on since the last finished leftover check. After a building pass only
+     * they (and the chunks around them) are checked again, not the whole valley: a pass that redid a pond no longer
+     * means walking ~150 000 columns. The whole valley is still checked after every server start, a Reshape or a
+     * new layout, and at most every [FULL_CHECK_MS] while building goes on (a safety net for anything else).
+     */
+    private val toCheck = HashMap<UUID, java.util.BitSet>()
+    /** The current check covers the whole valley. */
+    private val checkFull = HashMap<UUID, Boolean>()
+    /** The current (partial) check's columns, in building order. */
+    private val checkList = HashMap<UUID, IntArray>()
+    /** When the whole valley was last checked (wall clock, ms). */
+    private val lastFullCheck = HashMap<UUID, Long>()
+    private const val FULL_CHECK_MS = 30L * 60 * 1000
+
+    /** The builder worked on column [idx]: it's looked at by the next leftover check. */
+    private fun touched(s: Sanctuary, idx: Int) = toCheck.getOrPut(s.id) { java.util.BitSet() }.set(idx)
+
+    /**
+     * The columns a partial check goes over: those in every chunk the builder worked in, and the chunks around
+     * them (trees, water and the checks' own look at the neighbours reach over), in building order. Null when
+     * that's most of the valley anyway: then it's all checked.
+     */
+    private fun focusList(s: Sanctuary, total: Int): IntArray? {
+        val t = toCheck[s.id] ?: return IntArray(0)
+        val chunks = HashSet<Long>()
+        var c = t.nextSetBit(0)
+        while (c >= 0) {
+            chunks.add(net.minecraft.world.level.ChunkPos.asLong((s.center.x + ColumnOrder.dx[c]) shr 4, (s.center.z + ColumnOrder.dz[c]) shr 4))
+            c = t.nextSetBit(c + 1)
+        }
+        val grown = HashSet<Long>()
+        for (k in chunks) {
+            val cx = net.minecraft.world.level.ChunkPos.getX(k)
+            val cz = net.minecraft.world.level.ChunkPos.getZ(k)
+            for (ox in -1..1) for (oz in -1..1) grown.add(net.minecraft.world.level.ChunkPos.asLong(cx + ox, cz + oz))
+        }
+        if (grown.size.toLong() * 256 > total / 2) return null
+        val out = ArrayList<Int>(grown.size * 256)
+        for (k in grown) {
+            val bx = net.minecraft.world.level.ChunkPos.getX(k) shl 4
+            val bz = net.minecraft.world.level.ChunkPos.getZ(k) shl 4
+            for (x in bx until bx + 16) for (z in bz until bz + 16) {
+                val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+                if (idx in 0 until total) out += idx
+            }
+        }
+        return out.toIntArray().also { it.sort() }
+    }
     private val repairMissed = HashSet<UUID>()
     private val repairAgainAt = HashMap<UUID, Long>()
 
@@ -311,7 +368,13 @@ object SanctuaryGenerator {
         if (n > 0) { Trace.rebuild("caves changed"); s.generationDirty = true }
     }
 
-    fun scheduleCheck(id: UUID) { repairCursor[id] = 0; repaired[id] = 0; heldLeaves.remove(id) }
+    fun scheduleCheck(id: UUID, full: Boolean = true) {
+        repairCursor[id] = 0; repaired[id] = 0; heldLeaves.remove(id)
+        // (a whole-valley check still to do stays one; a long while since the last one: this is one)
+        val due = System.currentTimeMillis() - (lastFullCheck[id] ?: 0L) > FULL_CHECK_MS
+        checkFull[id] = full || due || checkFull[id] == true
+        checkList.remove(id)
+    }
 
     /**
      * Safety net: walks over the finished valley and cuts down any column that stands far above where the terrain
@@ -322,22 +385,28 @@ object SanctuaryGenerator {
         var i = repairCursor[s.id] ?: return false
         val ring = ZoneLayout.ring()
         val total = ColumnOrder.countWithin(s.size.radius - 2)
+        // the whole valley, or only where the builder worked since the last check (and the chunks around)
+        val list: IntArray? = if (checkFull[s.id] != false) null else checkList[s.id] ?: focusList(s, total).also {
+            if (it == null) checkFull[s.id] = true else checkList[s.id] = it
+        }
+        val end = list?.size ?: total
         val started = System.nanoTime()
         val deadline = started + buildMillis(level) * 1_000_000L
         var scanned = 0
         var found = repaired[s.id] ?: 0
         val now = level.gameTime
-        prefetch(level, s, i, total, now)
+        if (list == null) prefetch(level, s, i, total, now)
         BiomeDresser.beginHeights(s)
         try {
-        while (i < total) {
+        while (i < end) {
             if ((++scanned and 31) == 0 && System.nanoTime() > deadline) break
-            val idx = i++
+            val at = i++
+            val idx = list?.get(at) ?: at
             if (!s.dressed.get(idx)) continue
             val x = s.center.x + ColumnOrder.dx[idx]
             val z = s.center.z + ColumnOrder.dz[idx]
             when (ready(level, s, idx, x, z, now)) {
-                false -> { i = idx; break }
+                false -> { i = at; break }
                 null -> { repairMissed += s.id; continue }
                 true -> {}
             }
@@ -458,11 +527,17 @@ object SanctuaryGenerator {
             usedMillis = usedMillis * 0.8 + (System.nanoTime() - started) / 1_000_000.0 * 0.2
         }
         repaired[s.id] = found
-        if (i >= total) {
+        if (i >= end) {
             repairCursor.remove(s.id)
+            checkList.remove(s.id)
             grounded.remove(s.id)
-            // parts of the valley weren't loaded: look again later, while someone is there to load them
-            if (repairMissed.remove(s.id)) repairAgainAt[s.id] = level.gameTime + 2400L else repairAgainAt.remove(s.id)
+            // parts of the valley weren't loaded: look again later, while someone is there to load them (the same
+            // columns: what's to check is kept)
+            if (repairMissed.remove(s.id)) repairAgainAt[s.id] = level.gameTime + 2400L else {
+                repairAgainAt.remove(s.id)
+                toCheck.remove(s.id)
+                if (checkFull.remove(s.id) != false) lastFullCheck[s.id] = System.currentTimeMillis()
+            }
             if (found > 0) CobblemonSanctuary.LOGGER.info("Sanctuary: repaired {} columns", found)
             return false
         }
@@ -1036,7 +1111,7 @@ object SanctuaryGenerator {
             // what the Valley Heart adds to the habitats: once the valley is built and checked
             if (now % 40L == 35L) com.rickygamer28.sanctuary.Perf.time("habitatUpgrades") { HabitatUpgrades.tick(level, s) }
             repairAgainAt[s.id]?.let { at ->
-                if (now >= at && level.players().isNotEmpty()) { repairAgainAt.remove(s.id); scheduleCheck(s.id) }
+                if (now >= at && level.players().isNotEmpty()) { repairAgainAt.remove(s.id); scheduleCheck(s.id, full = checkFull[s.id] != false) }
             }
             if (now % 40L == 0L) com.rickygamer28.sanctuary.Perf.time("landmarks") { Landmarks.tick(level, s) }
             if (now % 40L == 20L) com.rickygamer28.sanctuary.Perf.time("dens.upgrade") { Dens.upgrade(level, s) }
@@ -1049,9 +1124,11 @@ object SanctuaryGenerator {
             s.generationDirty = false
             // habitats to be built again: the Valley Heart's pieces in them come down first, while their ground is there
             if (s.rebuildZones.isNotEmpty()) HabitatUpgrades.takeDownIn(level, s, s.rebuildZones.filter { !it.startsWith("circle:") && !it.startsWith("pocket:") }.toSet())
-            // after every building pass: check for leftovers, loose plants, and add dens to new ground
+            // after every building pass: check for leftovers, loose plants, and add dens to new ground (where it
+            // worked; the whole valley after a server start, a Reshape or a new layout)
+            val full = s.needsCheck
             s.needsCheck = false
-            scheduleCheck(s.id)
+            scheduleCheck(s.id, full)
             cursors[s.id] = 0
             clearCursors[s.id] = 0
             natureCursors[s.id] = 0
@@ -1098,6 +1175,7 @@ object SanctuaryGenerator {
                 CobblemonSanctuary.LOGGER.warn("Couldn't build column $x,$z", e)
                 true
             }
+            touched(s, idx)
             if (ok) {
                 s.dressed.set(idx)
                 if (asleep) s.meadow.set(idx) else s.meadow.clear(idx)
@@ -1147,13 +1225,15 @@ object SanctuaryGenerator {
                 }
                 BiomeDresser.wipeColumn(level, s, x, z)
                 s.wipe.clear(w)
+                touched(s, w)
                 w++
             }
         }
         clearCursors[s.id] = w
         clearDone = w >= total
-        // ---- wave 2: the land, once the clearing has gone over the whole valley (each wave covers the whole
-        // valley before the next one starts: clear, then land, then nature, then the residents' spots)
+        // ---- wave 2: the land, once the clearing has gone over the whole valley (run below, after the waves that
+        // follow it have had their turn this tick)
+        fun landRun() {
         while (clearDone && budget > 0 && i < total) {
             scanned++
             if ((scanned and 31) == 0 && System.nanoTime() > deadline) break
@@ -1198,33 +1278,27 @@ object SanctuaryGenerator {
                 true -> build(idx)
             }
         }
-        // ---- the waves that follow the land: nature, then the residents' spots
-        val landDone = i >= total && queue.isEmpty()
-        // the habitats being rebuilt are done (every column touched once): a pass that starts over won't redo them
-        if (landDone && s.rebuildZones.isNotEmpty()) { s.rebuildZones.clear(); redone.remove(s.id) }
-        val waiting = queue.mapTo(HashSet()) { it.first }
-        /** The land of column [idx] is final (built, or passed and nothing left to do there). */
-        fun landFinal(idx: Int) = landDone || s.dressed.get(idx) || (idx < i && idx !in waiting)
-        /** All columns within [r] of [idx] pass [ok]. */
-        fun around(idx: Int, r: Int, ok: (Int) -> Boolean): Boolean {
-            val ox = ColumnOrder.dx[idx]
-            val oz = ColumnOrder.dz[idx]
-            for (dx in -r..r) for (dz in -r..r) {
-                val n = ColumnOrder.indexOf(ox + dx, oz + dz)
-                if (n < 0 || n >= total) continue
-                if (!ok(n)) return false
-            }
-            return true
         }
-        /** Runs one wave over the next columns it may work on. Returns its new cursor. */
-        fun wave(start: Int, wavePhase: BiomeDresser.Phase, done: java.util.BitSet, before: (Int) -> Boolean, beforeAll: Boolean, gap: Int): Int {
+        // ---- the waves that follow the land: nature, then the residents' spots. Each trails the one before it,
+        // working only where everything within its reach is done by the one before (the land within 12 blocks for
+        // nature, nature within 8 for the spots): the same rule as when each waited for the whole valley, but the
+        // trees and spots come in a little way behind the land instead of in sweeps of their own afterwards. They go
+        // first in the tick, with at most half its time (the land gets the rest, and all of it once they've caught up).
+        val span = deadline - started
+        val landWas = i
+        val landDoneBefore = landWas >= total && queue.isEmpty()
+        // (the land isn't final under a column still waiting for its chunk: nothing near the first of those goes ahead)
+        val firstWaiting = if (queue.isEmpty()) Int.MAX_VALUE else queue.minOf { it.first }
+        val landReach = minOf(landWas, firstWaiting)
+        /** Runs one wave over the next columns it may work on, until [until] (nanoTime). Returns its new cursor. */
+        fun wave(start: Int, wavePhase: BiomeDresser.Phase, done: java.util.BitSet, mayGo: (Int) -> Boolean, until: Long): Int {
             var c = start
             var n = 0
             while (c < total) {
-                if ((++n and 15) == 0 && System.nanoTime() > deadline) break
+                if ((++n and 15) == 0 && System.nanoTime() > until) break
                 if (done.get(c)) { c++; continue }
                 // wait until everything around has had the wave before
-                if (!beforeAll && !around(c, gap, before)) break
+                if (!mayGo(c)) break
                 val ox = ColumnOrder.dx[c]
                 val oz = ColumnOrder.dz[c]
                 val x = s.center.x + ox
@@ -1243,17 +1317,26 @@ object SanctuaryGenerator {
                 } catch (e: Exception) {
                     CobblemonSanctuary.LOGGER.warn("Couldn't decorate column $x,$z", e)
                 }
+                touched(s, c)
                 done.set(c)
                 c++
             }
             return c
         }
-        // ---- wave 3: nature, once the land is done everywhere; wave 4: the residents' spots, once nature is
-        val j = if (landDone) wave(natureCursors[s.id] ?: 0, BiomeDresser.Phase.NATURE, s.decorated, ::landFinal, true, 9) else (natureCursors[s.id] ?: 0)
+        // ---- wave 3: nature, behind the land; wave 4: the residents' spots, behind nature
+        val j = if (!clearDone) (natureCursors[s.id] ?: 0) else wave(natureCursors[s.id] ?: 0, BiomeDresser.Phase.NATURE, s.decorated,
+            { c -> landDoneBefore || minOf(ColumnOrder.behindWithin(c, 12), total) <= landReach },
+            if (landDoneBefore) deadline else started + span * 35 / 100)
         natureCursors[s.id] = j
-        val natureDone = landDone && j >= total
-        val k = if (natureDone) wave(extrasCursors[s.id] ?: 0, BiomeDresser.Phase.EXTRAS, s.furnished, { idx -> s.decorated.get(idx) || idx < j }, true, 7) else (extrasCursors[s.id] ?: 0)
+        val natureDone = landDoneBefore && j >= total
+        val k = if (!clearDone) (extrasCursors[s.id] ?: 0) else wave(extrasCursors[s.id] ?: 0, BiomeDresser.Phase.EXTRAS, s.furnished,
+            { c -> natureDone || minOf(ColumnOrder.behindWithin(c, 8), total) <= j },
+            if (natureDone) deadline else started + span * 50 / 100)
         extrasCursors[s.id] = k
+        landRun()
+        val landDone = i >= total && queue.isEmpty()
+        // the habitats being rebuilt are done (every column touched once): a pass that starts over won't redo them
+        if (landDone && s.rebuildZones.isNotEmpty()) { s.rebuildZones.clear(); redone.remove(s.id) }
         } finally {
             BiomeDresser.endHeights()
             usedMillis = usedMillis * 0.8 + (System.nanoTime() - started) / 1_000_000.0 * 0.2
