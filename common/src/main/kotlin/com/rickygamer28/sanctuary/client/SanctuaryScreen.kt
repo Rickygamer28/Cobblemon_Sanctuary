@@ -56,6 +56,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
     private class Mon(
         val id: UUID, val species: ResourceLocation, val aspects: Set<String>, val name: String, val level: Int,
         val home: String, val out: Boolean, val mine: Boolean, val shiny: Boolean, val trainer: String, val types: List<String>,
+        val kept: Boolean = false,
     )
 
     private class Parent(val name: String, val species: ResourceLocation?, val aspects: Set<String>)
@@ -186,7 +187,8 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 val m = list.getCompound(i)
                 val sp = ResourceLocation.tryParse(m.getString("sp")) ?: return@mapNotNull null
                 Mon(m.getUUID("u"), sp, strings(m.getList("as", Tag.TAG_STRING.toInt())).toSet(), text(m.getString("n")), m.getInt("l"),
-                    m.getString("h"), m.getBoolean("o"), m.getBoolean("m"), m.getBoolean("sh"), m.getString("tr"), strings(m.getList("t", Tag.TAG_STRING.toInt())))
+                    m.getString("h"), m.getBoolean("o"), m.getBoolean("m"), m.getBoolean("sh"), m.getString("tr"), strings(m.getList("t", Tag.TAG_STRING.toInt())),
+                    m.getBoolean("k"))
             }
             monsFrom = tag.getInt("monsFrom")
             monsTotal = tag.getInt("monsTotal")
@@ -1212,13 +1214,14 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             g.drawCenteredString(font, "Lv.${m.level}", cx + cardW / 2, cy + 49, DIM)
             if (m.out) box(g, cx + cardW - 8, cy + 5, 4, 4, GOOD)
             if (m.shiny) text(g, "★", cx + 4, cy + 4, GOLD)
+            if (m.kept) text(g, "PC", cx + cardW - 4 - font.width("PC"), cy + 4, DIM)
             if (hover) {
                 tooltip = listOf(
                     Component.literal(m.name).withColor(TEXT),
                     Component.literal("Lv.${m.level} · " + m.types.joinToString("/") { typeLabel(it) }).withColor(SUB),
                     Component.literal("Home: ${zoneName(m.home)}").withColor(opaque(color(m.home))),
                     Component.literal("Trainer: ${m.trainer}").withColor(SUB),
-                    Component.literal(if (m.out) "Out in the valley" else "Resting somewhere").withColor(if (m.out) GOOD else DIM),
+                    Component.literal(if (m.kept) "Kept in the PC (hidden from the valley)" else if (m.out) "Out in the valley" else "Resting somewhere").withColor(if (m.out) GOOD else DIM),
                 )
                 val id = m.id
                 hit(cx, cy, cardW, cardH) { openResident(id) }
@@ -1334,6 +1337,16 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             // home chooser
             val homes = d.getList("homes", Tag.TAG_STRING.toInt()).let { l -> (0 until l.size).map { l.getString(it) } }
             val hy = ay + 25
+            // keep it in the PC (hidden from the valley) or let it out again
+            val kept = d.getBoolean("kept")
+            val keepLabel = if (kept) "Show in valley" else "Hide from valley"
+            val kw = font.width(keepLabel) + 16
+            val kx = x + w - kw
+            val guardian = d.getBoolean("guardian")
+            button(g, kx, hy + 1, kw, 18, keepLabel, if (kept) GOOD else 0xFF8A93A0.toInt(), mx, my, enabled = kept || !guardian,
+                why = "The valley's guardian always stays out", filled = kept) { send("act", "keep", id, page = "resident") }
+            if (over(mx, my, kx, hy + 1, kw, 18) && (kept || !guardian)) tooltip = listOf(Component.literal(
+                if (kept) "Let it come out into the valley again" else "Keep it in the PC: it stays a resident, but won't come out into the valley"))
             text(g, "Home:", x, hy + 6, SUB)
             var hx = x + font.width("Home:") + 6
             val current = d.getString("h")
@@ -1347,7 +1360,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 g.drawCenteredString(font, label, hx + cw2 / 2, hy + 6, 0xFFFFFFFF.toInt())
                 hx += cw2 + 6
                 val pick = "Choose home…  (${homes.size} options)"
-                button(g, hx, hy + 1, min(font.width(pick) + 16, x + w - hx), 18, pick, ACCENT, mx, my, filled = false) {
+                button(g, hx, hy + 1, min(font.width(pick) + 16, kx - 6 - hx), 18, pick, ACCENT, mx, my, filled = false) {
                     homeFor = id
                     homeForName = d.getString("n").ifEmpty { "this Pokémon" }
                     homeForOptions = homes
@@ -1367,7 +1380,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val home = d.getString("h")
         row("Home", zoneName(home), opaque(color(home)))
         row("Trainer", d.getString("tr"))
-        row("Status", if (d.getBoolean("o")) "Out in the valley" else "Resting somewhere", if (d.getBoolean("o")) GOOD else DIM)
+        row("Status", if (d.getBoolean("kept")) "Kept in the PC (hidden from the valley)" else if (d.getBoolean("o")) "Out in the valley" else "Resting somewhere", if (d.getBoolean("o")) GOOD else DIM)
         val pers = d.getString("pers")
         row("Nature", Component.translatable(d.getString("nature")).string + if (pers.isNotEmpty()) " · $pers" else "")
         if (pers.isNotEmpty() && over(mx, my, x, ly - 12, w, 12)) tooltip = listOf(Component.literal(pers), Component.literal(d.getString("persB")).withStyle(net.minecraft.ChatFormatting.GRAY))

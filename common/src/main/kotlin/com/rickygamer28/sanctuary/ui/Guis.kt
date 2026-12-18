@@ -123,6 +123,7 @@ object SanctuaryGuis {
                     it.putBoolean("o", rt.live.containsKey(pk.uuid))
                     it.putBoolean("m", pk.getOwnerUUID() == player.uuid)
                     it.putBoolean("sh", pk.shiny)
+                    if (s.residents[pk.uuid]?.kept == true) it.putBoolean("k", true)
                     it.putString("tr", r.e.ownerName)
                     it.put("t", ListTag().also { l -> r.types.forEach { x -> l.add(StringTag.valueOf(x)) } })
                 })
@@ -432,6 +433,8 @@ object SanctuaryGuis {
                 if (opts.isNotEmpty()) t.put("evos", ListTag().also { l -> opts.forEach { l.add(it) } })
             }
             t.putBoolean("stay", s.residents[id]?.noEvolve == true)
+            t.putBoolean("kept", s.residents[id]?.kept == true)
+            t.putBoolean("guardian", s.guardian == id)
             s.residents[id]?.ribbons?.takeIf { it > 0 }?.let { t.putInt("ribbons", it) }
             s.residents[id]?.expeditions?.takeIf { it > 0 }?.let { t.putInt("trips", it) }
         }

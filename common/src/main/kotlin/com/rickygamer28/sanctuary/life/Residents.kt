@@ -569,6 +569,8 @@ object Residents {
         val byZone = HashMap<String, MutableList<Cand>>()
         val zoneDist = HashMap<String, Double>()
         for (e in rt.roster) {
+            // (kept in the PC by its trainer: it doesn't take a place out)
+            if (s.residents[e.pokemon.uuid]?.kept == true) continue
             // fainted ones come out too: the sanctuary heals them when they appear
             val home = TypeLogic.homeZone(e.pokemon, s.residents[e.pokemon.uuid], ring, s)
             if (home != null && home !in s.unlocked) continue
@@ -645,6 +647,8 @@ object Residents {
         if (pokemon.tetheringId != null || pokemon.entity != null) return null
         // (species whose models crash the game stay in the PC)
         if (hidden(pokemon)) return null
+        // (its trainer keeps it in the PC)
+        if (kept(s, pokemon)) return null
         val ring = ZoneLayout.ring(s)
         val home = TypeLogic.homeZone(pokemon, s.residents[pokemon.uuid], ring, s)
         val swimmer = TypeLogic.waterOnly(pokemon)
@@ -920,6 +924,9 @@ object Residents {
     /** Bamboo or cactus: a stalk a Pokémon can end up standing on top of, but shouldn't. */
     private fun stalk(st: net.minecraft.world.level.block.state.BlockState) =
         st.`is`(net.minecraft.world.level.block.Blocks.BAMBOO) || st.`is`(net.minecraft.world.level.block.Blocks.CACTUS)
+
+    /** Its trainer chose to keep it in the PC: it doesn't come out into the valley. */
+    fun kept(s: Sanctuary, pokemon: com.cobblemon.mod.common.pokemon.Pokemon): Boolean = s.residents[pokemon.uuid]?.kept == true
 
     /** Is the Pokémon one of the config's hidden species (a model that crashes the game)? */
     fun hidden(pokemon: com.cobblemon.mod.common.pokemon.Pokemon): Boolean = runCatching {

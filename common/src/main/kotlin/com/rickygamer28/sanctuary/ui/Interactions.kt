@@ -125,6 +125,16 @@ object Interactions {
                 if (!owner) return say(player, "Only its trainer can decide that.", net.minecraft.ChatFormatting.RED)
                 com.rickygamer28.sanctuary.life.Evolving.byHand(f.level, f.s, pokemon, player, action, arg?.toIntOrNull() ?: -1)?.let { say(player, it, net.minecraft.ChatFormatting.RED) }
             }
+            "keep" -> {
+                if (!owner) return say(player, "Only its trainer can decide that.", net.minecraft.ChatFormatting.RED)
+                if (!data.kept && f.s.guardian == pokemon.uuid) return say(player, "$name is the valley's guardian: it always stays out.", net.minecraft.ChatFormatting.RED)
+                data.kept = !data.kept
+                if (data.kept) {
+                    live?.let { Residents.despawn(Residents.runtime(f.s), it) }
+                    f.s.requests.removeIf { it.pokemon == pokemon.uuid }
+                    say(player, "$name will stay in the PC and won't come out into the valley.", net.minecraft.ChatFormatting.GREEN)
+                } else say(player, "$name can come out into the valley again.", net.minecraft.ChatFormatting.GREEN)
+            }
             "stay" -> {
                 if (!owner) return say(player, "Only its trainer can decide that.", net.minecraft.ChatFormatting.RED)
                 data.noEvolve = !data.noEvolve
@@ -162,7 +172,7 @@ object Interactions {
                 if (here == null || here.id != f.s.id) return say(player, "You need to be inside the sanctuary.", net.minecraft.ChatFormatting.RED)
                 val rt = Residents.runtime(f.s)
                 val target = live ?: f.entry?.let { Residents.spawn(f.level, f.s, rt, it, Residents.surface(f.level, player.blockX + 2, player.blockZ + 2)) }
-                    ?: return say(player, "$name can't come right now.", net.minecraft.ChatFormatting.RED)
+                    ?: return say(player, if (Residents.kept(f.s, pokemon)) "$name is kept in the PC: choose \"Show in valley\" to let it out." else "$name can't come right now.", net.minecraft.ChatFormatting.RED)
                 val zone = ZoneLayout.locate(f.s, player.blockX, player.blockZ)?.zone
                 target.visitZone = zone
                 target.visitUntil = now + 20L * 90

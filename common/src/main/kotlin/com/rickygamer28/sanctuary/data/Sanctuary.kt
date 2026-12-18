@@ -57,6 +57,8 @@ class ResidentData(
     var ribbons: Int = 0,
     /** Its trainer asked it not to evolve in the sanctuary. */
     var noEvolve: Boolean = false,
+    /** Its trainer chose to keep it in the PC: it lives here, but doesn't come out into the valley. */
+    var kept: Boolean = false,
     /** Expeditions it has come back from (Cobblemon Expeditions). */
     var expeditions: Int = 0,
     /** The mark its trainer chose for it ("-": none), kept for alphas: Cobblemon puts their own mark back on load. */
@@ -74,6 +76,7 @@ class ResidentData(
         if (helped > 0) t.putInt("Helped", helped)
         if (ribbons > 0) t.putInt("Ribbons", ribbons)
         if (noEvolve) t.putBoolean("NoEvolve", true)
+        if (kept) t.putBoolean("Kept", true)
         if (expeditions > 0) t.putInt("Expeditions", expeditions)
         mark?.let { t.putString("Mark", it) }
     }
@@ -91,6 +94,7 @@ class ResidentData(
             helped = t.getInt("Helped"),
             ribbons = t.getInt("Ribbons"),
             noEvolve = t.getBoolean("NoEvolve"),
+            kept = t.getBoolean("Kept"),
             expeditions = t.getInt("Expeditions"),
             mark = if (t.contains("Mark")) t.getString("Mark") else null,
         )

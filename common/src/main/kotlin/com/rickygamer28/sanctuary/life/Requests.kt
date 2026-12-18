@@ -174,7 +174,7 @@ object Requests {
         val live = rt.live.values.filter { !it.leaving && it.pokemonId !in asking }
         val pk: Pokemon = (if (live.isNotEmpty() && random.nextDouble() < 0.75) live[random.nextInt(live.size)].pokemon
             else rt.roster.filter { it.pokemon.uuid !in asking }.randomOrNull()?.pokemon) ?: return null
-        if (Residents.hidden(pk)) return null
+        if (Residents.hidden(pk) || Residents.kept(s, pk)) return null
         val ring = ZoneLayout.ring(s)
         val home = runCatching { TypeLogic.homeZone(pk, s.residents[pk.uuid], ring, s) }.getOrNull() ?: ZoneLayout.HUB
         val name = pk.getDisplayName(false).string
