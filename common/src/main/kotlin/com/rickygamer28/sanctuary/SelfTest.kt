@@ -970,7 +970,8 @@ object SelfTest {
         log(com.rickygamer28.sanctuary.world.HabitatUpgrades.check(level, s) { name, x, y, z, note -> find(name).add(s, x, y, z, note) })
         // dens: their way in must be open
         // places a player could never get out of (they can't break blocks here)
-        for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, what)
+        for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$what; " +
+            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z))
         var dens = 0
         for (d in Dens.all(s)) {
             dens++

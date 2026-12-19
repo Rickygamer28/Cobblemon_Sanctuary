@@ -16,7 +16,7 @@ import java.util.UUID
  * Worked out once per habitat from the land's own shape (the same every time), and kept until the layout changes.
  */
 object Escapes {
-    private class Lift(val key: Long, val minX: Int, val minZ: Int, val w: Int, val d: Int, val up: ByteArray)
+    private class Lift(val key: Long, val minX: Int, val minZ: Int, val w: Int, val d: Int, val up: ByteArray, val why: Array<String>, val h: IntArray, val e: IntArray)
 
     private val cache = HashMap<UUID, HashMap<String, Lift>>()
 
@@ -79,6 +79,24 @@ object Escapes {
         return out
     }
 
+    /** For the self-test: what the pit filling makes of column (x, z). */
+    fun explain(s: Sanctuary, x: Int, z: Int, ring: List<String>): String {
+        val out = ArrayList<String>()
+        for (zone in ZONES) {
+            val hb = s.habitats[zone] ?: continue
+            if (zone !in s.unlocked) continue
+            val reach = reach(hb)
+            if (x < hb.x - reach || x > hb.x + reach || z < hb.z - reach || z > hb.z + reach) continue
+            lift(s, hb.x, hb.z, 0, ring)
+            val l = cache[s.id]?.get(zone) ?: continue
+            val k = (x - l.minX) * l.d + (z - l.minZ)
+            out += "$zone up=${l.up[k]} ground ${l.h[k]}" + (if (l.why[k].isNotEmpty()) " (${l.why[k]})" else if (l.e[k] == Int.MAX_VALUE) " (never reached)" else " (way out from ${l.e[k]})")
+        }
+        busy = true
+        val raw = try { BiomeDresser.targetHeight(s, x, z, ring) } finally { busy = false }
+        return "pits: raw $raw, " + (if (out.isEmpty()) "in no mountain's area" else out.joinToString("; "))
+    }
+
     private fun reach(hb: ZoneLayout.Habitat) = (maxOf(hb.radial, hb.along) + 14).toInt()
 
     private fun build(s: Sanctuary, zone: String, ring: List<String>, key: Long): Lift {
@@ -94,6 +112,7 @@ object Escapes {
         // and the edges of the part looked at). The land of the habitats around takes part as it is: the border
         // between two mountains can be a cliff too.
         val seed = BooleanArray(n)
+        val why = Array(n) { "" }
         busy = true
         try {
             val rim = s.size.radius - 8
@@ -103,12 +122,18 @@ object Escapes {
                 val k = i * d + j
                 val dx = x - s.center.x
                 val dz = z - s.center.z
-                if (dx * dx + dz * dz > rim * rim) { seed[k] = true; continue }
+                if (dx * dx + dz * dz > rim * rim) { seed[k] = true; why[k] = "by the wall"; continue }
                 val hit = ZoneLayout.locate(s, x, z, ring)
-                if (hit == null || hit.zone !in s.unlocked) { seed[k] = true; continue }
+                if (hit == null || hit.zone !in s.unlocked) { seed[k] = true; why[k] = "asleep or off the map"; continue }
                 h[k] = BiomeDresser.targetHeight(s, x, z, ring)
-                if (i == 0 || j == 0 || i == w - 1 || j == d - 1 ||
-                    h[k] <= BiomeDresser.WATER_Y + 1 || Caves.apron(s, x, z, only = null) > 0.0 || Caves.at(s, x, z)?.mouth == true) seed[k] = true
+                why[k] = when {
+                    i == 0 || j == 0 || i == w - 1 || j == d - 1 -> "edge"
+                    h[k] <= BiomeDresser.WATER_Y + 1 -> "water"
+                    Caves.apron(s, x, z, only = null) > 0.0 -> "cave apron"
+                    Caves.at(s, x, z)?.mouth == true -> "cave mouth"
+                    else -> ""
+                }
+                if (why[k].isNotEmpty()) seed[k] = true
             }
         } finally {
             busy = false
@@ -157,7 +182,7 @@ object Escapes {
             if (lift > 0) { up[k] = lift.coerceAtMost(120).toByte(); filled++ }
         }
         if (filled > 0) com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.debug("Sanctuary: {} columns of closed pits in the {} habitat raised to have a way out", filled, zone)
-        return Lift(key, minX, minZ, w, d, up)
+        return Lift(key, minX, minZ, w, d, up, why, h, e)
     }
 
     private val STEPS = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
