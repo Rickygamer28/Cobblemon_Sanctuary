@@ -810,6 +810,32 @@ object SelfTest {
         return out.sortedByDescending { it.second }.map { it.first to it.third }
     }
 
+    /**
+     * The way out the land's shape has from (x, z), checked against what's built: the first step where the built
+     * ground isn't where it should be, or something stands in the way.
+     */
+    private fun wayOut(level: ServerLevel, s: Sanctuary, x: Int, z: Int): String {
+        val way = com.rickygamer28.sanctuary.world.Escapes.way(s, x, z, ZoneLayout.ring())
+        if (way.size < 2) return "no planned way"
+        fun ground(px: Int, pz: Int) = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz)
+        fun name(p: BlockPos) = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).block).path
+        for ((i, step) in way.withIndex()) {
+            val (px, pz, target) = step
+            val g = ground(px, pz)
+            val p = BlockPos(px, g, pz)
+            val what = buildList {
+                if (g - 1 != target) add("built at ${g - 1}, planned $target")
+                for (dy in 0..1) if (!level.getBlockState(p.above(dy)).getCollisionShape(level, p.above(dy)).isEmpty) add("${name(p.above(dy))} at ${g + dy}")
+                if (Landmarks.near(s, px, pz)) add("landmark")
+                if (Dens.covers(s, px, pz)) add("den")
+                if (com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, px, pz)) add("valley heart piece")
+                if (Caves.at(s, px, pz) != null) add("cave")
+            }
+            if (what.isNotEmpty()) return "planned way out (${way.size} steps): step $i at (${px - s.center.x}, ${pz - s.center.z}): ${what.joinToString(", ")}"
+        }
+        return "planned way out (${way.size} steps) is all there"
+    }
+
     private class Finding(val name: String) {
         var count = 0
         val samples = ArrayList<String>()
@@ -979,7 +1005,8 @@ object SelfTest {
         // dens: their way in must be open
         // places a player could never get out of (they can't break blocks here)
         for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$what; " +
-            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z))
+            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z) +
+            "; " + wayOut(level, s, at.x, at.z))
         var dens = 0
         for (d in Dens.all(s)) {
             dens++

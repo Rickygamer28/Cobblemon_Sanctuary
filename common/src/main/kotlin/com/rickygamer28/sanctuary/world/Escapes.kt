@@ -16,7 +16,7 @@ import java.util.UUID
  * Worked out once per habitat from the land's own shape (the same every time), and kept until the layout changes.
  */
 object Escapes {
-    private class Lift(val key: Long, val minX: Int, val minZ: Int, val w: Int, val d: Int, val up: ByteArray, val why: Array<String>, val h: IntArray, val e: IntArray)
+    private class Lift(val key: Long, val minX: Int, val minZ: Int, val w: Int, val d: Int, val up: ByteArray, val why: Array<String>, val h: IntArray, val e: IntArray, val from: IntArray)
 
     private val cache = HashMap<UUID, HashMap<String, Lift>>()
 
@@ -97,6 +97,26 @@ object Escapes {
         return "pits: raw $raw, " + (if (out.isEmpty()) "in no mountain's area" else out.joinToString("; "))
     }
 
+    /** For the self-test: the way out of column (x, z) the land's shape has, step by step (x, z, height). */
+    fun way(s: Sanctuary, x: Int, z: Int, ring: List<String>): List<Triple<Int, Int, Int>> {
+        for (zone in ZONES) {
+            val hb = s.habitats[zone] ?: continue
+            if (zone !in s.unlocked) continue
+            val reach = reach(hb)
+            if (x < hb.x - reach || x > hb.x + reach || z < hb.z - reach || z > hb.z + reach) continue
+            lift(s, hb.x, hb.z, 0, ring)
+            val l = cache[s.id]?.get(zone) ?: continue
+            var k = (x - l.minX) * l.d + (z - l.minZ)
+            val out = ArrayList<Triple<Int, Int, Int>>()
+            while (k >= 0 && out.size < 80) {
+                out += Triple(l.minX + k / l.d, l.minZ + k % l.d, l.h[k])
+                k = l.from[k]
+            }
+            return out
+        }
+        return emptyList()
+    }
+
     private fun reach(hb: ZoneLayout.Habitat) = (maxOf(hb.radial, hb.along) + 14).toInt()
 
     private fun build(s: Sanctuary, zone: String, ring: List<String>, key: Long): Lift {
@@ -141,6 +161,8 @@ object Escapes {
         // from the ways out inwards: the lowest each spot can be and still step up to a neighbour that has a way out
         // (a block at a time; dropping is always fine)
         val e = IntArray(n) { Int.MAX_VALUE }
+        // (where each one's way out goes next: for the self-test)
+        val from = IntArray(n) { -1 }
         val queue = java.util.PriorityQueue<Long>()
         fun push(k: Int, v: Int) { e[k] = v; queue.add((v.toLong() + (1L shl 30) shl 32) or k.toLong()) }
         for (k in 0 until n) if (seed[k] && h[k] != 0) push(k, h[k])
@@ -171,7 +193,7 @@ object Escapes {
                 val m = ni * d + nj
                 if (seed[m]) continue
                 val c = maxOf(h[m], v - 1)
-                if (c < e[m]) push(m, c)
+                if (c < e[m]) { from[m] = k; push(m, c) }
             }
         }
         val up = ByteArray(n)
@@ -182,7 +204,7 @@ object Escapes {
             if (lift > 0) { up[k] = lift.coerceAtMost(120).toByte(); filled++ }
         }
         if (filled > 0) com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.debug("Sanctuary: {} columns of closed pits in the {} habitat raised to have a way out", filled, zone)
-        return Lift(key, minX, minZ, w, d, up, why, h, e)
+        return Lift(key, minX, minZ, w, d, up, why, h, e, from)
     }
 
     private val STEPS = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
