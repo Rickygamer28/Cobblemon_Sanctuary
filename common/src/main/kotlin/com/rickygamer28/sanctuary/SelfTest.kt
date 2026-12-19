@@ -663,7 +663,10 @@ object SelfTest {
             val x = cx + dx
             val z = cz + dz
             val i = col(dx, dz)
-            val h = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+            var h = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+            // (on top of what one bumps into but the height map leaves out: carpets, lily pads, gem clusters…)
+            var k = 0
+            while (k++ < 3 && solid(x, h, z)) h++
             if (!lava(x, h - 1, z)) stand[0][i] = h
             val c = Caves.at(s, x, z) ?: continue
             var y = minOf(c.ceil - 1, h - 2)
@@ -751,10 +754,12 @@ object SelfTest {
                         }
                     }
                 }
-                if (size > 0 && first != null) out += first to size
+                // (not right by the edge of the part looked at: a step past it is out of sight)
+                if (size > 0 && first != null && (first.x - cx) * (first.x - cx) + (first.z - cz) * (first.z - cz) < (r - 4) * (r - 4)) out += first to size
             }
         }
-        return out
+        // (the biggest places first)
+        return out.sortedByDescending { it.second }
     }
 
     private class Finding(val name: String) {
