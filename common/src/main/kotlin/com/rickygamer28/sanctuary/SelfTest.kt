@@ -647,8 +647,9 @@ object SelfTest {
         fun col(dx: Int, dz: Int) = (dx + r) * side + (dz + r)
         fun inside(dx: Int, dz: Int) = dx >= -r && dx <= r && dz >= -r && dz <= r && dx * dx + dz * dz <= r * r
         val none = Int.MIN_VALUE
-        // where one stands: on the land, and on a cave's floor under it (when that isn't the land itself)
-        val stand = arrayOf(IntArray(n) { none }, IntArray(n) { none })
+        // where one stands: on top (a tree's crown counts), on the ground under the leaves, and on a cave's floor
+        val L = 3
+        val stand = Array(L) { IntArray(n) { none } }
         val pos = BlockPos.MutableBlockPos()
         fun lava(x: Int, y: Int, z: Int) = level.getFluidState(pos.set(x, y, z)).`is`(net.minecraft.tags.FluidTags.LAVA)
         fun solid(x: Int, y: Int, z: Int): Boolean {
@@ -669,12 +670,18 @@ object SelfTest {
             while (k++ < 3 && solid(x, h, z)) h++
             // (room to stand: two blocks)
             if (!lava(x, h - 1, z) && !solid(x, h + 1, z)) stand[0][i] = h
+            // (the ground under a tree's leaves: one walks there, under them)
+            var g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
+            k = 0
+            while (k++ < 3 && solid(x, g, z)) g++
+            if (g < h && !solid(x, g, z) && !solid(x, g + 1, z) && !lava(x, g - 1, z) && !lava(x, g, z)) stand[1][i] = g
             val c = Caves.at(s, x, z) ?: continue
-            var y = minOf(c.ceil - 1, h - 2)
+            val low = if (stand[1][i] != none) stand[1][i] else h
+            var y = minOf(c.ceil - 1, low - 2)
             if (y < c.floor || solid(x, y, z)) continue
             while (y > c.floor - 6 && !solid(x, y - 1, z) && !lava(x, y - 1, z)) y--
             if (lava(x, y - 1, z) || !solid(x, y - 1, z)) continue
-            if (y < h && !solid(x, y + 1, z)) stand[1][i] = y
+            if (y < low && !solid(x, y + 1, z)) stand[2][i] = y
         }
         /** Can one go from standing at [ya] in column (ax, az) to standing at [yb] in the column beside it (bx, bz)? */
         fun move(ax: Int, az: Int, ya: Int, bx: Int, bz: Int, yb: Int): Boolean {
@@ -689,13 +696,14 @@ object SelfTest {
             return true
         }
         // from the town outwards, backwards: every spot from which the town can be reached
-        val reached = arrayOf(java.util.BitSet(n), java.util.BitSet(n))
+        val reached = Array(L) { java.util.BitSet(n) }
         val queue = ArrayDeque<Int>()
         for (dx in -10..10) for (dz in -10..10) {
             if (!inside(dx, dz) || dx * dx + dz * dz > 100) continue
             val i = col(dx, dz)
             if (stand[0][i] == none) continue
-            reached[0].set(i); queue.addLast(i * 2)
+            reached[0].set(i); queue.addLast(i * L)
+            if (stand[1][i] != none) { reached[1].set(i); queue.addLast(i * L + 1) }
         }
         val steps = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         /** Over the column between, to the one past it: no higher, with room all the way for the jump. */
@@ -707,8 +715,8 @@ object SelfTest {
         }
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
-            val bi = node / 2
-            val bl = node % 2
+            val bi = node / L
+            val bl = node % L
             val bdx = bi / side - r
             val bdz = bi % side - r
             val yb = stand[bl][bi]
@@ -717,36 +725,36 @@ object SelfTest {
                 val adz = bdz + oz
                 if (!inside(adx, adz)) continue
                 val ai = col(adx, adz)
-                for (al in 0..1) {
+                for (al in 0 until L) {
                     val ya = stand[al][ai]
                     if (ya == none || reached[al].get(ai)) continue
                     if (!move(cx + adx, cz + adz, ya, cx + bdx, cz + bdz, yb)) continue
                     reached[al].set(ai)
-                    queue.addLast(ai * 2 + al)
+                    queue.addLast(ai * L + al)
                 }
                 // and from two columns away, jumping the one between
                 val jdx = bdx + ox * 2
                 val jdz = bdz + oz * 2
                 if (!inside(jdx, jdz)) continue
                 val ji = col(jdx, jdz)
-                for (jl in 0..1) {
+                for (jl in 0 until L) {
                     val ya = stand[jl][ji]
                     if (ya == none || reached[jl].get(ji)) continue
                     if (!leap(cx + jdx, cz + jdz, ya, cx + adx, cz + adz, cx + bdx, cz + bdz, yb)) continue
                     reached[jl].set(ji)
-                    queue.addLast(ji * 2 + jl)
+                    queue.addLast(ji * L + jl)
                 }
             }
         }
         // the spots left, grouped into the places they make up (the Valley Heart's pieces, landmarks, dens and the
         // route's decorations aren't counted: built things, with their own insides)
         val out = ArrayList<Triple<BlockPos, Int, String>>()
-        val seen = java.util.BitSet(n)
+        val seen = java.util.BitSet(n * L)
         for (dx in -r..r) for (dz in -r..r) {
             if (!inside(dx, dz)) continue
             val i0 = col(dx, dz)
-            for (l0 in 0..1) {
-                if (stand[l0][i0] == none || reached[l0].get(i0) || seen.get(i0 * 2 + l0)) continue
+            for (l0 in 0 until L) {
+                if (stand[l0][i0] == none || reached[l0].get(i0) || seen.get(i0 * L + l0)) continue
                 var size = 0
                 var first: BlockPos? = null
                 var caveCols = 0
@@ -756,11 +764,11 @@ object SelfTest {
                 var climbAt = ""
                 var onApron = false
                 val q = ArrayDeque<Int>()
-                q.addLast(i0 * 2 + l0); seen.set(i0 * 2 + l0)
+                q.addLast(i0 * L + l0); seen.set(i0 * L + l0)
                 while (q.isNotEmpty()) {
                     val node = q.removeFirst()
-                    val i = node / 2
-                    val l = node % 2
+                    val i = node / L
+                    val l = node % L
                     val ddx = i / side - r
                     val ddz = i % side - r
                     val x = cx + ddx
@@ -768,14 +776,14 @@ object SelfTest {
                     if (!(Landmarks.near(s, x, z) || Dens.covers(s, x, z) || com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, x, z))) {
                         size++
                         if (first == null) first = BlockPos(x, stand[l][i], z)
-                        if (l == 1) caveCols++
+                        if (l == 2) caveCols++
                         minX = minOf(minX, ddx); maxX = maxOf(maxX, ddx); minZ = minOf(minZ, ddz); maxZ = maxOf(maxZ, ddz)
                         if (Caves.apron(s, x, z, only = null) > 0.5) onApron = true
                     }
                     for ((ox, oz) in steps) {
                         if (!inside(ddx + ox, ddz + oz)) continue
                         val j = col(ddx + ox, ddz + oz)
-                        for (lj in 0..1) {
+                        for (lj in 0 until L) {
                             if (stand[lj][j] == none || !reached[lj].get(j)) continue
                             val up = stand[lj][j] - stand[l][i]
                             if (up < climb) { climb = up; climbAt = "(${ddx + ox}, ${stand[lj][j]}, ${ddz + oz})" }
@@ -784,11 +792,11 @@ object SelfTest {
                     for (ox in -1..1) for (oz in -1..1) {
                         if (!inside(ddx + ox, ddz + oz)) continue
                         val j = col(ddx + ox, ddz + oz)
-                        for (lj in 0..1) {
-                            if (stand[lj][j] == none || reached[lj].get(j) || seen.get(j * 2 + lj)) continue
+                        for (lj in 0 until L) {
+                            if (stand[lj][j] == none || reached[lj].get(j) || seen.get(j * L + lj)) continue
                             // (the same place: beside it, and near it in height)
                             if (kotlin.math.abs(stand[lj][j] - stand[l][i]) > 4) continue
-                            seen.set(j * 2 + lj); q.addLast(j * 2 + lj)
+                            seen.set(j * L + lj); q.addLast(j * L + lj)
                         }
                     }
                 }
