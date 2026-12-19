@@ -924,7 +924,7 @@ object BiomeDresser {
     fun endHeights() { hcOn = false }
 
     fun targetHeight(s: Sanctuary, x: Int, z: Int, ring: List<String>): Int {
-        if (!hcOn || s.id != hcFor) return computeHeight(s, x, z, ring)
+        if (!hcOn || s.id != hcFor || Escapes.busy) return computeHeight(s, x, z, ring)
         val pos = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
         val slot = ((pos * -0x61c8864680b583ebL) ushr (64 - HC_BITS)).toInt()
         if (hcStamp[slot] == stamp && hcPos[slot] == pos) return hcVal[slot]
@@ -950,7 +950,8 @@ object BiomeDresser {
             if (v < h) Caves.at(s, x, z)?.let { c -> v = if (c.mouth) h else max(v, min(h, c.ceil + 4)) }
         }
         // a river: its bed, and its banks cut down to it (a route keeps its height up to the water, for its bridge)
-        return Rivers.shape(s, x, z, v, r != null && r.dist < 3.5)
+        // (and the bottom of a pit in the mountains with no way out raised until there is one)
+        return Escapes.lift(s, x, z, Rivers.shape(s, x, z, v, r != null && r.dist < 3.5), ring)
     }
 
     /** How far either side of a route the ground is eased towards its grade. */
@@ -1441,8 +1442,13 @@ object BiomeDresser {
         }
     }
 
-    /** Can a lava pool go in the floor of this cave column without flowing anywhere? */
+    /**
+     * Can a lava pool go in the floor of this cave column without flowing anywhere, and without cutting anywhere off?
+     * Only right against the cave's wall: there's never floor behind a pool, so nobody is ever left with lava as
+     * the only way out (players can't break blocks here).
+     */
     private fun lavaSafe(level: ServerLevel, s: Sanctuary, x: Int, z: Int, spot: Caves.Spot, ring: List<String>): Boolean {
+        if (Direction.Plane.HORIZONTAL.none { d -> Caves.at(s, x + d.stepX, z + d.stepZ) == null }) return false
         val y = spot.floor - 1
         for (d in Direction.Plane.HORIZONTAL) {
             val nx = x + d.stepX

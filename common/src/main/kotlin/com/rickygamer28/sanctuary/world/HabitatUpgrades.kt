@@ -2995,8 +2995,9 @@ object HabitatUpgrades {
                 // little rods of light along the hedge (candles and lanterns can't stand on leaves)
                 if (b.state(p.below()).`is`(BlockTags.LEAVES)) b.put(p, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.UP), optional = true)
             }
-            val arch = BlockPos(f.x(-3, 0), ground[-3 to 0]!! + 2, f.z(-3, 0))
-            if (b.state(arch.above()).`is`(BlockTags.LEAVES)) b.put(arch, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.DOWN), optional = true)
+            // (on top of the arch: hanging under it, it would block the way in at head height)
+            val arch = BlockPos(f.x(-3, 0), ground[-3 to 0]!! + 4, f.z(-3, 0))
+            if (b.state(arch.below()).`is`(BlockTags.LEAVES)) b.put(arch, bs(Blocks.END_ROD).setValue(BlockStateProperties.FACING, Direction.UP), optional = true)
             return b.plan.isNotEmpty() && b.ok
         }
         for (c in ring) {

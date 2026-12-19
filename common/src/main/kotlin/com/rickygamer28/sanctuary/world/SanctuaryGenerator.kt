@@ -86,7 +86,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); toCheck.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); Escapes.forget(id); toCheck.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -1077,26 +1077,39 @@ object SanctuaryGenerator {
                 run { Trace.rebuild("routes round the cave mouths"); s.generationDirty = true }
                 return
             }
-            // made when the volcano's crater was a pit nobody could climb out of: the crater is built again, once
-            if (s.craterStyle < 2) {
-                s.craterStyle = 2
-                val peak = BiomeDresser.peakOf(s, "fire")
-                var n = 0
-                if (peak != null && "fire" in s.unlocked) {
-                    val r = 13
-                    for (dx in -r..r) for (dz in -r..r) {
-                        if (dx * dx + dz * dz > r * r) continue
-                        val x = peak.first.toInt() + dx
-                        val z = peak.second.toInt() + dz
-                        val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
-                        if (idx < 0 || !s.dressed.get(idx)) continue
-                        if (Landmarks.near(s, x, z)) continue
-                        s.dressed.clear(idx)
-                        s.wipe.set(idx)
-                        n++
+            // made before every spot had a way out (players can't break blocks here): the volcano's crater (a pit),
+            // closed pits in the mountains and the magma chamber's floor (lava pools cutting parts of it off) are
+            // built again, once
+            if (s.escapeStyle < 2) {
+                s.escapeStyle = 2
+                val cols = HashSet<Long>()
+                fun add(x: Int, z: Int) { cols += (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL) }
+                if ("fire" in s.unlocked) {
+                    BiomeDresser.peakOf(s, "fire")?.let { peak ->
+                        val r = 13
+                        for (dx in -r..r) for (dz in -r..r) if (dx * dx + dz * dz <= r * r) add(peak.first.toInt() + dx, peak.second.toInt() + dz)
+                    }
+                    s.habitats["fire"]?.let { hb ->
+                        val reach = (maxOf(hb.radial, hb.along) + 14).toInt()
+                        for (x in hb.x - reach..hb.x + reach) for (z in hb.z - reach..hb.z + reach) {
+                            val c = Caves.at(s, x, z) ?: continue
+                            if (c.zone == "fire" && !c.link && !c.mouth && c.centre > 0.55) add(x, z)
+                        }
                     }
                 }
-                if (n > 0) { run { Trace.rebuild("crater you can walk out of"); s.generationDirty = true }; return }
+                for (k in Escapes.raised(s, ZoneLayout.ring())) cols += k
+                var n = 0
+                for (k in cols) {
+                    val x = (k shr 32).toInt()
+                    val z = k.toInt()
+                    val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+                    if (idx < 0 || !s.dressed.get(idx)) continue
+                    if (Landmarks.near(s, x, z)) continue
+                    s.dressed.clear(idx)
+                    s.wipe.set(idx)
+                    n++
+                }
+                if (n > 0) { run { Trace.rebuild("a way out of everywhere"); s.generationDirty = true }; return }
             }
             // made before the rivers ran through more habitats: the old courses and the new are built again, once
             if (s.riverStyle < 7 && !com.rickygamer28.sanctuary.SelfTest.riversOff && !com.rickygamer28.sanctuary.SelfTest.holdRivers) {

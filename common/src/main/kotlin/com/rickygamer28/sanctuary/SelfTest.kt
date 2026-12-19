@@ -98,7 +98,7 @@ object SelfTest {
                 // (the older rivers first, then the update to the newer ones)
                 sanctuary.riverStyle = 1
                 // (and its volcano's crater from before it could be walked out of: built again once)
-                sanctuary.craterStyle = 1
+                sanctuary.escapeStyle = 1
                 holdRivers = true
                 stage = 6
                 stageStart = now
