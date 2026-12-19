@@ -638,7 +638,7 @@ object SelfTest {
      * (or a ladder or vines), dropping any height, through doors and gates, and never through lava. Each place that
      * has none comes back once: a spot in it, and how many columns it covers.
      */
-    private fun trapped(level: ServerLevel, s: Sanctuary): List<Pair<BlockPos, Int>> {
+    private fun trapped(level: ServerLevel, s: Sanctuary): List<Pair<BlockPos, String>> {
         val r = s.size.radius - 3
         val side = 2 * r + 1
         val cx = s.center.x
@@ -667,13 +667,14 @@ object SelfTest {
             // (on top of what one bumps into but the height map leaves out: carpets, lily pads, gem clusters…)
             var k = 0
             while (k++ < 3 && solid(x, h, z)) h++
-            if (!lava(x, h - 1, z)) stand[0][i] = h
+            // (room to stand: two blocks)
+            if (!lava(x, h - 1, z) && !solid(x, h + 1, z)) stand[0][i] = h
             val c = Caves.at(s, x, z) ?: continue
             var y = minOf(c.ceil - 1, h - 2)
             if (y < c.floor || solid(x, y, z)) continue
             while (y > c.floor - 6 && !solid(x, y - 1, z) && !lava(x, y - 1, z)) y--
             if (lava(x, y - 1, z) || !solid(x, y - 1, z)) continue
-            if (y < h) stand[1][i] = y
+            if (y < h && !solid(x, y + 1, z)) stand[1][i] = y
         }
         /** Can one go from standing at [ya] in column (ax, az) to standing at [yb] in the column beside it (bx, bz)? */
         fun move(ax: Int, az: Int, ya: Int, bx: Int, bz: Int, yb: Int): Boolean {
@@ -697,6 +698,13 @@ object SelfTest {
             reached[0].set(i); queue.addLast(i * 2)
         }
         val steps = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+        /** Over the column between, to the one past it: no higher, with room all the way for the jump. */
+        fun leap(ax: Int, az: Int, ya: Int, mx: Int, mz: Int, bx: Int, bz: Int, yb: Int): Boolean {
+            if (yb > ya) return false
+            for (y in ya..ya + 2) if (solid(ax, y, az) || solid(mx, y, mz) || lava(mx, y, mz)) return false
+            for (y in yb..ya + 2) if (solid(bx, y, bz) || lava(bx, y, bz)) return false
+            return true
+        }
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             val bi = node / 2
@@ -716,11 +724,23 @@ object SelfTest {
                     reached[al].set(ai)
                     queue.addLast(ai * 2 + al)
                 }
+                // and from two columns away, jumping the one between
+                val jdx = bdx + ox * 2
+                val jdz = bdz + oz * 2
+                if (!inside(jdx, jdz)) continue
+                val ji = col(jdx, jdz)
+                for (jl in 0..1) {
+                    val ya = stand[jl][ji]
+                    if (ya == none || reached[jl].get(ji)) continue
+                    if (!leap(cx + jdx, cz + jdz, ya, cx + adx, cz + adz, cx + bdx, cz + bdz, yb)) continue
+                    reached[jl].set(ji)
+                    queue.addLast(ji * 2 + jl)
+                }
             }
         }
         // the spots left, grouped into the places they make up (the Valley Heart's pieces, landmarks, dens and the
         // route's decorations aren't counted: built things, with their own insides)
-        val out = ArrayList<Pair<BlockPos, Int>>()
+        val out = ArrayList<Triple<BlockPos, Int, String>>()
         val seen = java.util.BitSet(n)
         for (dx in -r..r) for (dz in -r..r) {
             if (!inside(dx, dz)) continue
@@ -729,6 +749,12 @@ object SelfTest {
                 if (stand[l0][i0] == none || reached[l0].get(i0) || seen.get(i0 * 2 + l0)) continue
                 var size = 0
                 var first: BlockPos? = null
+                var caveCols = 0
+                var minX = Int.MAX_VALUE; var maxX = Int.MIN_VALUE; var minZ = Int.MAX_VALUE; var maxZ = Int.MIN_VALUE
+                // the smallest climb out: onto a spot from which the town can be reached
+                var climb = Int.MAX_VALUE
+                var climbAt = ""
+                var onApron = false
                 val q = ArrayDeque<Int>()
                 q.addLast(i0 * 2 + l0); seen.set(i0 * 2 + l0)
                 while (q.isNotEmpty()) {
@@ -742,6 +768,18 @@ object SelfTest {
                     if (!(Landmarks.near(s, x, z) || Dens.covers(s, x, z) || com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, x, z))) {
                         size++
                         if (first == null) first = BlockPos(x, stand[l][i], z)
+                        if (l == 1) caveCols++
+                        minX = minOf(minX, ddx); maxX = maxOf(maxX, ddx); minZ = minOf(minZ, ddz); maxZ = maxOf(maxZ, ddz)
+                        if (Caves.apron(s, x, z, only = null) > 0.5) onApron = true
+                    }
+                    for ((ox, oz) in steps) {
+                        if (!inside(ddx + ox, ddz + oz)) continue
+                        val j = col(ddx + ox, ddz + oz)
+                        for (lj in 0..1) {
+                            if (stand[lj][j] == none || !reached[lj].get(j)) continue
+                            val up = stand[lj][j] - stand[l][i]
+                            if (up < climb) { climb = up; climbAt = "(${ddx + ox}, ${stand[lj][j]}, ${ddz + oz})" }
+                        }
                     }
                     for (ox in -1..1) for (oz in -1..1) {
                         if (!inside(ddx + ox, ddz + oz)) continue
@@ -755,11 +793,13 @@ object SelfTest {
                     }
                 }
                 // (not right by the edge of the part looked at: a step past it is out of sight)
-                if (size > 0 && first != null && (first.x - cx) * (first.x - cx) + (first.z - cz) * (first.z - cz) < (r - 4) * (r - 4)) out += first to size
+                if (size > 0 && first != null && (first.x - cx) * (first.x - cx) + (first.z - cz) * (first.z - cz) < (r - 4) * (r - 4))
+                    out += Triple(first, size, "$size columns${if (caveCols > 0) " ($caveCols in a cave)" else ""}, ${maxX - minX + 1}x${maxZ - minZ + 1}" +
+                        (if (climb == Int.MAX_VALUE) ", no way out beside it" else ", way out: a climb of $climb to $climbAt") + (if (onApron) ", at a cave mouth" else ""))
             }
         }
         // (the biggest places first)
-        return out.sortedByDescending { it.second }
+        return out.sortedByDescending { it.second }.map { it.first to it.third }
     }
 
     private class Finding(val name: String) {
@@ -930,7 +970,7 @@ object SelfTest {
         log(com.rickygamer28.sanctuary.world.HabitatUpgrades.check(level, s) { name, x, y, z, note -> find(name).add(s, x, y, z, note) })
         // dens: their way in must be open
         // places a player could never get out of (they can't break blocks here)
-        for ((at, size) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$size columns")
+        for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, what)
         var dens = 0
         for (d in Dens.all(s)) {
             dens++
