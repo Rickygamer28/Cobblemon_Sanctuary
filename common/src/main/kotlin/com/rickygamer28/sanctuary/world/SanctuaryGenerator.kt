@@ -273,6 +273,17 @@ object SanctuaryGenerator {
     private fun touched(s: Sanctuary, idx: Int) = toCheck.getOrPut(s.id) { java.util.BitSet() }.set(idx)
 
     /**
+     * Something besides the builder changed the ground at (x, z) (a Valley Heart piece taken down, its old blocks
+     * put back): the column is looked at by the next leftover check too, and one is done soon.
+     */
+    fun touchedAt(s: Sanctuary, x: Int, z: Int) {
+        val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+        if (idx < 0) return
+        touched(s, idx)
+        if (!repairCursor.containsKey(s.id) && !cursors.containsKey(s.id)) scheduleCheck(s.id, full = false)
+    }
+
+    /**
      * The columns a partial check goes over: those in every chunk the builder worked in, and the chunks around
      * them (trees, water and the checks' own look at the neighbours reach over), in building order. Null when
      * that's most of the valley anyway: then it's all checked.

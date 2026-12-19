@@ -738,6 +738,11 @@ object HabitatUpgrades {
 
     /** Takes a piece away: its blocks that are still there go (water first), and what they replaced comes back. */
     private fun takeDown(level: ServerLevel, s: Sanctuary, key: String, p: Piece) {
+        // (the ground where it stood is looked at again by the leftover check: holes it leaves are filled)
+        run {
+            val cols = HashSet<Long>()
+            for (b in p.blocks) { val q = BlockPos.of(b); if (cols.add((q.x.toLong() shl 32) or (q.z.toLong() and 0xFFFFFFFFL))) SanctuaryGenerator.touchedAt(s, q.x, q.z) }
+        }
         val idx = p.blocks.indices.sortedWith(compareBy<Int>({ if (p.placed[it] == WATER_ID || p.placed[it] == "minecraft:lava") 0 else 1 }, { -BlockPos.of(p.blocks[it]).y }))
         for (i in idx) {
             val q = BlockPos.of(p.blocks[i])
