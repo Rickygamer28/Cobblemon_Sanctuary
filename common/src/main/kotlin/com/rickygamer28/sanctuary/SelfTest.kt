@@ -746,6 +746,72 @@ object SelfTest {
                 }
             }
         }
+        // where one can get to from the town: only the spots one can get to and not back from are traps (a pocket
+        // nobody can get into, say under low branches, is none)
+        val got = Array(L) { java.util.BitSet(n) }
+        run {
+            val q = ArrayDeque<Int>()
+            for (dx in -10..10) for (dz in -10..10) {
+                if (!inside(dx, dz) || dx * dx + dz * dz > 100) continue
+                val i = col(dx, dz)
+                for (l in 0 until L) if (stand[l][i] != none) { got[l].set(i); q.addLast(i * L + l) }
+            }
+            while (q.isNotEmpty()) {
+                val node = q.removeFirst()
+                val ai = node / L
+                val ya = stand[node % L][ai]
+                val adx = ai / side - r
+                val adz = ai % side - r
+                for ((ox, oz) in steps) {
+                    val bdx = adx + ox
+                    val bdz = adz + oz
+                    if (!inside(bdx, bdz)) continue
+                    val bi = col(bdx, bdz)
+                    for (bl in 0 until L) {
+                        val yb = stand[bl][bi]
+                        if (yb == none || got[bl].get(bi)) continue
+                        if (!move(cx + adx, cz + adz, ya, cx + bdx, cz + bdz, yb)) continue
+                        got[bl].set(bi); q.addLast(bi * L + bl)
+                    }
+                    val jdx = adx + ox * 2
+                    val jdz = adz + oz * 2
+                    if (!inside(jdx, jdz)) continue
+                    val ji = col(jdx, jdz)
+                    for (jl in 0 until L) {
+                        val yj = stand[jl][ji]
+                        if (yj == none || got[jl].get(ji)) continue
+                        if (!leap(cx + adx, cz + adz, ya, cx + bdx, cz + bdz, cx + jdx, cz + jdz, yj)) continue
+                        got[jl].set(ji); q.addLast(ji * L + jl)
+                    }
+                }
+            }
+        }
+        for (l in 0 until L) for (i in 0 until n) if (!got[l].get(i)) reached[l].set(i)
+        /** The land's planned way out of (x, z), walked with the same rules: the first step that can't be taken. */
+        fun wayOut(x: Int, z: Int, y: Int): String {
+            val way = com.rickygamer28.sanctuary.world.Escapes.way(s, x, z, ZoneLayout.ring())
+            if (way.size < 2) return "no planned way"
+            var px = x; var pz = z; var py = y
+            for ((i, step) in way.withIndex()) {
+                if (i == 0) continue
+                val (nx, nz, target) = step
+                val ndx = nx - cx; val ndz = nz - cz
+                if (!inside(ndx, ndz)) return "planned way leaves the part looked at after $i steps"
+                val ni = col(ndx, ndz)
+                // (the spot there nearest the planned ground)
+                var best = none
+                for (l in 0 until L) { val yy = stand[l][ni]; if (yy != none && (best == none || kotlin.math.abs(yy - (target + 1)) < kotlin.math.abs(best - (target + 1)))) best = yy }
+                if (best == none) return "step $i at (${ndx}, ${ndz}): nowhere to stand (planned ${target + 1})"
+                if (!move(px, pz, py, nx, nz, best)) {
+                    pos.set(nx, best, nz)
+                    val what = (0..2).mapNotNull { dy -> level.getBlockState(BlockPos(nx, best + dy, nz)).takeIf { !it.getCollisionShape(level, BlockPos(nx, best + dy, nz)).isEmpty }?.let { "${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(it.block).path} at ${best + dy}" } } +
+                        (0..2).mapNotNull { dy -> level.getBlockState(BlockPos(px, py + dy, pz)).takeIf { !it.getCollisionShape(level, BlockPos(px, py + dy, pz)).isEmpty }?.let { "over the last step: ${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(it.block).path} at ${py + dy}" } }
+                    return "step $i of ${way.size} at (${ndx}, ${ndz}): from $py to $best (planned ${target + 1})" + (if (what.isEmpty()) "" else ": " + what.joinToString(", "))
+                }
+                px = nx; pz = nz; py = best
+            }
+            return "planned way out (${way.size} steps) walks fine"
+        }
         // the spots left, grouped into the places they make up (the Valley Heart's pieces, landmarks, dens and the
         // route's decorations aren't counted: built things, with their own insides)
         val out = ArrayList<Triple<BlockPos, Int, String>>()
@@ -802,38 +868,12 @@ object SelfTest {
                 }
                 // (not right by the edge of the part looked at: a step past it is out of sight)
                 if (size > 0 && first != null && (first.x - cx) * (first.x - cx) + (first.z - cz) * (first.z - cz) < (r - 4) * (r - 4))
-                    out += Triple(first, size, "$size columns${if (caveCols > 0) " ($caveCols in a cave)" else ""}, ${maxX - minX + 1}x${maxZ - minZ + 1}" +
+                    out += Triple(first, size, "$size columns${if (caveCols > 0) " ($caveCols in a cave)" else ""}, ${maxX - minX + 1}x${maxZ - minZ + 1}; ${wayOut(first.x, first.z, first.y)}" +
                         (if (climb == Int.MAX_VALUE) ", no way out beside it" else ", way out: a climb of $climb to $climbAt") + (if (onApron) ", at a cave mouth" else ""))
             }
         }
         // (the biggest places first)
         return out.sortedByDescending { it.second }.map { it.first to it.third }
-    }
-
-    /**
-     * The way out the land's shape has from (x, z), checked against what's built: the first step where the built
-     * ground isn't where it should be, or something stands in the way.
-     */
-    private fun wayOut(level: ServerLevel, s: Sanctuary, x: Int, z: Int): String {
-        val way = com.rickygamer28.sanctuary.world.Escapes.way(s, x, z, ZoneLayout.ring())
-        if (way.size < 2) return "no planned way"
-        fun ground(px: Int, pz: Int) = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz)
-        fun name(p: BlockPos) = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).block).path
-        for ((i, step) in way.withIndex()) {
-            val (px, pz, target) = step
-            val g = ground(px, pz)
-            val p = BlockPos(px, g, pz)
-            val what = buildList {
-                if (g - 1 != target) add("built at ${g - 1}, planned $target")
-                for (dy in 0..1) if (!level.getBlockState(p.above(dy)).getCollisionShape(level, p.above(dy)).isEmpty) add("${name(p.above(dy))} at ${g + dy}")
-                if (Landmarks.near(s, px, pz)) add("landmark")
-                if (Dens.covers(s, px, pz)) add("den")
-                if (com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, px, pz)) add("valley heart piece")
-                if (Caves.at(s, px, pz) != null) add("cave")
-            }
-            if (what.isNotEmpty()) return "planned way out (${way.size} steps): step $i at (${px - s.center.x}, ${pz - s.center.z}): ${what.joinToString(", ")}"
-        }
-        return "planned way out (${way.size} steps) is all there"
     }
 
     private class Finding(val name: String) {
@@ -1005,8 +1045,7 @@ object SelfTest {
         // dens: their way in must be open
         // places a player could never get out of (they can't break blocks here)
         for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$what; " +
-            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z) +
-            "; " + wayOut(level, s, at.x, at.z))
+            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z))
         var dens = 0
         for (d in Dens.all(s)) {
             dens++

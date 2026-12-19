@@ -108,7 +108,7 @@ object Escapes {
             val l = cache[s.id]?.get(zone) ?: continue
             var k = (x - l.minX) * l.d + (z - l.minZ)
             val out = ArrayList<Triple<Int, Int, Int>>()
-            while (k >= 0 && out.size < 80) {
+            while (k >= 0 && out.size < 2000) {
                 out += Triple(l.minX + k / l.d, l.minZ + k % l.d, l.h[k])
                 k = l.from[k]
             }
