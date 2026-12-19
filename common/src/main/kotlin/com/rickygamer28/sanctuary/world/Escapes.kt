@@ -45,6 +45,7 @@ object Escapes {
     fun lift(s: Sanctuary, x: Int, z: Int, h: Int, ring: List<String>): Int {
         if (busy) return h
         var key = Long.MIN_VALUE
+        var best = 0
         for (zone in ZONES) {
             val hb = s.habitats[zone] ?: continue
             if (zone !in s.unlocked) continue
@@ -57,12 +58,10 @@ object Escapes {
                 l = com.rickygamer28.sanctuary.Perf.time("escapes.build") { build(s, zone, ring, key) }
                 map[zone] = l
             }
-            val i = (x - l.minX) * l.d + (z - l.minZ)
             if (x < l.minX || z < l.minZ || x >= l.minX + l.w || z >= l.minZ + l.d) continue
-            val up = l.up[i].toInt()
-            if (up > 0) return h + up
+            best = maxOf(best, l.up[(x - l.minX) * l.d + (z - l.minZ)].toInt())
         }
-        return h
+        return h + best
     }
 
     /** Every column raised (packed x, z), in the awake mountain habitats. */
@@ -91,7 +90,9 @@ object Escapes {
         val d = reach * 2 + 1
         val n = w * d
         val h = IntArray(n)
-        // seeds: what has a way out already (other habitats, water, the cave mouths and their aprons, the edges)
+        // seeds: what has a way out already (water, the cave mouths and their aprons, sleeping habitats' flat meadows,
+        // and the edges of the part looked at). The land of the habitats around takes part as it is: the border
+        // between two mountains can be a cliff too.
         val seed = BooleanArray(n)
         busy = true
         try {
@@ -102,11 +103,12 @@ object Escapes {
                 val k = i * d + j
                 val dx = x - s.center.x
                 val dz = z - s.center.z
-                if (dx * dx + dz * dz > rim * rim || i == 0 || j == 0 || i == w - 1 || j == d - 1) { seed[k] = true; continue }
+                if (dx * dx + dz * dz > rim * rim) { seed[k] = true; continue }
                 val hit = ZoneLayout.locate(s, x, z, ring)
-                if (hit == null || hit.zone != zone) { seed[k] = true; continue }
+                if (hit == null || hit.zone !in s.unlocked) { seed[k] = true; continue }
                 h[k] = BiomeDresser.targetHeight(s, x, z, ring)
-                if (h[k] <= BiomeDresser.WATER_Y + 1 || Caves.apron(s, x, z, only = null) > 0.0 || Caves.at(s, x, z)?.mouth == true) seed[k] = true
+                if (i == 0 || j == 0 || i == w - 1 || j == d - 1 ||
+                    h[k] <= BiomeDresser.WATER_Y + 1 || Caves.apron(s, x, z, only = null) > 0.0 || Caves.at(s, x, z)?.mouth == true) seed[k] = true
             }
         } finally {
             busy = false

@@ -429,6 +429,7 @@ object SanctuaryGenerator {
             orphanLeaves(level, s, x, z)
             waterHole(level, s, x, z)
             strayWater(level, s, x, z)
+            if (!inDen) smallHole(level, s, x, z, ring)
             if (s.meadow.get(idx)) continue
             Dens.maybeBuild(level, s, x, z, ring)
             val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
@@ -674,6 +675,71 @@ object SanctuaryGenerator {
             if (dx * dx + dz * dz <= (v[2] + 28) * (v[2] + 28)) return true
         }
         return false
+    }
+
+    /**
+     * A small hole in the ground with sides two blocks high or more all round (where a habitat changed beside ground
+     * that kept its old height, or two habitats' land meets at a step): players can't break blocks here, so whoever
+     * fell in could never climb out. It's filled up to a block under its lowest side. (Bigger pits are seen to when
+     * the land's shape is worked out: [Escapes].)
+     */
+    private fun smallHole(level: ServerLevel, s: Sanctuary, x: Int, z: Int, ring: List<String>) {
+        fun ground(px: Int, pz: Int) = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz) - 1
+        fun pack(px: Int, pz: Int) = (px.toLong() shl 32) or (pz.toLong() and 0xFFFFFFFFL)
+        val top = ground(x, z)
+        // (dry ground only: a pool or a stream is meant to lie low; and never a cave's mouth)
+        if (!level.getFluidState(BlockPos(x, top + 1, z)).isEmpty || !level.getFluidState(BlockPos(x, top, z)).isEmpty) return
+        if (Caves.at(s, x, z) != null) return
+        val cells = ArrayList<Long>()
+        val heights = HashMap<Long, Int>()
+        cells += pack(x, z); heights[pack(x, z)] = top
+        val seen = HashSet<Long>(); seen += pack(x, z)
+        var lowestSide = Int.MAX_VALUE
+        var i = 0
+        while (i < cells.size) {
+            val k = cells[i++]
+            val cx = (k shr 32).toInt()
+            val cz = k.toInt()
+            val hc = heights[k]!!
+            for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                val nx = cx + d.stepX
+                val nz = cz + d.stepZ
+                val nk = pack(nx, nz)
+                if (!level.hasChunk(nx shr 4, nz shr 4)) return
+                val g = ground(nx, nz)
+                if (nk in seen) continue
+                // a way out: lower ground beside it, or a step of one up
+                if (g < top - 1 || g <= hc + 1 && (g > top + 1)) return
+                if (g <= top + 1) {
+                    // more of the hole (its floor isn't quite level)
+                    if (!level.getFluidState(BlockPos(nx, g + 1, nz)).isEmpty || Caves.at(s, nx, nz) != null) return
+                    seen += nk; cells += nk; heights[nk] = g
+                    if (cells.size > 6) return
+                } else lowestSide = minOf(lowestSide, g)
+            }
+        }
+        if (lowestSide == Int.MAX_VALUE) return
+        val fillTo = lowestSide - 1
+        for (k in cells) {
+            val cx = (k shr 32).toInt()
+            val cz = k.toInt()
+            val g = heights[k]!!
+            if (fillTo <= g) continue
+            // (no higher than a few blocks over where the land should be: anything more is the land's shape itself)
+            if (fillTo > BiomeDresser.targetHeight(s, cx, cz, ring) + 3) return
+            for (y in g + 1..fillTo) if (!level.getBlockState(BlockPos(cx, y, cz)).canBeReplaced()) return
+        }
+        for (k in cells) {
+            val cx = (k shr 32).toInt()
+            val cz = k.toInt()
+            val g = heights[k]!!
+            if (fillTo <= g) continue
+            val surface = level.getBlockState(BlockPos(cx, g, cz))
+            val under = if (surface.`is`(net.minecraft.tags.BlockTags.DIRT) && !surface.`is`(net.minecraft.world.level.block.Blocks.DIRT)) net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState() else surface
+            if (under !== surface) level.setBlock(BlockPos(cx, g, cz), under, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+            for (y in g + 1..fillTo) level.setBlock(BlockPos(cx, y, cz), if (y == fillTo) surface else under, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+            Trace.note(cx, cz, "small hole filled $g->$fillTo")
+        }
     }
 
     private fun looseBlocks(level: ServerLevel, x: Int, z: Int) {
