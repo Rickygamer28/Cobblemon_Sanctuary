@@ -179,11 +179,16 @@ object Escapes {
                 if (!seed[m] && h[m] < e[m]) push(m, h[m])
             }
         }
+        // (each spot's level is settled once, when it's taken from the queue, from a neighbour whose own level was
+        // settled before it: a way out always leads to a seed. Two spots at the bottom of a pit can't each count
+        // on the other as their way out.)
+        val done = java.util.BitSet(n)
         while (queue.isNotEmpty()) {
             val top = queue.poll()
             val k = (top and 0xFFFFFFFFL).toInt()
             val v = ((top ushr 32) - (1L shl 30)).toInt()
-            if (v > e[k]) continue
+            if (v > e[k] || done.get(k)) continue
+            done.set(k)
             val i = k / d
             val j = k % d
             for ((oi, oj) in STEPS) {
@@ -191,7 +196,7 @@ object Escapes {
                 val nj = j + oj
                 if (ni < 0 || nj < 0 || ni >= w || nj >= d) continue
                 val m = ni * d + nj
-                if (seed[m]) continue
+                if (seed[m] || done.get(m)) continue
                 val c = maxOf(h[m], v - 1)
                 if (c < e[m]) { from[m] = k; push(m, c) }
             }
