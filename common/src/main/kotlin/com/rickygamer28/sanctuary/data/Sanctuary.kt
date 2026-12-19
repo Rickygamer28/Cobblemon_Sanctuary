@@ -224,6 +224,8 @@ class Sanctuary(
     var caveStyle: Int = 2
     /** 2: the routes bend round the cave mouths (1: made before, they ran into them; the ground there is redone once). */
     var routeStyle: Int = 2
+    /** 2: the volcano's crater is a bowl you can walk out of (1: made before, a pit; the crater is built again once). */
+    var craterStyle: Int = 2
     /** 2: rivers run through more habitats and may meet the lake anywhere along its shore (1: older valleys, redone once). */
     var riverStyle: Int = 7
     /** 2: the landmarks' newer, more detailed builds, fitted to their slopes (1: older valleys: rebuilt once). */
@@ -336,6 +338,7 @@ class Sanctuary(
         caveStyle = 2
         routeStyle = 2
         riverStyle = 7
+        craterStyle = 2
         landmarkStyle = 2
         planned = false
         habitats.clear()
@@ -505,6 +508,7 @@ class Sanctuary(
         t.putInt("PocketStyle", pocketStyle)
         t.putInt("CaveStyle", caveStyle)
         t.putInt("RouteStyle", routeStyle)
+        t.putInt("CraterStyle", craterStyle)
         t.putInt("RiverStyle", riverStyle)
         t.putInt("LandmarkStyle", landmarkStyle)
         t.putInt("PlanRadius", planRadius)
@@ -663,6 +667,7 @@ class Sanctuary(
             s.pocketStyle = if (t.contains("PocketStyle")) t.getInt("PocketStyle") else 1
             s.caveStyle = if (t.contains("CaveStyle")) t.getInt("CaveStyle") else 1
             s.routeStyle = if (t.contains("RouteStyle")) t.getInt("RouteStyle") else 1
+            s.craterStyle = if (t.contains("CraterStyle")) t.getInt("CraterStyle") else 1
             s.riverStyle = if (t.contains("RiverStyle")) t.getInt("RiverStyle") else 1
             s.landmarkStyle = if (t.contains("LandmarkStyle")) t.getInt("LandmarkStyle") else 1
             s.planRadius = t.getInt("PlanRadius")

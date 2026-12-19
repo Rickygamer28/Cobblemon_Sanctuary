@@ -1077,6 +1077,27 @@ object SanctuaryGenerator {
                 run { Trace.rebuild("routes round the cave mouths"); s.generationDirty = true }
                 return
             }
+            // made when the volcano's crater was a pit nobody could climb out of: the crater is built again, once
+            if (s.craterStyle < 2) {
+                s.craterStyle = 2
+                val peak = BiomeDresser.peakOf(s, "fire")
+                var n = 0
+                if (peak != null && "fire" in s.unlocked) {
+                    val r = 13
+                    for (dx in -r..r) for (dz in -r..r) {
+                        if (dx * dx + dz * dz > r * r) continue
+                        val x = peak.first.toInt() + dx
+                        val z = peak.second.toInt() + dz
+                        val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+                        if (idx < 0 || !s.dressed.get(idx)) continue
+                        if (Landmarks.near(s, x, z)) continue
+                        s.dressed.clear(idx)
+                        s.wipe.set(idx)
+                        n++
+                    }
+                }
+                if (n > 0) { run { Trace.rebuild("crater you can walk out of"); s.generationDirty = true }; return }
+            }
             // made before the rivers ran through more habitats: the old courses and the new are built again, once
             if (s.riverStyle < 7 && !com.rickygamer28.sanctuary.SelfTest.riversOff && !com.rickygamer28.sanctuary.SelfTest.holdRivers) {
                 val old = if (Rivers.enabled(s)) Rivers.allColumns(s) else emptySet()

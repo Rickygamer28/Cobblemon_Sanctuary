@@ -761,7 +761,9 @@ object BiomeDresser {
                 val top = clamp(cone * 0.9, 24.0, 64.0)
                 val rr = rB * (1 + f(s, xd, zd, 18.0, 47, 2) * 0.08)
                 val crater = clamp(cone * 0.14, 5.0, 10.0)
-                if (rr < crater) max(top - 9, top - 1.5 - (crater - rr) * 1.6)
+                // (a bowl whose sides rise a block at a time, from the rim's own height: whoever falls in can walk
+                // out; it used to drop 1.6 a block from a ledge under the rim, and nobody could climb out)
+                if (rr < crater) max(top - 9, top - (crater - rr) * 0.85)
                 else {
                     val t = clamp((rr - crater) / (cone * 1.25 - crater), 0.0, 1.0)
                     val p = 0.6 * Math.pow(1 - t, 2.4) + 0.4 * smooth(1 - t)

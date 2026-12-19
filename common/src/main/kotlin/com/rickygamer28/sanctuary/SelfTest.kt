@@ -97,6 +97,8 @@ object SelfTest {
                 sanctuary.needsCheck = true
                 // (the older rivers first, then the update to the newer ones)
                 sanctuary.riverStyle = 1
+                // (and its volcano's crater from before it could be walked out of: built again once)
+                sanctuary.craterStyle = 1
                 holdRivers = true
                 stage = 6
                 stageStart = now
@@ -630,6 +632,131 @@ object SelfTest {
         return "[from y$from: ${out.joinToString(", ")}]"
     }
 
+    /**
+     * Places a player could never walk out of: players can't break blocks in a sanctuary, so from every spot they can
+     * stand on, on the land or on a cave's floor, there must be a way back to the town, climbing a block at a time
+     * (or a ladder or vines), dropping any height, through doors and gates, and never through lava. Each place that
+     * has none comes back once: a spot in it, and how many columns it covers.
+     */
+    private fun trapped(level: ServerLevel, s: Sanctuary): List<Pair<BlockPos, Int>> {
+        val r = s.size.radius - 3
+        val side = 2 * r + 1
+        val cx = s.center.x
+        val cz = s.center.z
+        val n = side * side
+        fun col(dx: Int, dz: Int) = (dx + r) * side + (dz + r)
+        fun inside(dx: Int, dz: Int) = dx >= -r && dx <= r && dz >= -r && dz <= r && dx * dx + dz * dz <= r * r
+        val none = Int.MIN_VALUE
+        // where one stands: on the land, and on a cave's floor under it (when that isn't the land itself)
+        val stand = arrayOf(IntArray(n) { none }, IntArray(n) { none })
+        val pos = BlockPos.MutableBlockPos()
+        fun lava(x: Int, y: Int, z: Int) = level.getFluidState(pos.set(x, y, z)).`is`(net.minecraft.tags.FluidTags.LAVA)
+        fun solid(x: Int, y: Int, z: Int): Boolean {
+            pos.set(x, y, z)
+            val st = level.getBlockState(pos)
+            if (st.`is`(BlockTags.DOORS) || st.`is`(BlockTags.FENCE_GATES) || st.`is`(BlockTags.TRAPDOORS)) return false
+            return !st.getCollisionShape(level, pos).isEmpty
+        }
+        fun climbable(x: Int, y: Int, z: Int) = level.getBlockState(pos.set(x, y, z)).`is`(BlockTags.CLIMBABLE)
+        for (dx in -r..r) for (dz in -r..r) {
+            if (!inside(dx, dz)) continue
+            val x = cx + dx
+            val z = cz + dz
+            val i = col(dx, dz)
+            val h = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+            if (!lava(x, h - 1, z)) stand[0][i] = h
+            val c = Caves.at(s, x, z) ?: continue
+            var y = minOf(c.ceil - 1, h - 2)
+            if (y < c.floor || solid(x, y, z)) continue
+            while (y > c.floor - 6 && !solid(x, y - 1, z) && !lava(x, y - 1, z)) y--
+            if (lava(x, y - 1, z) || !solid(x, y - 1, z)) continue
+            if (y < h) stand[1][i] = y
+        }
+        /** Can one go from standing at [ya] in column (ax, az) to standing at [yb] in the column beside it (bx, bz)? */
+        fun move(ax: Int, az: Int, ya: Int, bx: Int, bz: Int, yb: Int): Boolean {
+            val up = yb - ya
+            if (up > 1) {
+                // only by a ladder or vines
+                if ((ya until yb).none { climbable(bx, it, bz) || climbable(ax, it, az) }) return false
+            }
+            val top = maxOf(ya, yb)
+            for (y in ya..top + 1) if (solid(ax, y, az) || lava(ax, y, az)) return false
+            for (y in yb..top + 1) if (solid(bx, y, bz) || lava(bx, y, bz)) return false
+            return true
+        }
+        // from the town outwards, backwards: every spot from which the town can be reached
+        val reached = arrayOf(java.util.BitSet(n), java.util.BitSet(n))
+        val queue = ArrayDeque<Int>()
+        for (dx in -10..10) for (dz in -10..10) {
+            if (!inside(dx, dz) || dx * dx + dz * dz > 100) continue
+            val i = col(dx, dz)
+            if (stand[0][i] == none) continue
+            reached[0].set(i); queue.addLast(i * 2)
+        }
+        val steps = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val bi = node / 2
+            val bl = node % 2
+            val bdx = bi / side - r
+            val bdz = bi % side - r
+            val yb = stand[bl][bi]
+            for ((ox, oz) in steps) {
+                val adx = bdx + ox
+                val adz = bdz + oz
+                if (!inside(adx, adz)) continue
+                val ai = col(adx, adz)
+                for (al in 0..1) {
+                    val ya = stand[al][ai]
+                    if (ya == none || reached[al].get(ai)) continue
+                    if (!move(cx + adx, cz + adz, ya, cx + bdx, cz + bdz, yb)) continue
+                    reached[al].set(ai)
+                    queue.addLast(ai * 2 + al)
+                }
+            }
+        }
+        // the spots left, grouped into the places they make up (the Valley Heart's pieces, landmarks, dens and the
+        // route's decorations aren't counted: built things, with their own insides)
+        val out = ArrayList<Pair<BlockPos, Int>>()
+        val seen = java.util.BitSet(n)
+        for (dx in -r..r) for (dz in -r..r) {
+            if (!inside(dx, dz)) continue
+            val i0 = col(dx, dz)
+            for (l0 in 0..1) {
+                if (stand[l0][i0] == none || reached[l0].get(i0) || seen.get(i0 * 2 + l0)) continue
+                var size = 0
+                var first: BlockPos? = null
+                val q = ArrayDeque<Int>()
+                q.addLast(i0 * 2 + l0); seen.set(i0 * 2 + l0)
+                while (q.isNotEmpty()) {
+                    val node = q.removeFirst()
+                    val i = node / 2
+                    val l = node % 2
+                    val ddx = i / side - r
+                    val ddz = i % side - r
+                    val x = cx + ddx
+                    val z = cz + ddz
+                    if (!(Landmarks.near(s, x, z) || Dens.covers(s, x, z) || com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, x, z))) {
+                        size++
+                        if (first == null) first = BlockPos(x, stand[l][i], z)
+                    }
+                    for (ox in -1..1) for (oz in -1..1) {
+                        if (!inside(ddx + ox, ddz + oz)) continue
+                        val j = col(ddx + ox, ddz + oz)
+                        for (lj in 0..1) {
+                            if (stand[lj][j] == none || reached[lj].get(j) || seen.get(j * 2 + lj)) continue
+                            // (the same place: beside it, and near it in height)
+                            if (kotlin.math.abs(stand[lj][j] - stand[l][i]) > 4) continue
+                            seen.set(j * 2 + lj); q.addLast(j * 2 + lj)
+                        }
+                    }
+                }
+                if (size > 0 && first != null) out += first to size
+            }
+        }
+        return out
+    }
+
     private class Finding(val name: String) {
         var count = 0
         val samples = ArrayList<String>()
@@ -797,6 +924,8 @@ object SelfTest {
         // the Valley Heart's pieces in the habitats: whole, standing, their water and lava kept in, off the routes
         log(com.rickygamer28.sanctuary.world.HabitatUpgrades.check(level, s) { name, x, y, z, note -> find(name).add(s, x, y, z, note) })
         // dens: their way in must be open
+        // places a player could never get out of (they can't break blocks here)
+        for ((at, size) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$size columns")
         var dens = 0
         for (d in Dens.all(s)) {
             dens++
