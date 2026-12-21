@@ -17,7 +17,7 @@ object Greeting {
 
     /** Called every second while players are in the sanctuary. */
     fun tick(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, players: List<ServerPlayer>, now: Long) {
-        if (!SanctuaryConfig.greetings.get()) return
+        if (!SanctuaryConfig.greetings.get() || !s.on("greetings")) return
         for (p in players) {
             if (!s.isMember(p.uuid)) continue
             // just arrived (or back after a while): a welcome a few seconds later, once residents are out

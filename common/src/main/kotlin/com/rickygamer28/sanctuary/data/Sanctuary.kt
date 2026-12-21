@@ -59,6 +59,8 @@ class ResidentData(
     var noEvolve: Boolean = false,
     /** Its trainer chose to keep it in the PC: it lives here, but doesn't come out into the valley. */
     var kept: Boolean = false,
+    /** Its trainer chose: no eggs for it (it still makes friends and partners). */
+    var noFamily: Boolean = false,
     /** Expeditions it has come back from (Cobblemon Expeditions). */
     var expeditions: Int = 0,
     /** The mark its trainer chose for it ("-": none), kept for alphas: Cobblemon puts their own mark back on load. */
@@ -77,6 +79,7 @@ class ResidentData(
         if (ribbons > 0) t.putInt("Ribbons", ribbons)
         if (noEvolve) t.putBoolean("NoEvolve", true)
         if (kept) t.putBoolean("Kept", true)
+        if (noFamily) t.putBoolean("NoFamily", true)
         if (expeditions > 0) t.putInt("Expeditions", expeditions)
         mark?.let { t.putString("Mark", it) }
     }
@@ -95,6 +98,7 @@ class ResidentData(
             ribbons = t.getInt("Ribbons"),
             noEvolve = t.getBoolean("NoEvolve"),
             kept = t.getBoolean("Kept"),
+            noFamily = t.getBoolean("NoFamily"),
             expeditions = t.getInt("Expeditions"),
             mark = if (t.contains("Mark")) t.getString("Mark") else null,
         )
@@ -244,6 +248,15 @@ class Sanctuary(
 
     /** Kinds of finds the Gathering Basket doesn't take ("drops", "berries", "apricorns", "jobs"). */
     val basketOff: MutableSet<String> = linkedSetOf()
+
+    /**
+     * What the owner turned off in this valley (see [com.rickygamer28.sanctuary.ui.ValleyOptions]): only ever
+     * off. The server's own settings still come first: what's off there is off in every valley.
+     */
+    val ownerOff: MutableSet<String> = linkedSetOf()
+
+    /** Is [key] on in this valley (as far as its owner is concerned)? */
+    fun on(key: String) = key !in ownerOff
 
     /** Goals whose reward was already collected. */
     val claimed: MutableSet<String> = linkedSetOf()
@@ -442,6 +455,7 @@ class Sanctuary(
         t.put("LitLandmarks", ListTag().also { l -> litLandmarks.forEach { l.add(StringTag.valueOf(it)) } })
         t.put("Stats", CompoundTag().also { c -> stats.forEach { (k, v) -> c.putInt(k, v) } })
         t.put("BasketOff", ListTag().also { l -> basketOff.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
+        t.put("OwnerOff", ListTag().also { l -> ownerOff.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
         t.put("Claimed", ListTag().also { l -> claimed.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
         t.put("Reached", ListTag().also { l -> reached.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
         t.putUUID("Id", id)
@@ -597,6 +611,7 @@ class Sanctuary(
             t.getCompound("Stats").let { c -> c.allKeys.forEach { k -> s.stats[k] = c.getInt(k) } }
             t.getList("Claimed", Tag.TAG_STRING.toInt()).forEach { s.claimed += it.asString }
             t.getList("BasketOff", Tag.TAG_STRING.toInt()).forEach { s.basketOff += it.asString }
+            t.getList("OwnerOff", Tag.TAG_STRING.toInt()).forEach { s.ownerOff += it.asString }
             t.getList("Reached", Tag.TAG_STRING.toInt()).forEach { s.reached += it.asString }
             if (t.contains("PortalPos")) s.portalPos = BlockPos.of(t.getLong("PortalPos"))
             t.getList("Members", Tag.TAG_COMPOUND.toInt()).forEach { e ->

@@ -148,7 +148,7 @@ object Requests {
             if (now - r.created > LIFETIME) s.logEvent("${nameOf(rt, r.pokemon, r.name)} stopped waiting for ${what(s, rt, r)}.")
         }
         if (gone.isNotEmpty()) Sanctuaries.data(level).setDirty()
-        if (!SanctuaryConfig.requestsEnabled.get() || s.requests.size >= SanctuaryConfig.requestMax.get() || rt.roster.isEmpty()) return
+        if (!SanctuaryConfig.requestsEnabled.get() || !s.on("requests") || s.requests.size >= SanctuaryConfig.requestMax.get() || rt.roster.isEmpty()) return
         val every = SanctuaryConfig.requestMinutes.get().coerceAtLeast(1) * 60L * 20L
         val last = lastAsked.getOrPut(s.id) { now - every / 2 }
         if (now - last < every) return

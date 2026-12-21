@@ -131,7 +131,9 @@ object Families {
 
     /** Two close friends nuzzled: maybe they start a family. Returns true if an egg was laid. */
     fun tryEgg(level: ServerLevel, s: Sanctuary, a: Mate, b: Mate, bonus: Double = 1.0): Boolean {
-        if (!SanctuaryConfig.eggsEnabled.get()) return false
+        if (!SanctuaryConfig.eggsEnabled.get() || !s.on("eggs")) return false
+        // (a trainer can keep a Pokémon of theirs from having eggs)
+        if (s.residents[a.id]?.noFamily == true || s.residents[b.id]?.noFamily == true) return false
         if (s.relation(a.id, b.id) < SanctuaryConfig.familyFriendship.get()) return false
         if (s.eggs.size >= SanctuaryConfig.maxEggs.get()) return false
         val key = Sanctuary.key(a.id, b.id)

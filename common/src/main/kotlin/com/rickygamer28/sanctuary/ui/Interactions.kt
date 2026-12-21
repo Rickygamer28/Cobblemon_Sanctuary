@@ -135,6 +135,11 @@ object Interactions {
                     say(player, "$name will stay in the PC and won't come out into the valley.", net.minecraft.ChatFormatting.GREEN)
                 } else say(player, "$name can come out into the valley again.", net.minecraft.ChatFormatting.GREEN)
             }
+            "family" -> {
+                if (!owner) return say(player, "Only its trainer can decide that.", net.minecraft.ChatFormatting.RED)
+                data.noFamily = !data.noFamily
+                say(player, if (data.noFamily) "$name won't have eggs (it still makes friends)." else "$name can have eggs with its partners again.", net.minecraft.ChatFormatting.GREEN)
+            }
             "stay" -> {
                 if (!owner) return say(player, "Only its trainer can decide that.", net.minecraft.ChatFormatting.RED)
                 data.noEvolve = !data.noEvolve

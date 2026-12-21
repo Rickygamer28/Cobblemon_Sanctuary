@@ -65,7 +65,7 @@ object Visitors {
 
     /** Called every second for every sanctuary. */
     fun tick(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long, players: List<ServerPlayer>) {
-        if (!SanctuaryConfig.visitorsEnabled.get()) return
+        if (!SanctuaryConfig.visitorsEnabled.get() || !s.on("visitors")) return
         if ((now / 20L) % 5L != 0L) return
         // a visitor whose day is over goes; one that was caught is gone
         for (v in s.visitors.toList()) {

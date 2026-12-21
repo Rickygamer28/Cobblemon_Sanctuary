@@ -1078,8 +1078,38 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             )
             cx += cw + gap
         }
-        // residents away on expeditions
+        // what the owner has on or off in this valley (click to switch; the server's settings come first)
         var ey = cy + 26
+        val opts = data.getList("valleyOptions", Tag.TAG_COMPOUND.toInt())
+        if (opts.size > 0) {
+            text(g, "In this valley:", x, ey, SUB)
+            var ox = x + font.width("In this valley:") + 6
+            for (k in 0 until opts.size) {
+                val o = opts.getCompound(k)
+                val label = o.getString("label")
+                val server = o.getBoolean("server")
+                val on = o.getBoolean("on") && server
+                val pw = font.width(label) + 8
+                // (onto the next line when there's no room)
+                if (ox + pw > x + w) { ey += 14; ox = x + font.width("In this valley:") + 6 }
+                val hover = over(mx, my, ox, ey - 2, pw, 12)
+                box(g, ox, ey - 2, pw, 12, if (on) mix(GOOD, 0x182029, if (hover && owner && server) 0.45f else 0.6f) else if (hover && owner && server) CARD_HOVER else CARD)
+                g.drawString(font, label, ox + 4, ey, if (on) TEXT else DIM, false)
+                if (!server) g.fill(ox + 3, ey + 3, ox + pw - 3, ey + 4, DIM)
+                if (hover) tooltip = listOf(
+                    Component.literal(o.getString("what")),
+                    Component.literal(when {
+                        !server -> "Turned off on this server"
+                        !owner -> if (on) "On in this valley" else "Off in this valley (the owner's choice)"
+                        on -> "On here (click to turn it off in this valley)"
+                        else -> "Off here (click to turn it back on)"
+                    }).withStyle(net.minecraft.ChatFormatting.GRAY))
+                if (owner && server) hit(ox, ey - 2, pw, 12) { send("valley", o.getString("k"), page = "home") }
+                ox += pw + 3
+            }
+            ey += 16
+        }
+        // residents away on expeditions
         if (data.contains("away")) {
             val away = data.getList("away", Tag.TAG_STRING.toInt()).let { l -> (0 until l.size).map { l.getString(it).split('|') } }
             fun left(m: String) = m.toLongOrNull()?.takeIf { it >= 0 }?.let { if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m" }
@@ -1392,6 +1422,28 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (d.contains("req")) {
             row("Wants", d.getString("req"), 0xFFF07CB4.toInt())
             if (over(mx, my, x, ly - 12, w, 12)) tooltip = listOf(Component.literal(d.getString("req")), Component.literal(d.getString("reqHow")).withStyle(net.minecraft.ChatFormatting.GRAY))
+        }
+        // eggs: its trainer can keep it from having any (it still makes friends and partners)
+        if (d.getBoolean("m") || d.getBoolean("noFam")) {
+            val noFam = d.getBoolean("noFam")
+            text(g, "Eggs", x, ly, SUB)
+            val label = if (d.getBoolean("m")) (if (noFam) "Allow eggs" else "No eggs") else ""
+            val bw = if (label.isEmpty()) 0 else font.width(label) + 10
+            val state = when {
+                !d.getBoolean("eggsHere") -> "Eggs are off in this valley"
+                noFam -> "Won't have eggs (its trainer's choice)"
+                else -> "Can have eggs with its partners"
+            }
+            text(g, fit(state, w - 74 - bw), x + 70, ly, if (noFam || !d.getBoolean("eggsHere")) DIM else TEXT)
+            if (label.isNotEmpty()) {
+                val bx = x + w - bw
+                val hover = over(mx, my, bx, ly - 2, bw, 12)
+                box(g, bx, ly - 2, bw, 12, if (hover) CARD_HOVER else 0xFF2B4150.toInt())
+                g.drawCenteredString(font, label, bx + bw / 2, ly, if (noFam) GOOD else SUB)
+                if (hover) tooltip = listOf(Component.literal(if (noFam) "It can have eggs with its partners again" else "Keep it from having eggs (it still makes friends and partners)"))
+                hit(bx, ly - 2, bw, 12) { send("act", "family", d.getUUID("u"), page = "resident") }
+            }
+            ly += 12
         }
         if (d.contains("evo")) {
             val stay = d.getBoolean("stay")

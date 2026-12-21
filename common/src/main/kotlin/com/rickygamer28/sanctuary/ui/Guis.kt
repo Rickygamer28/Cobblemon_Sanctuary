@@ -167,6 +167,7 @@ object SanctuaryGuis {
         t.putInt("live", rt.live.values.count { !it.leaving })
         t.putInt("capNow", Residents.spawnCap(s))
         t.put("basketOff", ListTag().also { l -> s.basketOff.forEach { l.add(StringTag.valueOf(it)) } })
+        ValleyOptions.data(s, t)
         t.put("goals", ListTag().also { list ->
             for (g in com.rickygamer28.sanctuary.life.Milestones.GOALS) list.add(CompoundTag().also {
                 it.putString("id", g.id)
@@ -322,7 +323,7 @@ object SanctuaryGuis {
         t.putBoolean("hasBasket", s.basketPos != null)
         t.putInt("basketCap", (com.rickygamer28.sanctuary.SanctuaryConfig.basketItemCap.get() * com.rickygamer28.sanctuary.life.Requests.basketRoom(s)).toInt())
         t.putInt("basketItems", com.rickygamer28.sanctuary.life.Gathering.itemCount(s))
-        t.putBoolean("eggsOn", com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get())
+        t.putBoolean("eggsOn", com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get() && s.on("eggs"))
         t.put("eggs", eggs(player, s, ring))
 
         if (page == "residents") residentsWindow(player, s, rt, ring, t)
@@ -434,6 +435,8 @@ object SanctuaryGuis {
             }
             t.putBoolean("stay", s.residents[id]?.noEvolve == true)
             t.putBoolean("kept", s.residents[id]?.kept == true)
+            t.putBoolean("noFam", s.residents[id]?.noFamily == true)
+            t.putBoolean("eggsHere", com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get() && s.on("eggs"))
             t.putBoolean("guardian", s.guardian == id)
             s.residents[id]?.ribbons?.takeIf { it > 0 }?.let { t.putInt("ribbons", it) }
             s.residents[id]?.expeditions?.takeIf { it > 0 }?.let { t.putInt("trips", it) }
@@ -476,7 +479,7 @@ object SanctuaryGuis {
                 val n = plain(u) ?: continue
                 close.add(CompoundTag().also { it.putString("n", n); it.putInt("v", v); it.putInt("goal", 40); it.putString("k", "friends") })
             }
-            if (com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get()) {
+            if (com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get() && s.on("eggs") && s.residents[pk.uuid]?.noFamily != true) {
                 val mates = rels.filter { it.second >= 40 }.sortedByDescending { it.second }.mapNotNull { (u, v) ->
                     val other = Residents.findRoster(rt, u)?.pokemon ?: return@mapNotNull null
                     if (!runCatching { com.rickygamer28.sanctuary.life.Families.canBreed(pk, other) }.getOrDefault(false)) return@mapNotNull null
@@ -550,6 +553,14 @@ object ScreenActions {
                 val msg = com.rickygamer28.sanctuary.life.Milestones.claim(level, s, player, v)
                 say(player, msg, if (msg.startsWith("Collected")) ChatFormatting.GREEN else ChatFormatting.GRAY)
                 refresh("goals")
+            }
+            "valley" -> {
+                // the owner turns a part of valley life off (or back on) here
+                if (ownerOnly()) ValleyOptions.toggle(s, v)?.let {
+                    say(player, it, if (it.endsWith("server.")) ChatFormatting.RED else ChatFormatting.GREEN)
+                    Sanctuaries.data(level).setDirty()
+                }
+                refresh("home")
             }
             "basket" -> {
                 if (ownerOnly() && v in setOf("drops", "berries", "apricorns", "jobs")) {

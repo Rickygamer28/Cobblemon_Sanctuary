@@ -28,7 +28,7 @@ object Evolving {
 
     /** Called every second for every sanctuary. Looks over a few residents every half minute; at most one evolves. */
     fun tick(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long) {
-        if (!SanctuaryConfig.evolveInSanctuary.get()) return
+        if (!SanctuaryConfig.evolveInSanctuary.get() || !s.on("evolve")) return
         if ((now / 20L + (s.id.hashCode() and 31)) % 30L != 0L) return
         val roster = rt.roster
         if (roster.isEmpty()) return
@@ -76,6 +76,7 @@ object Evolving {
         if (s.residents[pk.uuid]?.noEvolve == true) return "Stays as it is (its trainer's choice)"
         if (everstone(pk)) return "Holding an Everstone: it won't evolve"
         if (!SanctuaryConfig.evolveInSanctuary.get()) return "Doesn't evolve in the sanctuary on this server"
+        if (!s.on("evolve")) return "Evolving is turned off in this valley"
         val e = evos.first()
         val name = resultName(e)
         val lv: Int? = minLevel(e)

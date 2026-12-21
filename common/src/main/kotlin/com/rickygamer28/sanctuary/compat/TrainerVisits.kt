@@ -76,14 +76,14 @@ object TrainerVisits {
         if (visit != null) {
             val gone = visit.mob.isRemoved
             if (!gone && now > visit.until && RctBridge.inBattle(visit.mob)) visit.until = now + 600
-            if (gone || now > visit.until || !SanctuaryConfig.trainerVisits.get()) {
+            if (gone || now > visit.until || !SanctuaryConfig.trainerVisits.get() || !s.on("trainers")) {
                 visits.remove(s.id)
                 if (!gone) visit.mob.discard()
                 s.logEvent("${visit.name} left the town.")
             }
             return
         }
-        if (!SanctuaryConfig.trainerVisits.get()) return
+        if (!SanctuaryConfig.trainerVisits.get() || !s.on("trainers")) return
         val every = (24000.0 / SanctuaryConfig.trainerVisitsPerDay.get().coerceAtLeast(0.1)).toLong()
         val due = nextAt.getOrPut(s.id) { now + every / 2 }
         if (now < due) return

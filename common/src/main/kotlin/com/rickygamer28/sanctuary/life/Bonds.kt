@@ -108,12 +108,14 @@ object Bonds {
     // ---------------------------------------------------------------- 3. dates
 
     private fun startDate(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long, list: MutableList<MeetUp>) {
-        if (!SanctuaryConfig.eggsEnabled.get() || s.eggs.size >= SanctuaryConfig.maxEggs.get() || list.count { !it.intro } >= 3) return
+        if (!SanctuaryConfig.eggsEnabled.get() || !s.on("eggs") || s.eggs.size >= SanctuaryConfig.maxEggs.get() || list.count { !it.intro } >= 3) return
         val all = rt.live.values.toList()
         val cooldown = SanctuaryConfig.eggCooldownMinutes.get() * 1200L
-        for (a in all.filter { free(it, now) }.shuffled().take(30)) {
+        // (not with a Pokémon its trainer keeps from having eggs)
+        fun mayDate(r: LiveResident) = free(r, now) && s.residents[r.pokemonId]?.noFamily != true
+        for (a in all.filter { mayDate(it) }.shuffled().take(30)) {
             val b = all.filter {
-                it !== a && free(it, now) && it.entity.distanceToSqr(a.entity) < 96.0 * 96.0 && s.relation(a.pokemonId, it.pokemonId) >= DATE_MIN &&
+                it !== a && mayDate(it) && it.entity.distanceToSqr(a.entity) < 96.0 * 96.0 && s.relation(a.pokemonId, it.pokemonId) >= DATE_MIN &&
                     (s.mates[Sanctuary.key(a.pokemonId, it.pokemonId)]?.let { last -> now - last >= cooldown } ?: true) &&
                     runCatching { Families.canBreed(a.pokemon, it.pokemon) }.getOrDefault(false)
             }.maxByOrNull { s.relation(a.pokemonId, it.pokemonId) } ?: continue

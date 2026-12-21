@@ -165,11 +165,10 @@ object MegaCompat {
      * The Mega Evolution this Pokémon can do. In the sanctuary it doesn't need to hold its Mega Stone (unless the
      * config says so); if it holds one, that one is used (Charizard X or Y), otherwise one of its megas at random.
      */
-    private fun stoneFor(server: MinecraftServer, pokemon: Pokemon, random: net.minecraft.util.RandomSource): Stone? {
+    private fun stoneFor(server: MinecraftServer, pokemon: Pokemon, random: net.minecraft.util.RandomSource,
+                         megas: Boolean = SanctuaryConfig.megaEnabled.get(), forms: Boolean = SanctuaryConfig.formsEnabled.get()): Stone? {
         val name = pokemon.species.name.lowercase().replace(" ", "").replace("-", "")
         val aspects = pokemon.aspects.map { it.lowercase() }.toSet()
-        val megas = SanctuaryConfig.megaEnabled.get()
-        val forms = SanctuaryConfig.formsEnabled.get()
         val skip = runCatching { SanctuaryConfig.formSkip.get().map { it.lowercase() } }.getOrDefault(listOf("shadow"))
         val heldId = pokemon.heldItem().takeIf { !it.isEmpty }?.let { BuiltInRegistries.ITEM.getKey(it.item).toString() }
         fun holds(st: Stone) = heldId != null && (heldId in st.items || st.items.any { it.substringAfter(':') == heldId.substringAfter(':') })
@@ -310,9 +309,12 @@ object MegaCompat {
 
     /** Called when a resident attacks during a play-fight. */
     fun maybeMega(entity: PokemonEntity, s: Sanctuary? = null) {
-        if (!(SanctuaryConfig.megaEnabled.get() || SanctuaryConfig.formsEnabled.get())) return
+        // (the server's settings, and what the valley's owner turned off)
+        val megas = SanctuaryConfig.megaEnabled.get() && s?.on("mega") != false
+        val forms = SanctuaryConfig.formsEnabled.get() && s?.on("forms") != false
+        if (!(megas || forms)) return
         // (without Mega Showdown, only species with Mega or Primal forms of their own can change)
-        if (!megaShowdownLoaded && (!SanctuaryConfig.megaEnabled.get() || ownForms(entity.pokemon).isEmpty())) return
+        if (!megaShowdownLoaded && (!megas || ownForms(entity.pokemon).isEmpty())) return
         val level = entity.level() as? ServerLevel ?: return
         val pokemon = entity.pokemon
         val now = level.gameTime
@@ -322,7 +324,7 @@ object MegaCompat {
         if (last != null && now - last < 20L * 60) return
         lastRoll[pokemon.uuid] = now
         if (level.random.nextDouble() >= SanctuaryConfig.megaChance.get()) return
-        val stone = stoneFor(level.server, pokemon, level.random) ?: return
+        val stone = stoneFor(level.server, pokemon, level.random, megas, forms) ?: return
         val min = SanctuaryConfig.megaMinSeconds.get()
         val max = SanctuaryConfig.megaMaxSeconds.get().coerceAtLeast(min)
         val seconds = min + level.random.nextInt(max - min + 1)
