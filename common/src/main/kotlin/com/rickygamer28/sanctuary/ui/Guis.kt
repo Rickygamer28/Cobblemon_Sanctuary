@@ -561,7 +561,7 @@ object ScreenActions {
             "show" -> {
                 // a sky show turned off (or back on) in this valley
                 if (careOnly()) ValleyOptions.toggleShow(s, v)?.let { say(player, it, ChatFormatting.GREEN); Sanctuaries.data(level).setDirty() }
-                refresh("home")
+                refresh("valley")
             }
             "guest" -> {
                 // what visitors may do with the residents
@@ -585,7 +585,7 @@ object ScreenActions {
                     say(player, it, if (it.endsWith("server.")) ChatFormatting.RED else ChatFormatting.GREEN)
                     Sanctuaries.data(level).setDirty()
                 }
-                refresh("home")
+                refresh("valley")
             }
             "basket" -> {
                 if (careOnly() && v in setOf("drops", "berries", "apricorns", "jobs")) {

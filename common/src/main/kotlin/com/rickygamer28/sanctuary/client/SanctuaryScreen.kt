@@ -350,6 +350,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             tab == "guardian" -> guardianPage(g, cx, cy, cw, ch, mouseX, mouseY)
             tab == "dex" -> dexPage(g, cx, cy, cw, ch, mouseX, mouseY)
             tab == "settings" -> settingsPage(g, cx, cy, cw, ch, mouseX, mouseY)
+            tab == "valley" -> valleyPage(g, cx, cy, cw, ch, mouseX, mouseY)
         }
         if (search.visible) search.render(g, mouseX, mouseY, partialTick)
         toast?.takeIf { toastTicks > 0 }?.let { msg ->
@@ -758,6 +759,20 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             val bx = px + 30 + font.width(title)
             pill(g, data.getString("sizeLabel"), ACCENT, bx, py + 7)
         }
+        // stuck somewhere you can't get out of (nobody can break blocks here): on every tab, while in the valley
+        if (data.getBoolean("inside") && !data.getBoolean("preview")) {
+            val ul = "Unstuck"
+            val uw = font.width(ul) + 12
+            val ux = px + pw - 26 - uw
+            val uh = over(mx, my, ux, py + 5, uw, 15)
+            box(g, ux, py + 5, uw, 15, if (uh) CARD_HOVER else 0xFF2A3644.toInt())
+            g.drawCenteredString(font, ul, ux + uw / 2, py + 9, if (uh) TEXT else SUB)
+            if (uh) tooltip = listOf(
+                Component.literal("Stuck somewhere?"),
+                Component.literal("Under the ground: straight up onto it. Anywhere else: back to the town.").withColor(SUB),
+                Component.literal("Also: /sanctuary unstuck").withColor(DIM))
+            hit(ux, py + 5, uw, 15) { send("unstuck") }
+        }
         // close
         val cx = px + pw - 20
         val hover = over(mx, my, cx, py + 5, 15, 15)
@@ -779,30 +794,34 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             Triple("events", "Journal", ItemStack(ModContent.JOURNAL.get())),
             Triple("goals", "Goals", itemOf("cobblemon:rare_candy", Items.NETHER_STAR)),
             Triple("members", "Members", ItemStack(Items.PLAYER_HEAD)),
+            Triple("valley", "Valley", ItemStack(Items.OAK_SAPLING)),
         ) + if (data.getBoolean("canSettings")) listOf(Triple("settings", "Settings", ItemStack(Items.COMPARATOR))) else emptyList()
         var ty = y + 8
+        // (closer together when there are many, so they stay clear of the summary at the bottom)
+        val step = minOf(24, (py + ph - 56 - ty) / tabs.size)
+        val th = step - 2
         for ((key, label, icon) in tabs) {
             val active = tab == key || (key == "residents" && tab == "resident")
-            val hover = over(mx, my, x + 5, ty, SIDE_W - 10, 22)
-            if (active || hover) box(g, x + 5, ty, SIDE_W - 10, 22, if (active) 0xFF233544.toInt() else 0xFF1B2733.toInt())
-            if (active) g.fill(x + 5, ty + 3, x + 7, ty + 19, ACCENT)
-            item(g, icon, x + 11, ty + 3)
-            text(g, label, x + 31, ty + 7, if (active) TEXT else SUB)
+            val hover = over(mx, my, x + 5, ty, SIDE_W - 10, th)
+            if (active || hover) box(g, x + 5, ty, SIDE_W - 10, th, if (active) 0xFF233544.toInt() else 0xFF1B2733.toInt())
+            if (active) g.fill(x + 5, ty + 3, x + 7, ty + th - 3, ACCENT)
+            item(g, icon, x + 11, ty + (th - 16) / 2)
+            text(g, label, x + 31, ty + (th - 8) / 2, if (active) TEXT else SUB)
             val ready = data.getList("goals", Tag.TAG_COMPOUND.toInt()).let { l -> (0 until l.size).count { l.getCompound(it).getBoolean("reached") && !l.getCompound(it).getBoolean("claimed") } }
             if (key == "goals" && ready > 0) {
                 val badge = "$ready"
                 val bw = font.width(badge) + 6
-                box(g, x + SIDE_W - 10 - bw - 2, ty + 6, bw, 11, 0xFFE0A030.toInt())
-                g.drawCenteredString(font, badge, x + SIDE_W - 12 - bw / 2, ty + 8, 0xFFFFFFFF.toInt())
+                box(g, x + SIDE_W - 10 - bw - 2, ty + (th - 11) / 2, bw, 11, 0xFFE0A030.toInt())
+                g.drawCenteredString(font, badge, x + SIDE_W - 12 - bw / 2, ty + (th - 11) / 2 + 2, 0xFFFFFFFF.toInt())
             }
             if (key == "nest" && eggs.isNotEmpty()) {
                 val badge = "${eggs.size}"
                 val bw = font.width(badge) + 6
-                box(g, x + SIDE_W - 10 - bw - 2, ty + 6, bw, 11, 0xFFD05C8A.toInt())
-                g.drawCenteredString(font, badge, x + SIDE_W - 12 - bw / 2, ty + 8, 0xFFFFFFFF.toInt())
+                box(g, x + SIDE_W - 10 - bw - 2, ty + (th - 11) / 2, bw, 11, 0xFFD05C8A.toInt())
+                g.drawCenteredString(font, badge, x + SIDE_W - 12 - bw / 2, ty + (th - 11) / 2 + 2, 0xFFFFFFFF.toInt())
             }
-            hit(x + 5, ty, SIDE_W - 10, 22) { goTab(key) }
-            ty += 24
+            hit(x + 5, ty, SIDE_W - 10, th) { goTab(key) }
+            ty += step
         }
         // little summary at the bottom
         val by = py + ph - 46
@@ -1036,8 +1055,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val inside = data.getBoolean("inside")
         // (the owner, or a caretaker: the valley's everyday care)
         val care = data.getBoolean("canCare")
-        val nb = if (inside) 6 else 5
-        val bw = (w - gap * (nb - 1)) / nb
+        val bw = (w - gap * 4) / 5
         if (inside) button(g, x, ay, bw, 22, "Return home", PURPLE, mx, my) { send("return") }
         else button(g, x, ay, bw, 22, "Go to valley", PURPLE, mx, my) { send("travel") }
         button(g, x + bw + gap, ay, bw, 22, "Reshape", GOLD, mx, my, enabled = owner, why = "Only the owner can reshape it", filled = false) { send("reshape", page = "home") }
@@ -1053,14 +1071,6 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             Component.literal("Everyone out goes home and comes back out on proper ground.").withColor(SUB),
             Component.literal("Frees Pokémon stuck underground or in walls after a reshape.").withColor(SUB))
         button(g, x + (bw + gap) * 4, ay, bw, 22, "New Journal", ACCENT, mx, my, filled = false) { send("journal", page = "home") }
-        // stuck somewhere you can't get out of (nobody can break blocks here)
-        if (inside) {
-            button(g, x + (bw + gap) * 5, ay, bw, 22, "Unstuck", 0xFF8A93A0.toInt(), mx, my, filled = false) { send("unstuck") }
-            if (over(mx, my, x + (bw + gap) * 5, ay, bw, 22)) tooltip = listOf(
-                Component.literal("Stuck somewhere?"),
-                Component.literal("Under the ground: straight up onto it. Anywhere else: back to the town.").withColor(SUB),
-                Component.literal("Also: /sanctuary unstuck").withColor(DIM))
-        }
         // how many Pokémon are out at once
         val cy = ay + 28
         val caps = data.getIntArray("crowdCaps")
@@ -1089,63 +1099,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             )
             cx += cw + gap
         }
-        // what the owner has on or off in this valley (click to switch; the server's settings come first)
         var ey = cy + 26
-        val opts = data.getList("valleyOptions", Tag.TAG_COMPOUND.toInt())
-        if (opts.size > 0) {
-            text(g, "In this valley:", x, ey, SUB)
-            var ox = x + font.width("In this valley:") + 6
-            for (k in 0 until opts.size) {
-                val o = opts.getCompound(k)
-                val label = o.getString("label")
-                val server = o.getBoolean("server")
-                val on = o.getBoolean("on") && server
-                val pw = font.width(label) + 8
-                // (onto the next line when there's no room)
-                if (ox + pw > x + w) { ey += 14; ox = x + font.width("In this valley:") + 6 }
-                val hover = over(mx, my, ox, ey - 2, pw, 12)
-                box(g, ox, ey - 2, pw, 12, if (on) mix(GOOD, 0x182029, if (hover && care && server) 0.45f else 0.6f) else if (hover && care && server) CARD_HOVER else CARD)
-                g.drawString(font, label, ox + 4, ey, if (on) TEXT else DIM, false)
-                if (!server) g.fill(ox + 3, ey + 3, ox + pw - 3, ey + 4, DIM)
-                if (hover) tooltip = listOf(
-                    Component.literal(o.getString("what")),
-                    Component.literal(when {
-                        !server -> "Turned off on this server"
-                        !care -> if (on) "On in this valley" else "Off in this valley (the owner's choice)"
-                        on -> "On here (click to turn it off in this valley)"
-                        else -> "Off here (click to turn it back on)"
-                    }).withStyle(net.minecraft.ChatFormatting.GRAY))
-                if (care && server) hit(ox, ey - 2, pw, 12) { send("valley", o.getString("k"), page = "home") }
-                ox += pw + 3
-            }
-            ey += 16
-        }
-        // the world events, each on its own (with "World events" on)
-        val showsOn = (0 until opts.size).map { opts.getCompound(it) }.firstOrNull { it.getString("k") == "shows" }?.getBoolean("on") ?: false
-        val shows = data.getList("shows", Tag.TAG_COMPOUND.toInt())
-        if (showsOn && shows.size > 0) {
-            text(g, "World events:", x, ey, SUB)
-            val left = x + font.width("In this valley:") + 6
-            var ox = left
-            for (k in 0 until shows.size) {
-                val o = shows.getCompound(k)
-                val label = o.getString("label")
-                val on = o.getBoolean("on")
-                val pw = font.width(label) + 8
-                if (ox + pw > x + w) { ey += 14; ox = left }
-                val hover = over(mx, my, ox, ey - 2, pw, 12)
-                box(g, ox, ey - 2, pw, 12, if (on) mix(GOLD, 0x182029, if (hover && care) 0.45f else 0.6f) else if (hover && care) CARD_HOVER else CARD)
-                g.drawString(font, label, ox + 4, ey, if (on) TEXT else DIM, false)
-                if (hover) tooltip = listOf(Component.literal(label), Component.literal(when {
-                    !care -> if (on) "Happens in this valley" else "Off in this valley (the owner's choice)"
-                    on -> "Happens here now and then (click to turn it off in this valley)"
-                    else -> "Off here (click to turn it back on)"
-                }).withStyle(net.minecraft.ChatFormatting.GRAY))
-                if (care) hit(ox, ey - 2, pw, 12) { send("show", o.getString("k"), page = "home") }
-                ox += pw + 3
-            }
-            ey += 16
-        }
         // residents away on expeditions
         if (data.contains("away")) {
             val away = data.getList("away", Tag.TAG_STRING.toInt()).let { l -> (0 until l.size).map { l.getString(it).split('|') } }
@@ -2081,6 +2035,78 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
     // ------------------------------------------------------------------ members
 
     /** The server's main options (for the host or an op): switches and − / + steppers, grouped. */
+    /**
+     * The Valley tab: what this valley has on or off (the owner or a caretaker switches; everyone else sees), and its
+     * world events one by one. The server's settings come first: what's off there is crossed out here.
+     */
+    private fun valleyPage(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int) {
+        val care = data.getBoolean("canCare")
+        val cols = 3
+        val gap = 4
+        val cellW = (w - gap * (cols - 1)) / cols
+        val cellH = 16
+        /** One switch in the grid: its label, on or off, and what happens when it's clicked. */
+        fun cell(i: Int, top: Int, label: String, on: Boolean, enabled: Boolean, tip: List<Component>, accent: Int, action: () -> Unit) {
+            val cx = x + (i % cols) * (cellW + gap)
+            val cy = top + (i / cols) * (cellH + gap)
+            val hover = over(mx, my, cx, cy, cellW, cellH)
+            box(g, cx, cy, cellW, cellH, if (on) mix(accent, 0x182029, if (hover && enabled) 0.5f else 0.66f) else if (hover && enabled) CARD_HOVER else CARD)
+            val state = if (!enabled && !care) (if (on) "On" else "Off") else if (on) "On" else "Off"
+            val sw = font.width(state)
+            text(g, fit(label, cellW - sw - 16), cx + 6, cy + 4, if (on) TEXT else DIM)
+            text(g, state, cx + cellW - 6 - sw, cy + 4, if (on) accent else DIM)
+            if (hover) tooltip = tip
+            if (enabled) hit(cx, cy, cellW, cellH) { action() }
+        }
+        // valley life
+        text(g, "Valley life", x, y, TEXT, true)
+        text(g, if (care) "Click to turn something off in this valley." else "The owner and caretakers choose these.", x + font.width("Valley life") + 10, y, DIM)
+        val opts = data.getList("valleyOptions", Tag.TAG_COMPOUND.toInt())
+        val top1 = y + 14
+        for (k in 0 until opts.size) {
+            val o = opts.getCompound(k)
+            val server = o.getBoolean("server")
+            val on = o.getBoolean("on") && server
+            val label = o.getString("label")
+            cell(k, top1, label, on, care && server, listOf(
+                Component.literal(o.getString("what")),
+                Component.literal(when {
+                    !server -> "Turned off on this server (Settings)"
+                    !care -> if (on) "On in this valley" else "Off in this valley (the owner's choice)"
+                    on -> "On here: click to turn it off in this valley"
+                    else -> "Off here: click to turn it back on"
+                }).withStyle(net.minecraft.ChatFormatting.GRAY)), GOOD) { send("valley", o.getString("k"), page = "valley") }
+            // (crossed out: the server has it off)
+            if (!server) {
+                val cx = x + (k % cols) * (cellW + gap)
+                val cy = top1 + (k / cols) * (cellH + gap)
+                g.fill(cx + 4, cy + 8, cx + cellW - 4, cy + 9, DIM)
+            }
+        }
+        val rows1 = (opts.size + cols - 1) / cols
+        // world events, one by one
+        val top2 = top1 + rows1 * (cellH + gap) + 10
+        val eventsOn = (0 until opts.size).map { opts.getCompound(it) }.firstOrNull { it.getString("k") == "shows" }?.getBoolean("on") ?: true
+        text(g, "World events", x, top2, TEXT, true)
+        text(g, if (eventsOn) "Those of the habitats that are awake." else "All off: turn \"World events\" on above.", x + font.width("World events") + 10, top2, DIM)
+        val shows = data.getList("shows", Tag.TAG_COMPOUND.toInt())
+        val top3 = top2 + 14
+        for (k in 0 until shows.size) {
+            val o = shows.getCompound(k)
+            val label = o.getString("label")
+            val on = o.getBoolean("on") && eventsOn
+            cell(k, top3, label, on, care && eventsOn, listOf(
+                Component.literal(label),
+                Component.literal(when {
+                    !eventsOn -> "All world events are off in this valley"
+                    !care -> if (on) "Happens in this valley now and then" else "Off in this valley (the owner's choice)"
+                    on -> "Happens here now and then: click to turn it off"
+                    else -> "Off here: click to turn it back on"
+                }).withStyle(net.minecraft.ChatFormatting.GRAY)), GOLD) { send("show", o.getString("k"), page = "valley") }
+        }
+        if (shows.isEmpty()) text(g, "None yet: they come with the habitats as they wake up.", x, top3 + 4, DIM)
+    }
+
     private fun settingsPage(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int) {
         text(g, "The server's sanctuary options. Changes apply right away and are saved.", x, y, SUB)
         val list = data.getList("settings", Tag.TAG_COMPOUND.toInt())
