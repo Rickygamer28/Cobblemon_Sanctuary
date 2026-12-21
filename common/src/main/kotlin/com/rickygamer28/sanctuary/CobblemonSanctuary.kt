@@ -112,6 +112,11 @@ object CobblemonSanctuary {
         }
         // sneak and right-click a resident with an empty hand: get on it (when the valley lets you)
         if (player.isShiftKeyDown && stack.isEmpty) com.rickygamer28.sanctuary.life.Riding.interact(player, target)?.let { return it }
+        // a visitor: pet it (empty hand) or feed it (a berry), when the owner lets visitors do that
+        if (player is ServerPlayer && !player.isShiftKeyDown && target.tethering is SanctuaryTethering) {
+            val action = if (stack.isEmpty) "pet" else if (Interactions.isBerry(stack)) "feed" else null
+            if (action != null && Interactions.guest(player, target, action)) return InteractionResult.SUCCESS
+        }
         if (!stack.`is`(ModContent.JOURNAL.get())) return residentPage(player, target, stack)
         val tethering = target.tethering as? SanctuaryTethering ?: return null
         val sp = player as? ServerPlayer ?: return InteractionResult.SUCCESS

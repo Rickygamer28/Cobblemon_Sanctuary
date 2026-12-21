@@ -258,6 +258,18 @@ class Sanctuary(
     /** Is [key] on in this valley (as far as its owner is concerned)? */
     fun on(key: String) = key !in ownerOff
 
+    /**
+     * Members the owner trusts with the valley's everyday care: its looks, repairs, the crowd, the basket and the
+     * switches on the Home page. Size, Reshape, who lives here and who may visit stay the owner's.
+     */
+    val caretakers: MutableSet<UUID> = linkedSetOf()
+
+    /** May [uuid] see to the valley's everyday care (its owner, or a caretaker)? */
+    fun canCare(uuid: UUID) = uuid == owner || (uuid in caretakers && uuid in members)
+
+    /** What visitors (players who don't live here) may do with the residents: "pet", "feed", "ride". None at first. */
+    val guestAllow: MutableSet<String> = linkedSetOf()
+
     /** Goals whose reward was already collected. */
     val claimed: MutableSet<String> = linkedSetOf()
 
@@ -456,6 +468,8 @@ class Sanctuary(
         t.put("Stats", CompoundTag().also { c -> stats.forEach { (k, v) -> c.putInt(k, v) } })
         t.put("BasketOff", ListTag().also { l -> basketOff.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
         t.put("OwnerOff", ListTag().also { l -> ownerOff.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
+        t.put("GuestAllow", ListTag().also { l -> guestAllow.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
+        t.put("Caretakers", ListTag().also { l -> caretakers.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it.toString())) } })
         t.put("Claimed", ListTag().also { l -> claimed.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
         t.put("Reached", ListTag().also { l -> reached.forEach { l.add(net.minecraft.nbt.StringTag.valueOf(it)) } })
         t.putUUID("Id", id)
@@ -612,6 +626,8 @@ class Sanctuary(
             t.getList("Claimed", Tag.TAG_STRING.toInt()).forEach { s.claimed += it.asString }
             t.getList("BasketOff", Tag.TAG_STRING.toInt()).forEach { s.basketOff += it.asString }
             t.getList("OwnerOff", Tag.TAG_STRING.toInt()).forEach { s.ownerOff += it.asString }
+            t.getList("GuestAllow", Tag.TAG_STRING.toInt()).forEach { s.guestAllow += it.asString }
+            t.getList("Caretakers", Tag.TAG_STRING.toInt()).forEach { e -> runCatching { UUID.fromString(e.asString) }.getOrNull()?.let { s.caretakers += it } }
             t.getList("Reached", Tag.TAG_STRING.toInt()).forEach { s.reached += it.asString }
             if (t.contains("PortalPos")) s.portalPos = BlockPos.of(t.getLong("PortalPos"))
             t.getList("Members", Tag.TAG_COMPOUND.toInt()).forEach { e ->

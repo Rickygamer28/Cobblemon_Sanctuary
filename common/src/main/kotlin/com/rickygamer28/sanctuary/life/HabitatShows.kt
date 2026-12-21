@@ -415,6 +415,8 @@ object HabitatShows {
         val day = (level.dayTime / 24000L).toInt()
         fun once(kind: String, from: Long, to: Long, chance: Int, zone: String, go: () -> Unit) {
             if (t !in from..to || zone !in s.unlocked) return
+            // (unless the valley's owner turned it off)
+            if (!com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, kind.substringBefore('-'))) return
             val key = "$kind:${s.id}"
             if (rolled[key] == day) return
             val h = s.habitats[zone] ?: return

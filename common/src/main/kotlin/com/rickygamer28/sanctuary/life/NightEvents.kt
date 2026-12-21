@@ -41,7 +41,11 @@ object NightEvents {
         if ((now / 20L + (s.id.hashCode() and 63)) % 60L != 0L) return
         lastNight[s.id] = day
         if (level.random.nextInt(3) != 0) return
-        val aurora = "ice" in s.unlocked && level.random.nextBoolean()
+        // (what the valley's owner lets happen)
+        val canAurora = "ice" in s.unlocked && com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, "aurora")
+        val canMeteors = com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, "meteors")
+        if (!canAurora && !canMeteors) return
+        val aurora = canAurora && (!canMeteors || level.random.nextBoolean())
         start(level, s, rt, if (aurora) "aurora" else "meteors", players, false)
     }
 

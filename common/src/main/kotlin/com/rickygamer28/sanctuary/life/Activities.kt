@@ -222,7 +222,7 @@ object Activities {
         if (rumbled[s.id] != day) {
             rumbled[s.id] = day
             // now and then the rumble is the start of a real eruption
-            if (level.random.nextInt(4) == 0 && Spectacles.erupt(level, s) == null) return
+            if (com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, "eruption") && level.random.nextInt(4) == 0 && Spectacles.erupt(level, s) == null) return
             Migrations.gather(level, s, rt.live.values.filter { free(it, now) && "fire" in types(it) }.take(8), "fire", now, 20L * 60)
             tell(watchers, "The volcano rumbles! Embers light up the dusk.", ChatFormatting.GOLD)
             s.logEvent("The volcano rumbled at dusk, and the Fire types gathered to watch.")

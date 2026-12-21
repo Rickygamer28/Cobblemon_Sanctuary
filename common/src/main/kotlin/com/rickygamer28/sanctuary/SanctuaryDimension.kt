@@ -43,6 +43,42 @@ object SanctuaryDimension {
         player.teleportTo(level, x + 0.5, y.toDouble(), z + 0.5, player.yRot, player.xRot)
     }
 
+    private val lastUnstuck = HashMap<java.util.UUID, Long>()
+
+    /**
+     * Out of anywhere a player can't get out of (they can't break blocks here): under the ground, straight up onto
+     * it; anywhere else, back to the town, where one arrives. Once every 30 seconds.
+     */
+    fun unstuck(player: ServerPlayer) {
+        val level = player.serverLevel()
+        if (!isSanctuary(level)) return player.sendSystemMessage(com.rickygamer28.sanctuary.ui.Text.info("You're not in a sanctuary."))
+        val s = Sanctuaries.data(player.server).near(player.blockPosition(), Sanctuaries.RIM)
+            ?: return player.sendSystemMessage(com.rickygamer28.sanctuary.ui.Text.info("You're not in a sanctuary."))
+        val now = level.gameTime
+        val last = lastUnstuck[player.uuid]
+        if (last != null && now - last < 600) return player.sendSystemMessage(com.rickygamer28.sanctuary.ui.Text.info("Wait a few seconds before using Unstuck again."))
+        lastUnstuck[player.uuid] = now
+        if (player.isPassenger) player.stopRiding()
+        val x = player.blockX
+        val z = player.blockZ
+        val top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
+        // under the ground (a cave, a hole with a roof): straight up, if the ground there is safe to stand on
+        val ground = BlockPos(x, top - 1, z)
+        val safe = level.getFluidState(ground).isEmpty && level.getFluidState(ground.above()).isEmpty &&
+            !level.getBlockState(ground).getCollisionShape(level, ground).isEmpty &&
+            level.getBlockState(ground.above()).getCollisionShape(level, ground.above()).isEmpty &&
+            level.getBlockState(ground.above(2)).getCollisionShape(level, ground.above(2)).isEmpty
+        player.fallDistance = 0f
+        if (top > player.blockY + 2 && safe) {
+            player.teleportTo(level, x + 0.5, top.toDouble(), z + 0.5, player.yRot, player.xRot)
+            player.sendSystemMessage(com.rickygamer28.sanctuary.ui.Text.info("Up you go."))
+            return
+        }
+        // anywhere else: the town, where one arrives
+        travel(player, s)
+        player.sendSystemMessage(com.rickygamer28.sanctuary.ui.Text.info("Back to the town."))
+    }
+
     /** Back to where the player came from (or the world spawn). */
     fun returnHome(player: ServerPlayer) {
         val server = player.server

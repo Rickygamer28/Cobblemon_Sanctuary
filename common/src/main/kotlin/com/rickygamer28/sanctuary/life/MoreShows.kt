@@ -601,7 +601,7 @@ object MoreShows {
     }
 
     /** The Valley Heart grew: fireworks over the plaza. */
-    fun heartGrew(level: ServerLevel, s: Sanctuary) { runCatching { fireworks(level, s) } }
+    fun heartGrew(level: ServerLevel, s: Sanctuary) { if (com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, "fireworks")) runCatching { fireworks(level, s) } }
 
     // ------------------------------------------------------------------ finds: what mining them gives
 
@@ -704,6 +704,8 @@ object MoreShows {
         val day = (level.dayTime / 24000L).toInt()
         fun once(kind: String, from: Long, to: Long, chance: Int, zone: String, go: () -> Unit) {
             if (t !in from..to || zone != ZoneLayout.HUB && zone !in s.unlocked) return
+            // (unless the valley's owner turned it off)
+            if (!com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, kind)) return
             val key = "$kind:${s.id}"
             if (rolled[key] == day) return
             val near = if (zone == ZoneLayout.HUB) players.any { hypot(it.x - s.center.x, it.z - s.center.z) < s.size.hubRadius + 140 }

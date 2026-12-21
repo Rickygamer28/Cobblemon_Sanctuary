@@ -35,7 +35,7 @@ object Riding {
         val tethering = entity.tethering as? SanctuaryTethering ?: return true
         val s = Sanctuaries.find(player.server, tethering.sanctuaryId)?.second ?: return true
         val name = entity.pokemon.getDisplayName(false).string
-        if (!s.isMember(player.uuid)) {
+        if (!s.isMember(player.uuid) && "ride" !in s.guestAllow) {
             player.displayClientMessage(Text.info("$name lives in someone else's sanctuary, and won't let you on."), true)
             return false
         }

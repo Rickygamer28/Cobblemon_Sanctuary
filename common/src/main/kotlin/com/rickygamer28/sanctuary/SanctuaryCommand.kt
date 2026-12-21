@@ -79,6 +79,8 @@ object SanctuaryCommand {
                         .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player()).executes { ctx -> visit(ctx, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")) }),
                 )
                 .then(Commands.literal("gift").executes { ctx -> gift(ctx) })
+                // out of somewhere you can't get out of (anyone in a sanctuary)
+                .then(Commands.literal("unstuck").executes { ctx -> SanctuaryDimension.unstuck(ctx.source.playerOrException); 1 })
                 // the valley's guardian (Golden Heart): list your legendaries, or name one
                 .then(
                     Commands.literal("guardian")

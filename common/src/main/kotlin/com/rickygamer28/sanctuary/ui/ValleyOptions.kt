@@ -24,9 +24,32 @@ object ValleyOptions {
         Option("requests", "Requests", "Residents ask for things", { on(C.requestsEnabled) }),
         Option("visitors", "Visitors", "Wild Pokémon come to visit", { on(C.visitorsEnabled) }),
         Option("greetings", "Greetings", "Residents greet you when you come", { on(C.greetings) }),
+        Option("shows", "Sky shows", "Eruptions, auroras, meteor showers and the other shows", { true }),
     ) + (if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) listOf(
         Option("trainers", "Trainers", "Trainers visit the town", { on(C.trainerVisits) }),
     ) else emptyList()) }
+
+    /** A sky show, and the habitat it happens in (null: anywhere / the town). */
+    class Show(val key: String, val label: String, val zone: String?)
+
+    /** Each show the owner can turn off on its own (with "Sky shows" on). */
+    val SHOWS = listOf(
+        Show("eruption", "Eruptions", "fire"), Show("geysers", "Geysers", "fire"),
+        Show("aurora", "Auroras", "ice"), Show("meteors", "Meteor showers", null),
+        Show("sandstorm", "Sandstorms", "ground"), Show("storm", "Thunderstorms", "electric"),
+        Show("fireflies", "Fireflies", "grass"), Show("rain", "Rainstorms", "water"), Show("whirl", "Whirlpools", "water"),
+        Show("slide", "Rockslides", "rock"), Show("bloom", "Crystal blooms", "rock"),
+        Show("flight", "Dragon flights", "dragon"), Show("hoard", "Dragon hoards", "dragon"),
+        Show("wisps", "Wisps", "ghost"), Show("fog", "Fog", "ghost"),
+        Show("petals", "Petal storms", "fairy"), Show("moonbloom", "Moon blooms", "fairy"),
+        Show("lanterns", "Lanterns", null), Show("fireworks", "Fireworks", null),
+    )
+
+    /** May the show [key] happen in this valley (its owner hasn't turned it, or all shows, off)? */
+    fun showOn(s: Sanctuary, key: String) = s.on("shows") && s.on("show:$key")
+
+    /** What visitors may be allowed to do with the residents. */
+    val GUEST = listOf("pet" to "Pet", "feed" to "Feed", "ride" to "Ride")
 
     /** For the Home page: each option, whether it's on here, and whether the server allows it at all. */
     fun data(s: Sanctuary, t: CompoundTag) {
@@ -39,6 +62,28 @@ object ValleyOptions {
                 it.putBoolean("server", o.server())
             })
         })
+        // the shows of the habitats that are awake (with fireflies, the poison marsh's too)
+        t.put("shows", ListTag().also { l ->
+            for (sh in SHOWS) {
+                if (sh.zone != null && sh.zone !in s.unlocked && !(sh.key == "fireflies" && "poison" in s.unlocked)) continue
+                l.add(CompoundTag().also { it.putString("k", sh.key); it.putString("label", sh.label); it.putBoolean("on", s.on("show:${sh.key}")) })
+            }
+        })
+        t.put("guests", ListTag().also { l ->
+            for ((k, label) in GUEST) l.add(CompoundTag().also { it.putString("k", k); it.putString("label", label); it.putBoolean("on", k in s.guestAllow) })
+        })
+    }
+
+    /** A show switched on or off here. */
+    fun toggleShow(s: Sanctuary, key: String): String? {
+        val sh = SHOWS.firstOrNull { it.key == key } ?: return null
+        return if (s.ownerOff.remove("show:$key")) "${sh.label}: on in this valley." else { s.ownerOff += "show:$key"; "${sh.label}: off in this valley." }
+    }
+
+    /** What visitors may do, switched. */
+    fun toggleGuest(s: Sanctuary, key: String): String? {
+        val label = GUEST.firstOrNull { it.first == key }?.second ?: return null
+        return if (s.guestAllow.remove(key)) "Visitors may no longer ${label.lowercase()} residents." else { s.guestAllow += key; "Visitors may ${label.lowercase()} residents now." }
     }
 
     /** The owner switches [key] on or off here. Returns what to tell them. */

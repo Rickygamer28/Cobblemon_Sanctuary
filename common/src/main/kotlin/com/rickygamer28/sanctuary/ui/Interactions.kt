@@ -38,8 +38,33 @@ object Interactions {
         return null
     }
 
+    /** Is [stack] a berry (for feeding)? */
+    fun isBerry(stack: ItemStack) = stack.`is`(BERRIES)
+
+    /**
+     * A visitor (someone who doesn't live in the sanctuary) petting or feeding a resident, when the owner lets
+     * visitors do that. True when it was handled.
+     */
+    fun guest(player: ServerPlayer, entity: com.cobblemon.mod.common.entity.pokemon.PokemonEntity, action: String): Boolean {
+        val tethering = entity.tethering as? com.rickygamer28.sanctuary.life.SanctuaryTethering ?: return false
+        val (level, s) = Sanctuaries.find(player.server, tethering.sanctuaryId) ?: return false
+        if (s.isMember(player.uuid) || action !in s.guestAllow) return false
+        val rt = Residents.runtime(s)
+        val id = entity.pokemon.uuid
+        val live = rt.live[id] ?: return false
+        actIn(player, Found(level, s, Residents.findRoster(rt, id), live), id, action, null)
+        return true
+    }
+
     fun act(player: ServerPlayer, pokemonId: UUID, action: String, arg: String?) {
         val f = find(player, pokemonId) ?: return say(player, "That Pokémon doesn't live in your sanctuary.", net.minecraft.ChatFormatting.RED)
+        actIn(player, f, pokemonId, action, arg)
+    }
+
+    private fun actIn(player: ServerPlayer, f: Found, pokemonId: UUID, action: String, arg: String?) {
+        // (a visitor: only what the owner lets visitors do)
+        val member = f.s.isMember(player.uuid)
+        if (!member && (action !in setOf("pet", "feed") || action !in f.s.guestAllow)) return
         val pokemon = f.live?.pokemon ?: f.entry?.pokemon ?: return
         val now = f.level.gameTime
         val data = f.s.resident(pokemonId)
@@ -60,7 +85,7 @@ object Interactions {
                     if (owner) pokemon.incrementFriendship(2)
                     say(player, "$name loves it!", net.minecraft.ChatFormatting.GREEN)
                 } else say(player, "$name enjoys the attention.", net.minecraft.ChatFormatting.GRAY)
-                com.rickygamer28.sanctuary.life.Requests.onPet(f.level, f.s, pokemonId, player)
+                if (member) com.rickygamer28.sanctuary.life.Requests.onPet(f.level, f.s, pokemonId, player)
             }
             "play" -> {
                 if (live == null || !near(player, live)) return say(player, "Get close to $name first.", net.minecraft.ChatFormatting.GRAY)
@@ -95,7 +120,7 @@ object Interactions {
                     if (owner) pokemon.incrementFriendship(3)
                 }
                 say(player, "$name happily eats the $berryName.", net.minecraft.ChatFormatting.GREEN)
-                com.rickygamer28.sanctuary.life.Requests.onFed(f.level, f.s, pokemonId, berryItem, player)
+                if (member) com.rickygamer28.sanctuary.life.Requests.onFed(f.level, f.s, pokemonId, berryItem, player)
                 // nearby residents notice the food
                 Residents.runtime(f.s).live.values.filter { it !== live && it.entity.distanceToSqr(live.entity) < 100 && now >= it.busyUntil }.take(3)
                     .forEach { Residents.walkTo(it.entity, player.blockPosition(), 0.45f, 3) }

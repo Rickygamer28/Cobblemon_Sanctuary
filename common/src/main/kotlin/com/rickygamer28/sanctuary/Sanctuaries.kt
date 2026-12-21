@@ -235,6 +235,7 @@ object Sanctuaries {
     /** The owner removes a member. Returns their name, or null if they weren't a member. */
     fun removeMember(s: Sanctuary, member: UUID): String? {
         if (member == s.owner || !s.members.remove(member)) return null
+        s.caretakers.remove(member)
         val name = s.memberNames.remove(member) ?: "?"
         val rt = Residents.runtime(s)
         rt.live.values.filter { it.owner == member }.forEach { Residents.despawn(rt, it) }

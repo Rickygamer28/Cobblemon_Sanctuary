@@ -150,6 +150,7 @@ object SanctuaryGuis {
         t.putString("page", page)
         t.putString("id", s.id.toString())
         t.putBoolean("isOwner", s.owner == player.uuid)
+        t.putBoolean("canCare", s.canCare(player.uuid))
         t.putString("ownerName", s.ownerName)
         t.putInt("size", s.size.ordinal)
         t.putString("sizeLabel", s.size.label)
@@ -250,7 +251,7 @@ object SanctuaryGuis {
         })
         t.put("members", ListTag().also { list ->
             list.add(CompoundTag().also { it.putString("name", s.ownerName); it.putUUID("u", s.owner); it.putBoolean("owner", true) })
-            for (m in s.members) list.add(CompoundTag().also { it.putString("name", s.memberNames[m] ?: "?"); it.putUUID("u", m); it.putBoolean("owner", false) })
+            for (m in s.members) list.add(CompoundTag().also { it.putString("name", s.memberNames[m] ?: "?"); it.putUUID("u", m); it.putBoolean("owner", false); it.putBoolean("care", m in s.caretakers) })
         })
         if (s.owner == player.uuid) {
             t.put("online", ListTag().also { list ->
@@ -529,6 +530,9 @@ object ScreenActions {
         val v = t.getString("v")
         fun refresh(p: String = page) = SanctuaryGuis.send(player, s, p, pokemon)
         fun ownerOnly(): Boolean { if (!owner) say(player, "Only the owner can do that.", ChatFormatting.RED); return owner }
+        // the valley's everyday care: its owner, or a caretaker
+        val care = s.canCare(player.uuid)
+        fun careOnly(): Boolean { if (!care) say(player, "Only the owner or a caretaker can do that.", ChatFormatting.RED); return care }
 
         when (t.getString("a")) {
             "view" -> refresh()
@@ -554,16 +558,37 @@ object ScreenActions {
                 say(player, msg, if (msg.startsWith("Collected")) ChatFormatting.GREEN else ChatFormatting.GRAY)
                 refresh("goals")
             }
+            "show" -> {
+                // a sky show turned off (or back on) in this valley
+                if (careOnly()) ValleyOptions.toggleShow(s, v)?.let { say(player, it, ChatFormatting.GREEN); Sanctuaries.data(level).setDirty() }
+                refresh("home")
+            }
+            "guest" -> {
+                // what visitors may do with the residents
+                if (ownerOnly()) ValleyOptions.toggleGuest(s, v)?.let { say(player, it, ChatFormatting.GREEN); Sanctuaries.data(level).setDirty() }
+                refresh("members")
+            }
+            "caretaker" -> {
+                // the owner makes a member a caretaker (or not)
+                if (ownerOnly() && pokemon != null && pokemon in s.members) {
+                    val name = s.memberNames[pokemon] ?: "?"
+                    if (s.caretakers.remove(pokemon)) say(player, "$name is no longer a caretaker.", ChatFormatting.GREEN)
+                    else { s.caretakers += pokemon; say(player, "$name is a caretaker now: they can see to the valley's looks, repairs, crowd, basket and switches.", ChatFormatting.GREEN) }
+                    Sanctuaries.data(level).setDirty()
+                }
+                refresh("members")
+            }
+            "unstuck" -> { SanctuaryGuis.close(player); player.server.execute { SanctuaryDimension.unstuck(player) } }
             "valley" -> {
                 // the owner turns a part of valley life off (or back on) here
-                if (ownerOnly()) ValleyOptions.toggle(s, v)?.let {
+                if (careOnly()) ValleyOptions.toggle(s, v)?.let {
                     say(player, it, if (it.endsWith("server.")) ChatFormatting.RED else ChatFormatting.GREEN)
                     Sanctuaries.data(level).setDirty()
                 }
                 refresh("home")
             }
             "basket" -> {
-                if (ownerOnly() && v in setOf("drops", "berries", "apricorns", "jobs")) {
+                if (careOnly() && v in setOf("drops", "berries", "apricorns", "jobs")) {
                     if (!s.basketOff.remove(v)) s.basketOff += v
                     Sanctuaries.data(level).setDirty()
                 }
@@ -571,7 +596,7 @@ object ScreenActions {
             }
             "crowd" -> {
                 val c = v.toIntOrNull()?.coerceIn(0, 2) ?: 0
-                if (ownerOnly()) {
+                if (careOnly()) {
                     if (c > 0 && !com.rickygamer28.sanctuary.SanctuaryConfig.allowBigCrowds.get()) say(player, "Bigger crowds are turned off on this server.", ChatFormatting.RED)
                     else {
                         s.crowd = c
@@ -593,7 +618,7 @@ object ScreenActions {
                 refresh("home")
             }
             "repair" -> {
-                if (ownerOnly()) {
+                if (careOnly()) {
                     val here = player.serverLevel()
                     if (!SanctuaryDimension.isSanctuary(here) || Sanctuaries.current(player)?.second?.id != s.id) {
                         say(player, "Stand in your valley, where you want the land repaired.", ChatFormatting.RED)
@@ -612,7 +637,7 @@ object ScreenActions {
                 val type = v.substringBefore(':')
                 val choice = v.substringAfter(':')
                 val valid = choice == com.rickygamer28.sanctuary.world.CustomTypes.OWN || choice == ZoneLayout.HUB || choice in ZoneLayout.HABITATS
-                if (ownerOnly() && com.rickygamer28.sanctuary.world.CustomTypes.isCustom(type) && valid) {
+                if (careOnly() && com.rickygamer28.sanctuary.world.CustomTypes.isCustom(type) && valid) {
                     val before = ZoneLayout.pockets(s)
                     s.customHomes[type] = choice
                     s.noRoomFor.remove(type)
@@ -636,7 +661,7 @@ object ScreenActions {
                 val looks = com.rickygamer28.sanctuary.world.Looks.of(zone)?.takeIf { zone == ZoneLayout.HUB || zone in s.habitats || zone in s.customPockets || zone in s.customSubs }
                 val now = level.gameTime
                 when {
-                    !ownerOnly() -> {}
+                    !careOnly() -> {}
                     looks == null || look == null || look !in looks.indices -> {}
                     look == com.rickygamer28.sanctuary.world.BiomeDresser.lookOf(s, zone) -> {}
                     look >= com.rickygamer28.sanctuary.world.Remix.INDEX && com.rickygamer28.sanctuary.life.Requests.level(s) < com.rickygamer28.sanctuary.life.Requests.LOOKS_LEVEL ->
@@ -661,7 +686,7 @@ object ScreenActions {
                 refresh("biomes")
             }
             "respawn" -> {
-                if (ownerOnly()) {
+                if (careOnly()) {
                     // everyone out goes home and comes out again on proper ground (a few at a time, as usual)
                     val rt = Residents.runtime(s)
                     val n = rt.live.size

@@ -1034,22 +1034,33 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         // actions
         val ay = sy + 60
         val inside = data.getBoolean("inside")
-        val bw = (w - gap * 4) / 5
+        // (the owner, or a caretaker: the valley's everyday care)
+        val care = data.getBoolean("canCare")
+        val nb = if (inside) 6 else 5
+        val bw = (w - gap * (nb - 1)) / nb
         if (inside) button(g, x, ay, bw, 22, "Return home", PURPLE, mx, my) { send("return") }
         else button(g, x, ay, bw, 22, "Go to valley", PURPLE, mx, my) { send("travel") }
         button(g, x + bw + gap, ay, bw, 22, "Reshape", GOLD, mx, my, enabled = owner, why = "Only the owner can reshape it", filled = false) { send("reshape", page = "home") }
-        button(g, x + (bw + gap) * 2, ay, bw, 22, "Repair here", GOOD, mx, my, enabled = owner && inside,
-            why = if (!owner) "Only the owner can repair the land" else "Stand in the valley where you want the land repaired", filled = false) { send("repair", page = "home") }
-        if (owner && inside && over(mx, my, x + (bw + gap) * 2, ay, bw, 22)) tooltip = listOf(
+        button(g, x + (bw + gap) * 2, ay, bw, 22, "Repair here", GOOD, mx, my, enabled = care && inside,
+            why = if (!care) "Only the owner or a caretaker can repair the land" else "Stand in the valley where you want the land repaired", filled = false) { send("repair", page = "home") }
+        if (care && inside && over(mx, my, x + (bw + gap) * 2, ay, bw, 22)) tooltip = listOf(
             Component.literal("Repair the land around you").withColor(GOOD),
             Component.literal("Rebuilds about 40 blocks around where you stand:").withColor(SUB),
             Component.literal("cut trees, leftovers, odd ground. Your own builds aren't touched.").withColor(SUB))
-        button(g, x + (bw + gap) * 3, ay, bw, 22, "Respawn all", BLUE, mx, my, enabled = owner, why = "Only the owner can do this", filled = false) { send("respawn", page = "home") }
-        if (owner && over(mx, my, x + (bw + gap) * 3, ay, bw, 22)) tooltip = listOf(
+        button(g, x + (bw + gap) * 3, ay, bw, 22, "Respawn all", BLUE, mx, my, enabled = care, why = "Only the owner or a caretaker can do this", filled = false) { send("respawn", page = "home") }
+        if (care && over(mx, my, x + (bw + gap) * 3, ay, bw, 22)) tooltip = listOf(
             Component.literal("Respawn all Pokémon").withColor(BLUE),
             Component.literal("Everyone out goes home and comes back out on proper ground.").withColor(SUB),
             Component.literal("Frees Pokémon stuck underground or in walls after a reshape.").withColor(SUB))
         button(g, x + (bw + gap) * 4, ay, bw, 22, "New Journal", ACCENT, mx, my, filled = false) { send("journal", page = "home") }
+        // stuck somewhere you can't get out of (nobody can break blocks here)
+        if (inside) {
+            button(g, x + (bw + gap) * 5, ay, bw, 22, "Unstuck", 0xFF8A93A0.toInt(), mx, my, filled = false) { send("unstuck") }
+            if (over(mx, my, x + (bw + gap) * 5, ay, bw, 22)) tooltip = listOf(
+                Component.literal("Stuck somewhere?"),
+                Component.literal("Under the ground: straight up onto it. Anywhere else: back to the town.").withColor(SUB),
+                Component.literal("Also: /sanctuary unstuck").withColor(DIM))
+        }
         // how many Pokémon are out at once
         val cy = ay + 28
         val caps = data.getIntArray("crowdCaps")
@@ -1062,13 +1073,13 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val cw = (x + w - cx - gap * 2) / 3
         for (i in 0..2) {
             val label = "${labels[i]} (${caps.getOrElse(i) { 0 }})"
-            val ok = owner && (i == 0 || allowed)
+            val ok = care && (i == 0 || allowed)
             if (i == crowd) {
                 box(g, cx, cy, cw, 18, colors[i])
                 g.drawCenteredString(font, fit(label, cw - 6), cx + cw / 2, cy + 5, 0xFFFFFFFF.toInt())
             } else {
                 button(g, cx, cy, cw, 18, label, colors[i], mx, my, enabled = ok, filled = false,
-                    why = if (!owner) "Only the owner can change this" else "Turned off on this server") {
+                    why = if (!care) "Only the owner or a caretaker can change this" else "Turned off on this server") {
                     if (i == 0) send("crowd", "0", page = "home") else confirmCrowd = i
                 }
             }
@@ -1093,18 +1104,44 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 // (onto the next line when there's no room)
                 if (ox + pw > x + w) { ey += 14; ox = x + font.width("In this valley:") + 6 }
                 val hover = over(mx, my, ox, ey - 2, pw, 12)
-                box(g, ox, ey - 2, pw, 12, if (on) mix(GOOD, 0x182029, if (hover && owner && server) 0.45f else 0.6f) else if (hover && owner && server) CARD_HOVER else CARD)
+                box(g, ox, ey - 2, pw, 12, if (on) mix(GOOD, 0x182029, if (hover && care && server) 0.45f else 0.6f) else if (hover && care && server) CARD_HOVER else CARD)
                 g.drawString(font, label, ox + 4, ey, if (on) TEXT else DIM, false)
                 if (!server) g.fill(ox + 3, ey + 3, ox + pw - 3, ey + 4, DIM)
                 if (hover) tooltip = listOf(
                     Component.literal(o.getString("what")),
                     Component.literal(when {
                         !server -> "Turned off on this server"
-                        !owner -> if (on) "On in this valley" else "Off in this valley (the owner's choice)"
+                        !care -> if (on) "On in this valley" else "Off in this valley (the owner's choice)"
                         on -> "On here (click to turn it off in this valley)"
                         else -> "Off here (click to turn it back on)"
                     }).withStyle(net.minecraft.ChatFormatting.GRAY))
-                if (owner && server) hit(ox, ey - 2, pw, 12) { send("valley", o.getString("k"), page = "home") }
+                if (care && server) hit(ox, ey - 2, pw, 12) { send("valley", o.getString("k"), page = "home") }
+                ox += pw + 3
+            }
+            ey += 16
+        }
+        // the sky shows, each on its own (with "Sky shows" on)
+        val showsOn = (0 until opts.size).map { opts.getCompound(it) }.firstOrNull { it.getString("k") == "shows" }?.getBoolean("on") ?: false
+        val shows = data.getList("shows", Tag.TAG_COMPOUND.toInt())
+        if (showsOn && shows.size > 0) {
+            text(g, "Sky shows:", x, ey, SUB)
+            val left = x + font.width("In this valley:") + 6
+            var ox = left
+            for (k in 0 until shows.size) {
+                val o = shows.getCompound(k)
+                val label = o.getString("label")
+                val on = o.getBoolean("on")
+                val pw = font.width(label) + 8
+                if (ox + pw > x + w) { ey += 14; ox = left }
+                val hover = over(mx, my, ox, ey - 2, pw, 12)
+                box(g, ox, ey - 2, pw, 12, if (on) mix(GOLD, 0x182029, if (hover && care) 0.45f else 0.6f) else if (hover && care) CARD_HOVER else CARD)
+                g.drawString(font, label, ox + 4, ey, if (on) TEXT else DIM, false)
+                if (hover) tooltip = listOf(Component.literal(label), Component.literal(when {
+                    !care -> if (on) "Happens in this valley" else "Off in this valley (the owner's choice)"
+                    on -> "Happens here now and then (click to turn it off in this valley)"
+                    else -> "Off here (click to turn it back on)"
+                }).withStyle(net.minecraft.ChatFormatting.GRAY))
+                if (care) hit(ox, ey - 2, pw, 12) { send("show", o.getString("k"), page = "home") }
                 ox += pw + 3
             }
             ey += 16
@@ -1138,7 +1175,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 g.drawString(font, label, bx2 + 4, ey, if (on) TEXT else DIM, false)
                 if (hover) tooltip = listOf(Component.literal(if (on) "Residents bring $label (click to stop)" else "Residents don't bring $label (click to allow)"),
                     Component.literal("Each item stops at ${data.getInt("basketCap")} in the basket (the Valley Heart makes room for more).").withStyle(net.minecraft.ChatFormatting.GRAY))
-                if (owner) hit(bx2, ey - 2, pw2, 12) { send("basket", key, page = "home") }
+                if (care) hit(bx2, ey - 2, pw2, 12) { send("basket", key, page = "home") }
                 bx2 -= 3
             }
         }
@@ -1705,7 +1742,8 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 !live -> "No room yet: Reshape to add it to the map"
                 else -> b.types.ifEmpty { "Normal" } + (b.looks.getOrNull(b.look)?.let { " · ${it.first}" } ?: "")
             }
-            val owner = data.getBoolean("isOwner")
+            // (the owner, or a caretaker)
+            val owner = data.getBoolean("canCare")
             val lookRoom = (if (owner && b.looks.size > 1) font.width("Look") + 20 else 0) + (if (owner && b.custom && !b.townOnly) font.width("Home") + 18 else 0)
             text(g, fit(sub, lw - 14 - lookRoom), lx + 9, by + 17, if (homeless) SUB else if (!live && b.awake) GOLD else DIM)
             if (hover) {
@@ -2120,13 +2158,44 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             g.drawCenteredString(font, name.take(1).uppercase(), x + 13, ly + 8, 0xFFFFFFFF.toInt())
             text(g, name, x + 28, ly + 8, TEXT)
             if (m.getBoolean("owner")) pill(g, "Owner", GOLD, x + 32 + font.width(name), ly + 6)
-            else if (owner) {
+            else if (m.getBoolean("care")) pill(g, "Caretaker", GOOD, x + 32 + font.width(name), ly + 6)
+            if (!m.getBoolean("owner") && owner) {
                 val u = m.getUUID("u")
                 button(g, x + w - 64, ly + 4, 58, 16, "Remove", BAD, mx, my, filled = false) { send("kick", pokemon = u, page = "members") }
+                // a caretaker sees to the valley's everyday care: looks, repairs, the crowd, the basket, the switches
+                val care = m.getBoolean("care")
+                val cl = if (care) "Not caretaker" else "Make caretaker"
+                val cw = font.width(cl) + 12
+                button(g, x + w - 70 - cw, ly + 4, cw, 16, cl, GOOD, mx, my, filled = false) { send("caretaker", pokemon = u, page = "members") }
+                if (over(mx, my, x + w - 70 - cw, ly + 4, cw, 16)) tooltip = listOf(
+                    Component.literal(if (care) "$name is a caretaker" else "Make $name a caretaker"),
+                    Component.literal("Caretakers can change looks, repair the land, respawn, the crowd, the basket and the Home page's switches.").withColor(SUB),
+                    Component.literal("Size, Reshape, members and visitors stay yours.").withColor(DIM))
             }
             ly += 28
         }
         ly += 6
+        // what visitors may do with the residents (the owner's choice; none at first)
+        val guests = data.getList("guests", Tag.TAG_COMPOUND.toInt())
+        if (guests.size > 0) {
+            text(g, "Visitors may:", x, ly, SUB)
+            var gx = x + font.width("Visitors may:") + 6
+            for (k in 0 until guests.size) {
+                val o = guests.getCompound(k)
+                val label = o.getString("label")
+                val on = o.getBoolean("on")
+                val pw = font.width(label) + 8
+                val hover = over(mx, my, gx, ly - 2, pw, 12)
+                box(g, gx, ly - 2, pw, 12, if (on) mix(GOOD, 0x182029, if (hover && owner) 0.45f else 0.6f) else if (hover && owner) CARD_HOVER else CARD)
+                g.drawString(font, label, gx + 4, ly, if (on) TEXT else DIM, false)
+                if (hover) tooltip = listOf(
+                    Component.literal(when (o.getString("k")) { "pet" -> "Visitors may pet residents (right-click with an empty hand)"; "feed" -> "Visitors may feed residents berries (right-click with a berry)"; else -> "Visitors may ride residents (sneak and right-click)" }),
+                    Component.literal(if (!owner) (if (on) "Allowed here" else "Not allowed here") else if (on) "Allowed (click to stop)" else "Not allowed (click to allow)").withStyle(net.minecraft.ChatFormatting.GRAY))
+                if (owner) hit(gx, ly - 2, pw, 12) { send("guest", o.getString("k"), page = "members") }
+                gx += pw + 3
+            }
+            ly += 18
+        }
         if (owner) {
             text(g, "Invite someone who's online", x, ly, SUB)
             ly += 13
