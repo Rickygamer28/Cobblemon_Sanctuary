@@ -24,7 +24,7 @@ object ValleyOptions {
         Option("requests", "Requests", "Residents ask for things", { on(C.requestsEnabled) }),
         Option("visitors", "Visitors", "Wild Pokémon come to visit", { on(C.visitorsEnabled) }),
         Option("greetings", "Greetings", "Residents greet you when you come", { on(C.greetings) }),
-        Option("shows", "Sky shows", "Eruptions, auroras, meteor showers and the other shows", { true }),
+        Option("shows", "World events", "Eruptions, auroras, meteor showers and the other events", { true }),
     ) + (if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) listOf(
         Option("trainers", "Trainers", "Trainers visit the town", { on(C.trainerVisits) }),
     ) else emptyList()) }
@@ -32,7 +32,7 @@ object ValleyOptions {
     /** A sky show, and the habitat it happens in (null: anywhere / the town). */
     class Show(val key: String, val label: String, val zone: String?)
 
-    /** Each show the owner can turn off on its own (with "Sky shows" on). */
+    /** Each show the owner can turn off on its own (with "World events" on). */
     val SHOWS = listOf(
         Show("eruption", "Eruptions", "fire"), Show("geysers", "Geysers", "fire"),
         Show("aurora", "Auroras", "ice"), Show("meteors", "Meteor showers", null),

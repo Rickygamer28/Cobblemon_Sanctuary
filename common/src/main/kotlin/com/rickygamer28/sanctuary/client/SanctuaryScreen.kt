@@ -1120,11 +1120,11 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             }
             ey += 16
         }
-        // the sky shows, each on its own (with "Sky shows" on)
+        // the world events, each on its own (with "World events" on)
         val showsOn = (0 until opts.size).map { opts.getCompound(it) }.firstOrNull { it.getString("k") == "shows" }?.getBoolean("on") ?: false
         val shows = data.getList("shows", Tag.TAG_COMPOUND.toInt())
         if (showsOn && shows.size > 0) {
-            text(g, "Sky shows:", x, ey, SUB)
+            text(g, "World events:", x, ey, SUB)
             val left = x + font.width("In this valley:") + 6
             var ox = left
             for (k in 0 until shows.size) {
