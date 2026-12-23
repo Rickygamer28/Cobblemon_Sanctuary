@@ -163,6 +163,72 @@ jobs:
           ( fabric_test ) &
           wait
 
+      - name: Gravelmon check (real servers with the newest Gravelmon, Gravel's Extended Battles and Mega Showdown)
+        # only when the commit message asks for it with [gravel]
+        if: steps.build.outputs.status == '0' && contains(github.event.head_commit.message, '[gravel]')
+        timeout-minutes: 45
+        run: |
+          set +e
+          ROOT=$PWD
+          G=$ROOT/ci-out/gravel; mkdir -p "$G"
+          props() { echo "eula=true" > eula.txt; printf 'server-port=%s\nonline-mode=false\nmax-tick-time=-1\nspawn-protection=0\nlevel-type=minecraft\\:flat\nview-distance=4\nsimulation-distance=4\n' "$1" > server.properties; }
+          code() { # a Gravelmon selection code, if one is kept in .ci/gravel-code: into every config that has a selectionCode
+            [ -s "$ROOT/.ci/gravel-code" ] || return 0
+            C=$(head -1 "$ROOT/.ci/gravel-code")
+            for f in $(grep -rl selectionCode config 2>/dev/null); do sed -i -E "s|(\"selectionCode\"[[:space:]]*[:=][[:space:]]*)\"[^\"]*\"|\1\"$C\"|" "$f"; done
+          }
+          keep() { # $1 = server dir, $2 = name
+            cp "$1/server.log" "$G/$2-server.log" 2>/dev/null
+            grep -E "selftest|Sanctuary|sanctuary|ERROR|Exception|Caused by|gravel|Gravel|GEB|mega_showdown|Mixin|mixin" "$1/server.log" | head -600 > "$G/$2-highlights.txt"
+            cp "$1/selftest-report.txt" "$G/$2-selftest-report.txt" 2>/dev/null
+            ls -la "$1/mods" > "$G/$2-mods.txt"; find "$1/config" -maxdepth 2 2>/dev/null | head -100 > "$G/$2-configs.txt"
+            for f in $(grep -rli "gravel\|selection" "$1/config" 2>/dev/null | head -5); do echo "== $f"; head -c 4000 "$f"; echo; done > "$G/$2-gravel-config.txt"
+            find "$1" -maxdepth 3 -ipath "*gravelmon*" 2>/dev/null | head -50 > "$G/$2-gravel-files.txt"
+            for c in $(ls -d "$1"/crash-reports/* 2>/dev/null | head -2); do cp "$c" "$G/$2-crash-$(basename "$c")"; done
+          }
+          first() { # $1 = start command: start, wait till it's up (or gone), then stop it; makes the configs
+            rm -f in.fifo; mkfifo in.fifo
+            ( timeout 12m bash -c "$1" < in.fifo > first.log 2>&1 ) &
+            P=$!
+            exec 3>in.fifo
+            for i in $(seq 1 660); do grep -q "Done (" first.log 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 1; done
+            sleep 20; echo stop >&3; wait $P; exec 3>&-
+            grep -E "ERROR|Exception|gravel|Gravel|selection|Caused by|Done \(" first.log | head -300 > first-highlights.txt
+          }
+          neo() {
+            D=$ROOT/ci-gravel-neo; mkdir -p "$D/mods"; cd "$D"
+            curl -fsSL -o installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEO/neoforge-$NEO-installer.jar"
+            java -jar installer.jar --installServer > install.log 2>&1
+            curl -fsSL -o mods/cobblemon.jar "$COBBLE_URL"
+            curl -fsSL -o mods/kotlinforforge.jar "$(curl -fsSL 'https://api.modrinth.com/v2/project/kotlin-for-forge/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')"
+            python3 "$ROOT/.ci/gravel.py" neoforge mods "$G" > "$G/neoforge-fetch.log" 2>&1
+            cp "$ROOT"/neoforge/build/libs/*.jar mods/; rm -f mods/*-sources.jar
+            props 25567
+            printf '\n-Xmx5G\n' >> user_jvm_args.txt
+            first "./run.sh nogui"; code
+            printf '\n-Dsanctuary.selftest=SMALL\n-Dsanctuary.selftest.seed=4\n' >> user_jvm_args.txt
+            timeout 30m ./run.sh nogui > server.log 2>&1; echo "exit=$?" >> server.log
+            cp first-highlights.txt "$G/neoforge-first-highlights.txt"; keep "$D" neoforge
+          }
+          fab() {
+            D=$ROOT/ci-gravel-fabric; mkdir -p "$D/mods"; cd "$D"
+            curl -fsSL -o fabric-server.jar "https://meta.fabricmc.net/v2/versions/loader/1.21.1/$FLOADER/$FINSTALLER/server/jar"
+            curl -fsSL -o mods/cobblemon.jar "$COBBLE_F_URL"
+            curl -fsSL -o mods/fabric-api.jar "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
+            curl -fsSL -o mods/fabric-language-kotlin.jar "https://maven.fabricmc.net/net/fabricmc/fabric-language-kotlin/$FLK/fabric-language-kotlin-$FLK.jar"
+            python3 "$ROOT/.ci/gravel.py" fabric mods "$G" > "$G/fabric-fetch.log" 2>&1
+            cp "$ROOT"/fabric/build/libs/*.jar mods/; rm -f mods/*-sources.jar
+            props 25568
+            first "java -Xmx5G -jar fabric-server.jar nogui"; code
+            timeout 30m java -Xmx5G -Dsanctuary.selftest=SMALL -Dsanctuary.selftest.seed=4 -jar fabric-server.jar nogui > server.log 2>&1; echo "exit=$?" >> server.log
+            cp first-highlights.txt "$G/fabric-first-highlights.txt"; keep "$D" fabric
+          }
+          ( neo ) &
+          ( fab ) &
+          wait
+          # the full logs are big: keep their ends
+          for f in "$G"/*-server.log; do tail -400 "$f" > "${f%.log}-tail.log"; rm -f "$f"; done
+
       - name: Publish results to ci-output branch
         if: always()
         timeout-minutes: 5

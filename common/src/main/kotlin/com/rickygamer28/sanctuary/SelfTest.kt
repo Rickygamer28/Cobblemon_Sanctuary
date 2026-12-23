@@ -407,11 +407,56 @@ object SelfTest {
         log("healed: ${s.tempBlocks.size} still changed (want 0), ${s.meteorites.size} meteorites and ${s.finds.size} finds left, $wrong of ${sample.size} sampled blocks not back as they were, ${fx()} effects left")
     }
 
+    /** Gravelmon (and Gravel's Extended Battles): its Pokémon, its types and where they live, its forms and Megas. */
+    private fun gravelChecks(level: ServerLevel) {
+        val all = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.species
+        val implemented = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented
+        val gravel = all.filter { it.resourceIdentifier.namespace != "cobblemon" }
+        log("gravelmon: ${all.size} species (${implemented.size} implemented), ${gravel.size} not Cobblemon's (by namespace ${gravel.groupingBy { it.resourceIdentifier.namespace }.eachCount()}), " +
+            "${all.count { "not_modeled" in it.labels }} labelled not_modeled")
+        val standard = setOf("normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy")
+        val types = com.cobblemon.mod.common.api.types.ElementalTypes.all().map { it.name.lowercase() }
+        val forms = all.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) } }
+        log("gravelmon types: ${types.size} (${types.filter { it !in standard }.joinToString()})")
+        for (t in types.filter { it !in standard }) {
+            val n = forms.count { f -> f.types.any { it.name.equals(t, true) } }
+            log("  type $t: $n forms; lives in ${com.rickygamer28.sanctuary.world.CustomTypes.defaultHome(t)}${if (com.rickygamer28.sanctuary.world.CustomTypes.townOnly(t)) " (town only)" else ""}; own habitat \"${com.rickygamer28.sanctuary.world.CustomTypes.habitatName(t)}\"")
+        }
+        // a few of its Pokémon as residents would be: their types and the habitat they'd live in
+        val sample = gravel.filter { it.implemented }.shuffled(java.util.Random(7)).take(12)
+        log("gravelmon residents: " + sample.joinToString(" | ") { sp ->
+            runCatching {
+                val pk = sp.create(20)
+                "${sp.name} ${com.rickygamer28.sanctuary.world.TypeLogic.finalTypes(pk)} -> ${com.rickygamer28.sanctuary.world.TypeLogic.homeZone(pk, null, ZoneLayout.HABITATS)}"
+            }.getOrElse { "${sp.name} FAILED ($it)" }
+        })
+        // forms: the ones treated as battle-only (never put in the valley), and Gravelmon's new X, Nuclear and Armored forms
+        val gforms = gravel.flatMap { sp -> sp.forms.map { sp to it } }
+        val battle = gforms.filter { (_, f) -> com.rickygamer28.sanctuary.life.MegaCompat.battleFormName(f.name) }
+        log("gravelmon forms: ${gforms.size}; battle-only by name: ${battle.size} (${battle.take(15).joinToString { (sp, f) -> sp.name + "-" + f.name }})")
+        for (a in listOf("x", "nuclear", "armored")) {
+            val with = (all.flatMap { sp -> sp.forms.map { sp to it } }).filter { (_, f) -> f.aspects.any { it.equals(a, true) } }
+            log("  forms with aspect $a: ${with.size} (${with.take(6).joinToString { (sp, f) -> sp.name + "-" + f.name }}), battle-only by name: ${with.count { (_, f) -> com.rickygamer28.sanctuary.life.MegaCompat.battleFormName(f.name) }}")
+        }
+        // Megas: what's found, and one of Gravelmon's taken and put back
+        val server = level.server
+        log("gravelmon megas: ${com.rickygamer28.sanctuary.life.MegaCompat.summary(server)}")
+        val megaSpecies = com.rickygamer28.sanctuary.life.MegaCompat.speciesOf(server, "gravelmon")
+        log("  gravelmon mega species: ${megaSpecies.size} (${megaSpecies.take(12).joinToString()})")
+        for (name in megaSpecies.take(4)) runCatching {
+            val sp = all.firstOrNull { it.name.lowercase().replace(" ", "").replace("-", "") == name } ?: run { log("  $name: no such species"); return@runCatching }
+            val pk = sp.create(50)
+            log("  ${sp.name}: change here ${com.rickygamer28.sanctuary.life.MegaCompat.changeFor(server, pk)}; taken and put back: ${com.rickygamer28.sanctuary.life.MegaCompat.selfTest(pk)}")
+        }.onFailure { log("  $name: FAILED ($it)") }
+    }
+
     /** The other mods the sanctuary works with: loaded, and doing what they should. */
     private fun compatChecks(level: ServerLevel, s: Sanctuary) {
         log("== compatibility")
         val ids = listOf("jade", "wthit", "pastureloot", "cobbreeding", "fightorflight", "accessories", "curios", "rctmod", "cobblemon_expeditions")
         log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
+        if (Platform.current.isModLoaded("gravelmon")) runCatching { gravelChecks(level) }
+            .onFailure { log("gravelmon: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] gravelmon", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
         runCatching {
             val swimmers = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }

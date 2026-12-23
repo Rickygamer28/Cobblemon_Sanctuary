@@ -516,6 +516,20 @@ object MegaCompat {
     }
 
     /** For the self-test: a Pokémon changed as a play-fight would (an aspect added), then found in a party: is it put back? */
+    /** For the self test: the changes found, by the data pack they come from. */
+    fun summary(server: MinecraftServer): String {
+        val list = load(server)
+        val from = list.groupingBy { it.items.first().substringBefore(':') }.eachCount()
+        return "${list.count { it.kind == Kind.MEGA }} megas, ${list.count { it.kind == Kind.PRIMAL }} primals, ${list.count { it.kind == Kind.FORM }} other changes; by pack $from"
+    }
+
+    /** For the self test: the species a pack's changes are for, and the change a Pokémon would take here (null: none). */
+    fun speciesOf(server: MinecraftServer, pack: String): List<String> =
+        load(server).filter { it.items.first().startsWith("$pack:") }.flatMap { it.species }.distinct()
+
+    fun changeFor(server: MinecraftServer, pokemon: Pokemon): String? =
+        stoneFor(server, pokemon, net.minecraft.util.RandomSource.create(1), megas = true, forms = true)?.let { "${it.kind} ${it.apply}" }
+
     fun selfTest(pokemon: Pokemon): String {
         val before = pokemon.aspects.toSet()
         applyTo(pokemon, null, listOf(ADD + "mega"))
