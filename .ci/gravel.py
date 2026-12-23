@@ -35,7 +35,7 @@ def fetch(project, why):
         lines.append(f"{project}: NO {loader} 1.21.1 BUILD (needed by {why})")
         return
     slug = get(f"{API}/project/{project}").get("slug", project)
-    if slug in SKIP or slug in done:
+    if slug in SKIP or (slug != project and slug in done):
         return
     done.add(slug)
     f = next((f for f in v["files"] if f.get("primary")), v["files"][0])
