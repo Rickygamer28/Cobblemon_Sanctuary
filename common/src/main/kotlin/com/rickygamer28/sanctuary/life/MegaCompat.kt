@@ -114,6 +114,8 @@ object MegaCompat {
     private fun load(server: MinecraftServer): List<Stone> {
         if (loadedFor === server) stones?.let { return it }
         val list = ArrayList<Stone>()
+        // items by their id without underscores: an addon's stone can be named "delta_blastoisite" for the file "deltablastoisite"
+        val itemsByName = runCatching { BuiltInRegistries.ITEM.keySet().groupBy({ "${it.namespace}:${it.path.replace("_", "")}" }, { it.toString() }) }.getOrDefault(emptyMap())
         for ((folder, heldForm) in FOLDERS) runCatching {
             val found = server.resourceManager.listResources("mega_showdown/$folder") { it.path.endsWith(".json") }
             for ((id, res) in found) {
@@ -141,6 +143,7 @@ object MegaCompat {
                     val aspectCond = apply?.getAsJsonObject("aspect")
                     val items = linkedSetOf("${id.namespace}:$file", "mega_showdown:$file")
                     for (key in listOf("item", "item_id", "items")) items += strings(json.get(key))
+                    for (ns in listOf(id.namespace, "mega_showdown")) itemsByName["$ns:${file.replace("_", "")}"]?.let { items += it }
                     val species = (strings(json.get("pokemons")) + strings(json.get("pokemon"))).map { it.lowercase().replace(" ", "").replace("-", "") }.toSet()
                     if (species.isNotEmpty()) list += Stone(items, species, applyAspects, revertAspects,
                         nested(aspectCond?.get("required_aspects")), nested(aspectCond?.get("blacklist_aspects")), kind, heldForm)
@@ -171,7 +174,8 @@ object MegaCompat {
         val aspects = pokemon.aspects.map { it.lowercase() }.toSet()
         val skip = runCatching { SanctuaryConfig.formSkip.get().map { it.lowercase() } }.getOrDefault(listOf("shadow"))
         val heldId = pokemon.heldItem().takeIf { !it.isEmpty }?.let { BuiltInRegistries.ITEM.getKey(it.item).toString() }
-        fun holds(st: Stone) = heldId != null && (heldId in st.items || st.items.any { it.substringAfter(':') == heldId.substringAfter(':') })
+        val heldName = heldId?.substringAfter(':')?.replace("_", "")
+        fun holds(st: Stone) = heldId != null && (heldId in st.items || st.items.any { it.substringAfter(':').replace("_", "") == heldName })
         val options = load(server).filter { st ->
             name in st.species &&
                 (if (st.kind == Kind.FORM) forms else megas) &&

@@ -5,7 +5,7 @@ usage: gravel.py <loader> <mods dir> <report dir>
 Cobblemon, the Kotlin language mod and Fabric API are already there, so they're skipped.
 Writes <report dir>/<loader>-versions.txt, and a look inside Gravelmon's and Gravel's Extended Battles' jars.
 """
-import json, os, re, subprocess, sys, urllib.request, zipfile
+import json, os, re, sys, urllib.parse, urllib.request, zipfile
 
 loader, mods, out = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(out, exist_ok=True)
@@ -21,7 +21,8 @@ def get(url):
 
 
 def newest(project):
-    vs = get(f'{API}/project/{project}/version?loaders=["{loader}"]&game_versions=["1.21.1"]')
+    q = urllib.parse.urlencode({"loaders": f'["{loader}"]', "game_versions": '["1.21.1"]'})
+    vs = get(f"{API}/project/{project}/version?{q}")
     return vs[0] if vs else None
 
 
