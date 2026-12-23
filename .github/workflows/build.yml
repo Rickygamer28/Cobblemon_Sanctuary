@@ -166,16 +166,16 @@ jobs:
       - name: Gravelmon check (real servers with the newest Gravelmon, Gravel's Extended Battles and Mega Showdown)
         # only when the commit message asks for it with [gravel]
         if: steps.build.outputs.status == '0' && contains(github.event.head_commit.message, '[gravel]')
-        timeout-minutes: 45
+        timeout-minutes: 65
         run: |
           set +e
           ROOT=$PWD
           G=$ROOT/ci-out/gravel; mkdir -p "$G"
           props() { echo "eula=true" > eula.txt; printf 'server-port=%s\nonline-mode=false\nmax-tick-time=-1\nspawn-protection=0\nlevel-type=minecraft\\:flat\nview-distance=4\nsimulation-distance=4\n' "$1" > server.properties; }
-          code() { # a Gravelmon selection code, if one is kept in .ci/gravel-code: into every config that has a selectionCode
-            [ -s "$ROOT/.ci/gravel-code" ] || return 0
+          code() { # the Gravelmon selection code kept in .ci/gravel-code (the one the test instance uses), into Gravel's Extended Battles' config
             C=$(head -1 "$ROOT/.ci/gravel-code")
-            for f in $(grep -rl selectionCode config 2>/dev/null); do sed -i -E "s|(\"selectionCode\"[[:space:]]*[:=][[:space:]]*)\"[^\"]*\"|\1\"$C\"|" "$f"; done
+            mkdir -p config; F=config/gravels-extended-battles.toml
+            if grep -q '^selectionCode' "$F" 2>/dev/null; then sed -i -E "s|^(selectionCode[[:space:]]*=[[:space:]]*).*|\1\"$C\"|" "$F"; else echo "selectionCode = \"$C\"" >> "$F"; fi
           }
           keep() { # $1 = server dir, $2 = name
             cp "$1/server.log" "$G/$2-server.log" 2>/dev/null
@@ -184,14 +184,15 @@ jobs:
             ls -la "$1/mods" > "$G/$2-mods.txt"; find "$1/config" -maxdepth 2 2>/dev/null | head -100 > "$G/$2-configs.txt"
             for f in $(grep -rli "gravel\|selection" "$1/config" 2>/dev/null | head -5); do echo "== $f"; head -c 4000 "$f"; echo; done > "$G/$2-gravel-config.txt"
             find "$1" -maxdepth 3 -ipath "*gravelmon*" 2>/dev/null | head -50 > "$G/$2-gravel-files.txt"
+            for d in $(find "$1" -maxdepth 3 -type d -path "*gravelmon/pack" 2>/dev/null); do (cd "$d" && find . -type f | sed 's|/[^/]*$||' | sort | uniq -c | sort -rn | head -60; find . -path "*mega_showdown*" -type f | head -40) > "$G/$2-pack.txt"; done
             for c in $(ls -d "$1"/crash-reports/* 2>/dev/null | head -2); do cp "$c" "$G/$2-crash-$(basename "$c")"; done
           }
           first() { # $1 = start command: start, wait till it's up (or gone), then stop it; makes the configs
             rm -f in.fifo; mkfifo in.fifo
-            ( timeout 12m bash -c "$1" < in.fifo > first.log 2>&1 ) &
+            ( timeout 22m bash -c "$1" < in.fifo > first.log 2>&1 ) &
             P=$!
             exec 3>in.fifo
-            for i in $(seq 1 660); do grep -q "Done (" first.log 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 1; done
+            for i in $(seq 1 1260); do grep -q "Done (" first.log 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 1; done
             sleep 20; echo stop >&3; wait $P; exec 3>&-
             grep -E "ERROR|Exception|gravel|Gravel|selection|Caused by|Done \(" first.log | head -300 > first-highlights.txt
           }
@@ -205,10 +206,10 @@ jobs:
             cp "$ROOT"/neoforge/build/libs/*.jar mods/; rm -f mods/*-sources.jar
             props 25567
             printf '\n-Xmx5G\n' >> user_jvm_args.txt
-            first "./run.sh nogui"; code
+            code; first "./run.sh nogui"; code
             printf '\n-Dsanctuary.selftest=SMALL\n-Dsanctuary.selftest.seed=4\n' >> user_jvm_args.txt
             timeout 30m ./run.sh nogui > server.log 2>&1; echo "exit=$?" >> server.log
-            cp first-highlights.txt "$G/neoforge-first-highlights.txt"; keep "$D" neoforge
+            cp first-highlights.txt "$G/neoforge-first-highlights.txt"; tail -150 first.log > "$G/neoforge-first-tail.log"; keep "$D" neoforge
           }
           fab() {
             D=$ROOT/ci-gravel-fabric; mkdir -p "$D/mods"; cd "$D"
@@ -219,9 +220,9 @@ jobs:
             python3 "$ROOT/.ci/gravel.py" fabric mods "$G" > "$G/fabric-fetch.log" 2>&1
             cp "$ROOT"/fabric/build/libs/*.jar mods/; rm -f mods/*-sources.jar
             props 25568
-            first "java -Xmx5G -jar fabric-server.jar nogui"; code
+            code; first "java -Xmx5G -jar fabric-server.jar nogui"; code
             timeout 30m java -Xmx5G -Dsanctuary.selftest=SMALL -Dsanctuary.selftest.seed=4 -jar fabric-server.jar nogui > server.log 2>&1; echo "exit=$?" >> server.log
-            cp first-highlights.txt "$G/fabric-first-highlights.txt"; keep "$D" fabric
+            cp first-highlights.txt "$G/fabric-first-highlights.txt"; tail -150 first.log > "$G/fabric-first-tail.log"; keep "$D" fabric
           }
           ( neo ) &
           ( fab ) &
