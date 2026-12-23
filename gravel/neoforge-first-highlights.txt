@@ -1,0 +1,73 @@
+[m[32m[03:47:01.215] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/libraries/net/fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/sponge-mixin-0.16.4+mixin.0.8.7.jar%2373!/ Service=ModLauncher Env=SERVER 
+[m[32m[03:47:01.467] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "accessories.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.469] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "architectury-api.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.474] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "cobblemon-mega-showdown.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.498] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "cobblemon.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.501] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "cobblemon_sanctuary-neoforge-1.39.11.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.505] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "gravelmon.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.510] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "gravels-extended-battles.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.512] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "kotlinforforge.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.515] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "owo-lib.jar" [locator: {mods folder locator at /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/mods}, reader: mod manifest] 
+[m[32m[03:47:01.919] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "midnightlib-1.9.3+1.21.1-neoforge.jar" [parent: gravelmon.jar, locator: jarinjar, reader: mod manifest] 
+		Gravel's Extended Battles 2.0.0-Beta.6 (gravels_extended_battles)
+		Gravelmon 4.0.0-Alpha.11 (gravelmon)
+[m[33m[03:47:03.892] [main/WARN] [mixin/]: Error loading class: juuxel/adorn/block/variant/BlockVariantSets (java.lang.ClassNotFoundException: juuxel.adorn.block.variant.BlockVariantSets) 
+[m[33m[03:47:03.933] [main/WARN] [mixin/]: Error loading class: com/cobblemonexpeditions/expedition/TEPCalculator (java.lang.ClassNotFoundException: com.cobblemonexpeditions.expedition.TEPCalculator) 
+[m[33m[03:47:04.050] [main/WARN] [mixin/]: Error loading class: net/hana/cobblemon_paleontologist/event/ModEvents (java.lang.ClassNotFoundException: net.hana.cobblemon_paleontologist.event.ModEvents) 
+[m[33m[03:47:04.050] [main/WARN] [mixin/]: @Mixin target net.hana.cobblemon_paleontologist.event.ModEvents was not found gravelmon_neoforge.mixins.json:CobblemonPaleontologistEventsMixin from mod gravelmon 
+[03:47:15] [modloading-worker-0/INFO] [mixin/]: gravels_extended_battles_neoforge_common.mixins.json:accessors.ElementalTypesAccessor from mod gravels_extended_battles->@Accessor[FIELD_GETTER]::getAllTypes()Ljava/util/List; should be static as its target is
+[03:47:16] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: Initializing Gravels Extended Battles
+[03:47:16] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] Checking for updates…
+[03:47:17] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: The site asks for the Pokemon data and models to be downloaded again.
+[03:47:21] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] Preparing your Pokemon… ("Checking for updates" took 4.9 s)
+[03:47:21] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] 14432 language keys found in 3 shipped language file(s).
+[03:47:22] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] items: 439 registered, 54 built for this selection.
+[03:47:22] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] Writing data… ("Preparing your Pokemon" took 1.0 s)
+[03:47:22] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] Installing… ("Writing data" took 0.2 s)
+[03:47:22] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] "Installing" took 0.0 s
+[03:47:22] [modloading-worker-0/INFO] [dr.de.gr.GravelsExtendedBattles/]: Pack built: 546 Pokemon enabled, 6492 left out, 2299 files.
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:type_changes registry
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:additional_evolutions registry
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:move_substitutions registry
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:move_additions registry
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:ability_changes registry
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:drop_changes registry
+[03:47:22] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the gravelmon:pre_evolution_changes registry
+[03:47:24] [modloading-sync-worker/WARN] [dr.de.gr.me.GravelmonMegas/]: The site offers the mega stone lagunaite, which this version of Gravelmon does not have.
+[03:47:24] [modloading-sync-worker/WARN] [dr.de.gr.me.GravelmonMegas/]: The site offers the mega stone roadraptorite, which this version of Gravelmon does not have.
+[03:47:29] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23126!/assets/.mcassetsroot' uses unexpected schema
+[03:47:29] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23126!/data/.mcassetsroot' uses unexpected schema
+[03:47:29] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] offering the downloaded pack as a SERVER_DATA pack (compatibility: COMPATIBLE).
+[03:47:29] [main/INFO] [minecraft/MinecraftServer]: Found new data pack gravelmon_downloaded, loading it automatically
+[03:47:30] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[03:47:34] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unable to load entry from learnset: "tm:wildfire"
+[03:47:34] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unable to load entry from learnset: "55:gladiusstrike"
+[03:47:34] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unable to load entry from learnset: "1:medusaray"
+[03:47:36] [main/WARN] [co.co.mo.co.Cobblemon/]: Skipping starter category 'gravelmon:mikitari': pokemon list is empty
+[03:47:37] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: underwater.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: underwater.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:retrograde because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:nullroom because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:singularity because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:jetstream because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:pincerattack because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:darknova because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:medusaray because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:catalog because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:stonesurge because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:stoke because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:karmabeam because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:morph because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:wildfire because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 46 type_changes files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 24 additional_evolutions files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 59 move_substitutions files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 515 move_additions files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 0 ability_changes files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 11 drop_changes files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 1 pre_evolution_changes files
+[03:47:41] [Server thread/INFO] [minecraft/DedicatedServer]: Done (1.336s)! For help, type "help"

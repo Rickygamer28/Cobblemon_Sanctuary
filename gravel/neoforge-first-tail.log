@@ -1,0 +1,150 @@
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/abilities.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/sim/side.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/conditions.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/index.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/mods/cobblemon/items.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/mods/cobblemon/conditions.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/mods/cobblemon/typechart.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/mods/cobblemon/moves.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: Loaded fallback file: ./showdown/data/mods/cobblemon/abilities.js
+[03:47:27] [Cobblemon Showdown/INFO] [mega_showdown/]: All files are ready!
+[03:47:29] [Cobblemon Showdown/INFO] [co.co.mo.co.Cobblemon/]: Showdown has been started!
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Note: Cobblemon data registries are only loaded once per server instance as Pokémon species are not safe to reload.
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/custom_status registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/showdown/moves registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/showdown/abilities registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/showdown/conditions registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/showdown/held_items registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/showdown/typecharts registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the mega_showdown:mega_showdown/showdown/scripts registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:molang registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:species_features registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:global_species_features registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:species_feature_assignments registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:action_effects registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:moves registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:moveset_builders registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:abilities registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:behaviours registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:marks registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:species registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:species_additions registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:pokeballs registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:properties_tab_completion registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:party_pools registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:party_compositions registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:spawn_detail_presets registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:spawn_rules registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:mechanics registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:bag_items registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:held_items registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:dialogues registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:natural_materials registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:fossils registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:npc_preset registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:npc registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:dex_entries registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:dex_entry_additions registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:dexes registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:dex_additions registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:cosmetic_items registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:callbacks registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:unlockable_pc_box_wallpapers registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:starters registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:spawn_pool_world registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:pokerods registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:berries registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:habitat_pools registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:seasonings registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:pokemon_interactions registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:spawn_bait_effects registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:ride_settings registry
+[03:47:29] [modloading-worker-0/INFO] [co.co.mo.co.Cobblemon/]: Registered the cobblemon:technical_machines registry
+[03:47:29] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[03:47:29] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23126!/assets/.mcassetsroot' uses unexpected schema
+[03:47:29] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23126!/data/.mcassetsroot' uses unexpected schema
+[03:47:29] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: [on demand] offering the downloaded pack as a SERVER_DATA pack (compatibility: COMPATIBLE).
+[03:47:29] [main/INFO] [minecraft/MinecraftServer]: Found new data pack gravelmon_downloaded, loading it automatically
+[03:47:29] [main/INFO] [minecraft/Main]: No existing world data, creating new world
+[03:47:30] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[03:47:30] [main/INFO] [minecraft/RecipeManager]: Loaded 2491 recipes
+[03:47:31] [main/INFO] [minecraft/AdvancementTree]: Loaded 2529 advancements
+[03:47:31] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded custom elemental statuses
+[03:47:32] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 11 server scripts and 1 client scripts
+[03:47:33] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 1831 moves
+[03:47:33] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 584 abilities
+[03:47:33] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 49 entity behaviours
+[03:47:33] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 168 marks
+[03:47:34] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unable to load entry from learnset: "tm:wildfire"
+[03:47:34] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unable to load entry from learnset: "55:gladiusstrike"
+[03:47:34] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unable to load entry from learnset: "1:medusaray"
+[03:47:34] [main/INFO] [co.co.mo.co.Cobblemon/]: Finished additions
+[03:47:35] [cobblemon Datafixer Bootstrap/INFO] [mojang/DataFixerBuilder]: 6 Datafixer optimizations took 25 milliseconds
+[03:47:35] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 1260 Pokémon species
+[03:47:35] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 0 party compositions.
+[03:47:35] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 37 spawn detail presets.
+[03:47:35] [main/INFO] [co.co.mo.co.Cobblemon/]: Starting dummy Showdown battle to force it to pre-load data.
+[03:47:36] [main/INFO] [co.co.mo.co.Cobblemon/]: Imported 266 held item IDs from showdown
+[03:47:36] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 17 fossils
+[03:47:36] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 8 callbacks and 0 client callbacks
+[03:47:36] [main/WARN] [co.co.mo.co.Cobblemon/]: Skipping starter category 'gravelmon:mikitari': pokemon list is empty
+[03:47:37] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: underwater.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: underwater.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/ERROR] [co.co.mo.co.Cobblemon/]: Unknown preset name: end_city.
+[03:47:38] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 70 berries
+[03:47:38] [main/INFO] [co.co.mo.co.Cobblemon/]: Loaded 167 Pokémon interaction sets
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:retrograde because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:nullroom because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:singularity because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:jetstream because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:pincerattack because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:darknova because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:medusaray because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:catalog because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:stonesurge because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:stoke because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:karmabeam because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:morph because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/WARN] [gravels_extended_battles/]: Removed TM cobblemon:wildfire because its move tackle is already used by TM cobblemon:ambush (is the move missing?)
+[03:47:38] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 46 type_changes files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 24 additional_evolutions files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 59 move_substitutions files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 515 move_additions files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 0 ability_changes files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 11 drop_changes files
+[03:47:39] [main/INFO] [dr.de.gr.GravelsExtendedBattles/]: Applied 1 pre_evolution_changes files
+[03:47:40] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
+[03:47:40] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[03:47:40] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[03:47:40] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[03:47:40] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on *:25567
+[03:47:40] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
+[03:47:40] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[03:47:40] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[03:47:40] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[03:47:40] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[03:47:40] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
+[03:47:41] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[03:47:41] [Worker-Main-2/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
+[03:47:41] [Worker-Main-3/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 26%
+[03:47:41] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 745 ms
+[03:47:41] [Server thread/INFO] [minecraft/DedicatedServer]: Done (1.336s)! For help, type "help"
+[03:47:42] [Server thread/INFO] [co.co.mo.co.Cobblemon/]: Starting Forge permission node registry
+[03:47:42] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[03:47:42] [Server thread/INFO] [co.co.mo.co.Cobblemon/]: Optimizing spawn pools...
+[03:48:02] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping the server
+[03:48:02] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[03:48:02] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[03:48:02] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/cobblemon_sanctuary:sanctuary
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (sanctuary): All chunks are saved
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[03:48:03] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved

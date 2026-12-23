@@ -1,0 +1,12 @@
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/pack
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/pack/pack.mcmeta
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/pack/data
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/pack/assets
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/registry.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/cache
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/cache/games.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/cache/species.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/cache/items.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/gravelmon/state.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/mods/gravelmon.jar

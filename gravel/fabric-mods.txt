@@ -1,0 +1,13 @@
+total 178852
+drwxr-xr-x  2 runner runner      4096 Dec 23 03:46 .
+drwxr-xr-x 13 runner runner     12288 Dec 23 04:03 ..
+-rw-r--r--  1 runner runner   1103673 Dec 23 03:46 accessories.jar
+-rw-r--r--  1 runner runner    600949 Dec 23 03:46 architectury-api.jar
+-rw-r--r--  1 runner runner  20276173 Dec 23 03:46 cobblemon-mega-showdown.jar
+-rw-r--r--  1 runner runner 139966403 Dec 23 03:46 cobblemon.jar
+-rw-r--r--  1 runner runner   2839459 Dec 23 03:46 cobblemon_sanctuary-fabric-1.39.11.jar
+-rw-r--r--  1 runner runner   2453994 Dec 23 03:46 fabric-api.jar
+-rw-r--r--  1 runner runner   7479608 Dec 23 03:46 fabric-language-kotlin.jar
+-rw-r--r--  1 runner runner   1495917 Dec 23 03:46 gravelmon.jar
+-rw-r--r--  1 runner runner   4923022 Dec 23 03:46 gravels-extended-battles.jar
+-rw-r--r--  1 runner runner   1966022 Dec 23 03:46 owo-lib.jar

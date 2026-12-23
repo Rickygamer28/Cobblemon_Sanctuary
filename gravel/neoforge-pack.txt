@@ -1,0 +1,76 @@
+    515 ./data/cobblemon/move_additions
+    228 ./data/gravelmon/species_additions
+    227 ./data/cobblemon/spawn_pool_world
+    225 ./data/gravelmon/spawn_pool_world
+    221 ./data/gravelmon/dex_entry_additions
+     54 ./assets/gravelmon/models/item
+     53 ./data/gravelmon/recipe
+     49 ./data/gravelmon/advancement/recipes/misc
+     46 ./data/gravelmon/type_changes
+     40 ./data/cobblemon/species/amber
+     40 ./data/cobblemon/dex_entries/pokemon/amber
+     30 ./data/gravelmon/dexes
+     29 ./data/cobblemon/species/infinity
+     29 ./data/cobblemon/dex_entries/pokemon/infinity
+     27 ./data/gravelmon/species_feature_assignments
+     27 ./data/cobblemon/species/sage
+     27 ./data/cobblemon/species/mazah
+     27 ./data/cobblemon/dex_entries/pokemon/sage
+     27 ./data/cobblemon/dex_entries/pokemon/mazah
+     25 ./data/cobblemon/species/uranium
+     25 ./data/cobblemon/dex_entries/pokemon/uranium
+     24 ./data/gravelmon/additional_evolutions
+     22 ./data/cobblemon/species/deneb
+     22 ./data/cobblemon/dex_entries/pokemon/deneb
+     20 ./data/gravelmon/starters
+     19 ./data/cobblemon/species/xenoverse
+     19 ./data/cobblemon/dex_entries/pokemon/xenoverse
+     12 ./data/gravelmon/loot_table/blocks
+     12 ./assets/gravelmon/models/block
+     12 ./assets/gravelmon/blockstates
+     11 ./data/gravelmon/drop_changes
+      9 ./data/cobblemon/species/blazing_emerald
+      9 ./data/cobblemon/dex_entries/pokemon/blazing_emerald
+      8 ./data/gravelmon/mega_showdown/showdown/held_items
+      8 ./data/gravelmon/mega_showdown/mega
+      8 ./assets/cobblemon/lang
+      7 ./assets/gravelmon/lang
+      4 ./data/gravelmon/worldgen/placed_feature
+      4 ./data/gravelmon/worldgen/configured_feature
+      4 ./data/gravelmon/neoforge/biome_modifier
+      4 ./data/cobblemon/species/ikaku
+      4 ./data/cobblemon/species/aroma
+      4 ./data/cobblemon/species/africanus
+      4 ./data/cobblemon/held_items
+      4 ./data/cobblemon/dex_entries/pokemon/ikaku
+      4 ./data/cobblemon/dex_entries/pokemon/aroma
+      4 ./data/cobblemon/dex_entries/pokemon/africanus
+      3 ./data/gravelmon
+      3 ./data/cobblemon/species_features
+      3 ./data/cobblemon/species/opalo
+      3 ./data/cobblemon/species/nosto
+      3 ./data/cobblemon/species/mikitari
+      3 ./data/cobblemon/dex_entries/pokemon/opalo
+      3 ./data/cobblemon/dex_entries/pokemon/nosto
+      3 ./data/cobblemon/dex_entries/pokemon/mikitari
+      2 ./data/minecraft/tags/block
+      2 ./data/cobblemon/species/varitas
+      2 ./data/cobblemon/species/rica
+      2 ./data/cobblemon/species/realidea_system
+      2 ./data/cobblemon/species/kuria
+./data/gravelmon/mega_showdown/showdown/held_items/steelixitefire.js
+./data/gravelmon/mega_showdown/showdown/held_items/deltablastoisite.js
+./data/gravelmon/mega_showdown/showdown/held_items/epochgalladite.js
+./data/gravelmon/mega_showdown/showdown/held_items/deltavenusaurite.js
+./data/gravelmon/mega_showdown/showdown/held_items/flygonite.js
+./data/gravelmon/mega_showdown/showdown/held_items/deltacharizardite.js
+./data/gravelmon/mega_showdown/showdown/held_items/lagunaite.js
+./data/gravelmon/mega_showdown/showdown/held_items/roadraptorite.js
+./data/gravelmon/mega_showdown/mega/delta_blastoisite.json
+./data/gravelmon/mega_showdown/mega/epoch_galladite.json
+./data/gravelmon/mega_showdown/mega/flygonite.json
+./data/gravelmon/mega_showdown/mega/delta_venusaurite.json
+./data/gravelmon/mega_showdown/mega/roadraptorite.json
+./data/gravelmon/mega_showdown/mega/delta_charizardite.json
+./data/gravelmon/mega_showdown/mega/lagunaite.json
+./data/gravelmon/mega_showdown/mega/steelixite_fire.json

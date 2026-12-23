@@ -1,0 +1,9 @@
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/forgeconfigapiport.toml
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/gravels-extended-battles.toml
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/cobblemon
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/cobblemon/main.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/mega_showdown
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/mega_showdown/config.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/accessories.json5
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-fabric/config/cobblemon_sanctuary-server.toml

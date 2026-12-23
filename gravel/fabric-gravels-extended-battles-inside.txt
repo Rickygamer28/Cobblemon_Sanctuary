@@ -1,0 +1,708 @@
+4640 files
+    1257 resourcepacks/placeholdersprites/assets/gravelmon
+     248 com/electronwill/nightconfig/core
+     146 assets/gravelmon/models/item
+     142 drai/dev/gravelsextendedbattles/ondemand
+      79 assets/gravelmon/textures/item
+      71 assets/gravelmon/models/block
+      69 assets/gravelmon/textures/block
+      59 assets/gravelmon/textures/pokemon
+      59 drai/dev/gravelsextendedbattles/mixin
+      48 drai/dev/gravelsextendedbattles/additions
+      47 assets/gravelmon/textures/gui
+      24 assets/cobblemon/textures/gui
+      20 assets/cobblemon/bedrock/particles
+      19 assets/cobblemon/textures/item
+      17 assets/mega_showdown/textures/gui
+      16 com/electronwill/nightconfig/toml
+      15 assets/cobblemon/models/item
+      15 data/cobblemon/spawn_bait_effects/berries
+      15 data/gravelmon/loot_table/blocks
+      14 data/gravelmon/mega_showdown/z_crystal_item
+      11 drai/dev/gravelsextendedbattles/fabric
+       9 drai/dev/gravelsextendedbattles/items
+       9 drai/dev/gravelsextendedbattles/pokedex
+       8 assets/gravelmon/bedrock/pokemon
+       8 drai/dev/gravelsextendedbattles/client
+       7 META-INF/versions/17/com
+       7 assets/cobblemon/bedrock/pokemon
+       7 drai/dev/gravelsextendedbattles/data
+       7 drai/dev/gravelsextendedbattles/showdown
+       5 assets/cobblemon/textures/particle
+       5 drai/dev/gravelsextendedbattles/tooltips
+       3 assets/gravelmon/bedrock/species
+       3 data/cobblemon/tags/block
+       3 data/cobblemon/tags/item
+       3 data/gravelmon/tags/worldgen
+       3 drai/dev/gravelsextendedbattles/config
+       3 drai/dev/gravelsextendedbattles/registries
+       2 assets/gravelmon/mega_showdown/tera_map
+       2 data/gravelmon/tags/item
+       2 drai/dev/gravelsextendedbattles/fossils
+       2 drai/dev/gravelsextendedbattles/interfaces
+       2 drai/dev/gravelsextendedbattles/mixinimpl
+       2 drai/dev/gravelsextendedbattles/msd
+       2 drai/dev/gravelsextendedbattles/spawning
+       2 drai/dev/gravelsextendedbattles/starters
+       1 META-INF/MANIFEST.MF
+       1 .cache/
+       1 .cache/05fa187baa7c261132ef6289c20f823a244a7b08
+       1 META-INF/
+       1 META-INF/common.kotlin_module
+       1 META-INF/fabric.kotlin_module
+       1 META-INF/versions/
+       1 META-INF/versions/17/
+       1 architectury_inject_GravelsExtendedBattles_common_d722571a3a0b4e958c437f430feaec80_a11ea5217b40a37716594006e32a38a5e243421449ece94a04525d26094994f1common200Beta6devjar/
+       1 architectury_inject_GravelsExtendedBattles_common_d722571a3a0b4e958c437f430feaec80_a11ea5217b40a37716594006e32a38a5e243421449ece94a04525d26094994f1common200Beta6devjar/PlatformMethods.class
+       1 assets/
+       1 assets/cobblemon/
+       1 assets/cobblemon/bedrock/
+       1 assets/cobblemon/models/
+       1 assets/cobblemon/textures/
+== fabric.mod.json
+{
+  "schemaVersion": 1,
+  "id": "gravels_extended_battles",
+  "version": "2.0.0-Beta.6",
+  "name": "Gravel's Extended Battles",
+  "description": "Adds more features to your cobblemon experience.",
+  "authors": [
+    "Drai, MarMarBunBun"
+  ],
+  "license": "MIT License",
+  "icon": "icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      {
+        "value": "drai.dev.gravelsextendedbattles.client.GravelsExtendedBattlesClient",
+        "adapter": "kotlin"
+      }
+    ],
+    "main": [
+      {
+        "value": "drai.dev.gravelsextendedbattles.fabric.GravelsExtendedBattlesImpl",
+        "adapter": "kotlin"
+      }
+    ],
+    "fabric-datagen": [
+      {
+        "value": "drai.dev.gravelsextendedbattles.data.GEBFabricDataGenerator",
+        "adapter": "kotlin"
+      }
+    ]
+  },
+  "mixins": [
+    "gravels_extended_battles_fabric_common.mixins.json",
+    "gravels_extended_battles_fabric.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "1.21.1",
+    "cobblemon": ">=1.8.0 <1.9.0",
+    "fabric-api": "*",
+    "java": ">=21",
+    "fabricloader": ">=0.17.2",
+    "architectury": ">=9.1"
+  }
+}
+== strings
+AbilityChange.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/abilities/AbilityPool;)Ldrai/dev/gravelsextendedbattles/additions/abilities/AbilityChange;
+AbilityChange.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/abilities/AbilityPool;)Ljava/lang/String;
+AbilityChange.class: (Ldrai/dev/gravelsextendedbattles/additions/abilities/AbilityChange;Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/abilities/AbilityPool;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/additions/abilities/AbilityChange;
+AbilityChange.class: 2com/cobblemon/mod/common/api/abilities/AbilityPool
+AbilityChange.class: 4Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityChange.class: 6()Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityChange.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+AbilityChange.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+AbilityChange.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+AbilityChange.class: o(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/abilities/AbilityPool;)V
+AbilityChangeAdapter.class: 2com/cobblemon/mod/common/api/abilities/AbilityPool
+AbilityChangeAdapter.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+AbilityChanges.class: ()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable<Ldrai/dev/gravelsextendedbattles/additions/abilities/AbilityChanges;>;
+AbilityChanges.class: 6com/cobblemon/mod/common/api/reactive/SimpleObservable
+AbilityChanges.class: 8Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+AbilityChanges.class: :()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+AbilityChanges.class: ~Lcom/cobblemon/mod/common/api/reactive/SimpleObservable<Ldrai/dev/gravelsextendedbattles/additions/abilities/AbilityChanges;>;
+AbilityPoolInjections.class: (Lcom/google/gson/JsonElement;Lcom/cobblemon/mod/common/api/abilities/PotentialAbilityType;)Lcom/cobblemon/mod/common/api/abilities/PotentialAbility;
+AbilityPoolInjections.class: (Lcom/google/gson/JsonElement;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/abilities/CommonAbility;>;)V
+AbilityPoolInjections.class: )()Lcom/cobblemon/mod/common/api/Priority;
+AbilityPoolInjections.class: 0com/cobblemon/mod/common/api/abilities/Abilities
+AbilityPoolInjections.class: 2com/cobblemon/mod/common/api/abilities/AbilityPool
+AbilityPoolInjections.class: 4Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityPoolInjections.class: 4com/cobblemon/mod/common/api/abilities/CommonAbility
+AbilityPoolInjections.class: 6com/cobblemon/mod/common/api/abilities/AbilityTemplate
+AbilityPoolInjections.class: 7com/cobblemon/mod/common/api/abilities/PotentialAbility
+AbilityPoolInjections.class: 8Lcom/cobblemon/mod/common/api/abilities/AbilityTemplate;
+AbilityPoolInjections.class: 8com/cobblemon/mod/common/api/abilities/CommonAbilityType
+AbilityPoolInjections.class: 9Lcom/cobblemon/mod/common/api/abilities/PotentialAbility;
+AbilityPoolInjections.class: ;(Lcom/cobblemon/mod/common/api/abilities/AbilityTemplate;)V
+AbilityPoolInjections.class: ;com/cobblemon/mod/common/api/abilities/PotentialAbilityType
+AbilityPoolInjections.class: <(Lcom/cobblemon/mod/common/api/Priority;Ljava/lang/Object;)V
+AbilityPoolInjections.class: <(Lcom/cobblemon/mod/common/api/abilities/PotentialAbility;)Z
+AbilityPoolInjections.class: =Lcom/cobblemon/mod/common/api/abilities/PotentialAbilityType;
+AbilityPoolInjections.class: Acom/cobblemon/mod/common/api/abilities/PotentialAbility$Companion
+AbilityPoolInjections.class: CLcom/cobblemon/mod/common/api/abilities/PotentialAbility$Companion;
+AbilityPoolInjections.class: L(Ljava/lang/String;)Lcom/cobblemon/mod/common/api/abilities/AbilityTemplate;
+AbilityPoolInjections.class: Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/abilities/CommonAbility;>;
+AbilityPoolInjections.class: S(Lcom/cobblemon/mod/common/api/abilities/AbilityPool;)Ljava/util/function/Consumer;
+AbilityPoolInjections.class: S(Lcom/google/gson/JsonElement;)Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityPoolInjections.class: T(Lcom/cobblemon/mod/common/api/abilities/AbilityPool;Lcom/google/gson/JsonElement;)V
+AbilityPoolInjections.class: X(Lcom/google/gson/JsonElement;)Lcom/cobblemon/mod/common/api/abilities/PotentialAbility;
+AbilityPoolInjections.class: x(Lcom/cobblemon/mod/common/api/abilities/PotentialAbilityType;)Lcom/cobblemon/mod/common/api/abilities/PotentialAbility;
+AbilityPoolMixin.class: (Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/abilities/AbilityPool;>;)V
+AbilityPoolMixin.class: 4Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityPoolMixin.class: S(Lcom/google/gson/JsonElement;)Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityPoolMixin.class: deserialize(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Lcom/cobblemon/mod/common/api/abilities/AbilityPool;
+AbilityPoolMixin.class: }Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/abilities/AbilityPool;>;
+AdditionalEvolution.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List;)Ldrai/dev/gravelsextendedbattles/additions/evolutions/AdditionalEvolution;
+AdditionalEvolution.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List<+Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;>;)Ldrai/dev/gravelsextendedbattles/additions/evolutions/AdditionalEvolution;
+AdditionalEvolution.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List<+Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;>;)V
+AdditionalEvolution.class: (Ldrai/dev/gravelsextendedbattles/additions/evolutions/AdditionalEvolution;Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/additions/evolutions/AdditionalEvolution;
+AdditionalEvolution.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+AdditionalEvolution.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+AdditionalEvolution.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+AdditionalEvolution.class: :Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;
+AdditionalEvolution.class: K(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List;)V
+AdditionalEvolution.class: LLjava/util/List<Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;>;
+AdditionalEvolution.class: N()Ljava/util/List<Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;>;
+AdditionalEvolution.class: \(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List;)Ljava/lang/String;
+AdditionalEvolutionAdapter.class: (Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+AdditionalEvolutionAdapter.class: 3com/cobblemon/mod/common/api/pokemon/PokemonSpecies
+AdditionalEvolutionAdapter.class: 5Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;
+AdditionalEvolutionAdapter.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+AdditionalEvolutionAdapter.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+AdditionalEvolutionAdapter.class: 8com/cobblemon/mod/common/api/pokemon/evolution/Evolution
+AdditionalEvolutionAdapter.class: K(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List;)V
+AdditionalEvolutions.class: ()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable<Ldrai/dev/gravelsextendedbattles/additions/evolutions/AdditionalEvolutions;>;
+AdditionalEvolutions.class: 5com/cobblemon/mod/common/api/pokedex/entry/DexEntries
+AdditionalEvolutions.class: 6com/cobblemon/mod/common/api/reactive/SimpleObservable
+AdditionalEvolutions.class: 7Lcom/cobblemon/mod/common/api/pokedex/entry/DexEntries;
+AdditionalEvolutions.class: 8Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+AdditionalEvolutions.class: :()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+AdditionalEvolutions.class: Lcom/cobblemon/mod/common/api/reactive/SimpleObservable<Ldrai/dev/gravelsextendedbattles/additions/evolutions/AdditionalEvolutions;>;
+ApiClient$Companion.class: 2drai/dev/gravelsextendedbattles/ondemand/ApiClient
+ApiClient$Companion.class: <drai/dev/gravelsextendedbattles/ondemand/ApiClient$Companion
+ApiClient$Companion.class: >Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Companion;
+ApiClient$Response.class: 2drai/dev/gravelsextendedbattles/ondemand/ApiClient
+ApiClient$Response.class: ;drai/dev/gravelsextendedbattles/ondemand/ApiClient$Response
+ApiClient$Response.class: =Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Response;
+ApiClient$RetryableStatus.class: 2drai/dev/gravelsextendedbattles/ondemand/ApiClient
+ApiClient$RetryableStatus.class: Bdrai/dev/gravelsextendedbattles/ondemand/ApiClient$RetryableStatus
+ApiClient$RetryableStatus.class: DLdrai/dev/gravelsextendedbattles/ondemand/ApiClient$RetryableStatus;
+ApiClient.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Response;
+ApiClient.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;Ljava/lang/String;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+ApiClient.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;Ljava/net/http/HttpRequest;)Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Response;
+ApiClient.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;Ljava/net/http/HttpRequest;Ljava/nio/file/Path;Ljava/nio/file/Path;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Ljava/nio/file/Path;
+ApiClient.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;Ljava/net/http/HttpRequest;Ljava/nio/file/Path;Ljava/nio/file/Path;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lkotlin/jvm/functions/Function0;
+ApiClient.class: 1drai/dev/gravelsextendedbattles/ondemand/JsonText
+ApiClient.class: 2drai/dev/gravelsextendedbattles/ondemand/ApiClient
+ApiClient.class: 3Ldrai/dev/gravelsextendedbattles/ondemand/JsonText;
+ApiClient.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;
+ApiClient.class: 5drai/dev/gravelsextendedbattles/ondemand/ApiException
+ApiClient.class: 7Ldrai/dev/gravelsextendedbattles/ondemand/ApiException;
+ApiClient.class: ;drai/dev/gravelsextendedbattles/ondemand/ApiClient$Response
+ApiClient.class: <drai/dev/gravelsextendedbattles/ondemand/ApiClient$Companion
+ApiClient.class: =Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Response;
+ApiClient.class: >Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Companion;
+ApiClient.class: ?()Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Response;
+ApiClient.class: Bdrai/dev/gravelsextendedbattles/ondemand/ApiClient$RetryableStatus
+ApiClient.class: c(Ljava/lang/String;Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient$Response;
+ApiClient.class: drai/dev/gravelsextendedbattles/ondemand/ApiClient
+ApiClient.class: http://
+ApiClient.class: https://
+ApiClient.class: https://submit.gravelmon.com
+ApiClient.class: q(Ldrai/dev/gravelsextendedbattles/ondemand/ApiClient;Ljava/net/http/HttpRequest;)Lkotlin/jvm/functions/Function0;
+ApiException.class: 5drai/dev/gravelsextendedbattles/ondemand/ApiException
+ApiException.class: 7Ldrai/dev/gravelsextendedbattles/ondemand/ApiException;
+BanListManager.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;Ldrai/dev/gravelsextendedbattles/mixin/accessors/PokemonSpeciesAccessor;)V
+BanListManager.class: 3com/cobblemon/mod/common/api/pokemon/PokemonSpecies
+BanListManager.class: 5Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;
+BanListManager.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+BanListManager.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+BanListManager.class: 8com/cobblemon/mod/common/api/pokemon/evolution/Evolution
+BanListManager.class: 9drai/dev/gravelsextendedbattles/ondemand/SpeciesExistence
+BanListManager.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+BanListManager.class: :Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;
+BanListManager.class: ;(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;)Z
+BanListManager.class: ;Ldrai/dev/gravelsextendedbattles/ondemand/SpeciesExistence;
+BattleManagerMixin.class: 8com/cobblemon/mod/common/api/battles/model/PokemonBattle
+BattleManagerMixin.class: :Lcom/cobblemon/mod/common/api/battles/model/PokemonBattle;
+BattleManagerMixin.class: L(Ljava/util/UUID;)Lcom/cobblemon/mod/common/api/battles/model/PokemonBattle;
+CobblemonPreEvolutionAdapterMixin.class: (Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;>;)V
+CobblemonPreEvolutionAdapterMixin.class: Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;>;
+CobblemonPreEvolutionAdapterMixin.class: deserialize(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;
+CobblemonRequirementAdapterMixin.class: ()Lcom/google/common/collect/HashBiMap<Ljava/lang/String;Lkotlin/reflect/KClass<+Lcom/cobblemon/mod/common/api/pokemon/requirement/Requirement;>;>;
+CobblemonRequirementAdapterMixin.class: Lcom/google/common/collect/HashBiMap<Ljava/lang/String;Lkotlin/reflect/KClass<+Lcom/cobblemon/mod/common/api/pokemon/requirement/Requirement;>;>;
+CobblemonSpawnPoolsMixin.class: %com/cobblemon/mod/common/api/Priority
+CobblemonSpawnPoolsMixin.class: 'Lcom/cobblemon/mod/common/api/Priority;
+CobblemonSpawnPoolsMixin.class: (Lcom/cobblemon/mod/common/api/Priority;Lkotlin/jvm/functions/Function1;)Lcom/cobblemon/mod/common/api/reactive/ObservableSubscription;
+CobblemonSpawnPoolsMixin.class: 6com/cobblemon/mod/common/api/reactive/SimpleObservable
+CobblemonSpawnPoolsMixin.class: 6com/cobblemon/mod/common/api/spawning/detail/SpawnPool
+CobblemonSpawnPoolsMixin.class: 8Lcom/cobblemon/mod/common/api/spawning/detail/SpawnPool;
+CobblemonSpawnPoolsMixin.class: 9com/cobblemon/mod/common/api/spawning/CobblemonSpawnPools
+CobblemonSpawnPoolsMixin.class: :()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+CobblemonSpawnPoolsMixin.class: :Lcom/cobblemon/mod/common/api/spawning/detail/SpawnDetail;
+CobblemonSpawnPoolsMixin.class: ;Lcom/cobblemon/mod/common/api/spawning/CobblemonSpawnPools;
+CobblemonSpawnPoolsMixin.class: =(Lcom/cobblemon/mod/common/api/spawning/detail/SpawnDetail;)V
+CobblemonSpawnPoolsMixin.class: ?com/cobblemon/mod/common/api/spawning/detail/PokemonSpawnDetail
+CobblemonSpawnPoolsMixin.class: ALcom/cobblemon/mod/common/api/spawning/detail/PokemonSpawnDetail;
+CobblemonSpawnPoolsMixin.class: D(Lcom/cobblemon/mod/common/api/spawning/detail/PokemonSpawnDetail;)V
+CobblemonSpawnPoolsMixin.class: G(Lcom/cobblemon/mod/common/api/spawning/detail/SpawnPool;)Lkotlin/Unit;
+CommonAbilityTypeMixin.class: (Lcom/google/gson/JsonElement;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/abilities/CommonAbility;>;)V
+CommonAbilityTypeMixin.class: :Lcom/cobblemon/mod/common/api/abilities/CommonAbilityType;
+CommonAbilityTypeMixin.class: Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/abilities/CommonAbility;>;
+CommonAbilityTypeMixin.class: bparseFromJSON(Lcom/google/gson/JsonElement;)Lcom/cobblemon/mod/common/api/abilities/CommonAbility;
+DexEvolutionDisplayMixin.class: (Lcom/cobblemon/mod/common/pokemon/evolution/variants/ItemInteractionEvolution;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokedex/entry/CobblemonDexEvolutionRequirementDisplay;>;)V
+DexEvolutionDisplayMixin.class: (Lcom/cobblemon/mod/common/pokemon/evolution/variants/TradeEvolution;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokedex/entry/CobblemonDexEvolutionRequirementDisplay;>;)V
+DexEvolutionDisplayMixin.class: 3com/cobblemon/mod/common/api/pokemon/PokemonSpecies
+DexEvolutionDisplayMixin.class: 5Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;
+DexEvolutionDisplayMixin.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+DexEvolutionDisplayMixin.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+DexEvolutionDisplayMixin.class: BLcom/cobblemon/mod/common/api/pokedex/entry/DexEvolutionDisplayKt;
+DexEvolutionDisplayMixin.class: Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokedex/entry/CobblemonDexEvolutionRequirementDisplay;>;
+DexEvolutionDisplayMixin.class: Rcom/cobblemon/mod/common/api/pokedex/entry/CobblemonDexEvolutionRequirementDisplay
+DexEvolutionDisplayMixin.class: getToolTipHeaderIcon(Lcom/cobblemon/mod/common/pokemon/evolution/variants/ItemInteractionEvolution;)Lcom/cobblemon/mod/common/api/pokedex/entry/CobblemonDexEvolutionRequirementDisplay;
+DexEvolutionDisplayMixin.class: getToolTipHeaderIcon(Lcom/cobblemon/mod/common/pokemon/evolution/variants/TradeEvolution;)Lcom/cobblemon/mod/common/api/pokedex/entry/CobblemonDexEvolutionRequirementDisplay;
+DexNumbers$Numbered.class: 3drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$Numbered.class: <drai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered
+DexNumbers$Numbered.class: >Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered;
+DexNumbers$assign$$inlined$compareBy$1.class: 3drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$compareBy$1.class: <drai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered
+DexNumbers$assign$$inlined$compareBy$1.class: >Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered;
+DexNumbers$assign$$inlined$compareBy$1.class: Odrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$compareBy$1
+DexNumbers$assign$$inlined$compareBy$1.class: QLdrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$compareBy$1;
+DexNumbers$assign$$inlined$compareBy$1.class: drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$thenBy$1.class: 3drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$thenBy$1.class: <drai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered
+DexNumbers$assign$$inlined$thenBy$1.class: >Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered;
+DexNumbers$assign$$inlined$thenBy$1.class: Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$1
+DexNumbers$assign$$inlined$thenBy$1.class: NLdrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$1;
+DexNumbers$assign$$inlined$thenBy$1.class: drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$thenBy$2.class: 3drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$thenBy$2.class: <drai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered
+DexNumbers$assign$$inlined$thenBy$2.class: >Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered;
+DexNumbers$assign$$inlined$thenBy$2.class: Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$2
+DexNumbers$assign$$inlined$thenBy$2.class: NLdrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$2;
+DexNumbers$assign$$inlined$thenBy$2.class: drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$thenBy$3.class: 3drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers$assign$$inlined$thenBy$3.class: <drai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered
+DexNumbers$assign$$inlined$thenBy$3.class: >Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered;
+DexNumbers$assign$$inlined$thenBy$3.class: Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$3
+DexNumbers$assign$$inlined$thenBy$3.class: NLdrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$3;
+DexNumbers$assign$$inlined$thenBy$3.class: drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+DexNumbers.class: 3drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+DexNumbers.class: 5Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers;
+DexNumbers.class: <drai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered
+DexNumbers.class: >Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$Numbered;
+DexNumbers.class: Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$1
+DexNumbers.class: Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$2
+DexNumbers.class: Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$thenBy$3
+DexNumbers.class: Odrai/dev/gravelsextendedbattles/ondemand/DexNumbers$assign$$inlined$compareBy$1
+DexNumbers.class: drai/dev/gravelsextendedbattles/ondemand/DexNumbers
+DexNumbers.class: z(Ldrai/dev/gravelsextendedbattles/ondemand/DexNumbers;Ljava/util/List;Ljava/util/Map;IILjava/lang/Object;)Ljava/util/List;
+DropChange.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/drop/DropTable;)Ldrai/dev/gravelsextendedbattles/additions/drops/DropChange;
+DropChange.class: (Ldrai/dev/gravelsextendedbattles/additions/drops/DropChange;Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/drop/DropTable;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/additions/drops/DropChange;
+DropChange.class: +com/cobblemon/mod/common/api/drop/DropTable
+DropChange.class: -Lcom/cobblemon/mod/common/api/drop/DropTable;
+DropChange.class: /()Lcom/cobblemon/mod/common/api/drop/DropTable;
+DropChange.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+DropChange.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+DropChange.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+DropChange.class: h(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/drop/DropTable;)V
+DropChange.class: y(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/drop/DropTable;)Ljava/lang/String;
+DropChangeAdapter.class: (Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+DropChangeAdapter.class: +com/cobblemon/mod/common/api/drop/DropTable
+DropChangeAdapter.class: -Lcom/cobblemon/mod/common/api/drop/DropTable;
+DropChangeAdapter.class: 3com/cobblemon/mod/common/api/pokemon/PokemonSpecies
+DropChangeAdapter.class: 5Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;
+DropChangeAdapter.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+DropChangeAdapter.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+DropChangeAdapter.class: h(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Lcom/cobblemon/mod/common/api/drop/DropTable;)V
+DropChanges.class: 6com/cobblemon/mod/common/api/reactive/SimpleObservable
+DropChanges.class: 8Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+DropChanges.class: :()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+DropChanges.class: wLcom/cobblemon/mod/common/api/reactive/SimpleObservable<Ldrai/dev/gravelsextendedbattles/additions/drops/DropChanges;>;
+DropChanges.class: y()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable<Ldrai/dev/gravelsextendedbattles/additions/drops/DropChanges;>;
+ElementalTypesAccessor.class: 3Lcom/cobblemon/mod/common/api/types/ElementalTypes;
+ElementalTypesAccessor.class: F()Ljava/util/List<Lcom/cobblemon/mod/common/api/types/ElementalType;>;
+ElementalTypesMixin.class: (Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/util/List<Lcom/cobblemon/mod/common/api/types/ElementalType;>;>;)V
+ElementalTypesMixin.class: 3Lcom/cobblemon/mod/common/api/types/ElementalTypes;
+ElementalTypesMixin.class: Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Ljava/util/List<Lcom/cobblemon/mod/common/api/types/ElementalType;>;>;
+ElementalZCrystalAccessor.class: 5(Lcom/cobblemon/mod/common/api/types/ElementalType;)V
+EvolutionNode.class: :Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;
+EvolutionNode.class: M()Ljava/util/Set<Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;>;
+ExtrasBuilder$Built.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$Built.class: <drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built
+ExtrasBuilder$Built.class: >Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder$GameStarters.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$GameStarters.class: Cdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$GameStarters
+ExtrasBuilder$GameStarters.class: ELdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$GameStarters;
+ExtrasBuilder$MegaForm.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$MegaForm.class: ?drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$MegaForm
+ExtrasBuilder$MegaForm.class: ALdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$MegaForm;
+ExtrasBuilder$Parts.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$Parts.class: <drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Parts
+ExtrasBuilder$Parts.class: >Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Parts;
+ExtrasBuilder$build$$inlined$sortedBy$1.class: (Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;Ljava/util/Set;Ljava/util/Set;)Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder$build$$inlined$sortedBy$1.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+ExtrasBuilder$build$$inlined$sortedBy$1.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+ExtrasBuilder$build$$inlined$sortedBy$1.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$build$$inlined$sortedBy$1.class: Pdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$1
+ExtrasBuilder$build$$inlined$sortedBy$1.class: RLdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$1;
+ExtrasBuilder$build$$inlined$sortedBy$1.class: drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$build$$inlined$sortedBy$2.class: (Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;Ljava/util/Set;Ljava/util/Set;)Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder$build$$inlined$sortedBy$2.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$build$$inlined$sortedBy$2.class: Pdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$2
+ExtrasBuilder$build$$inlined$sortedBy$2.class: RLdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$2;
+ExtrasBuilder$build$$inlined$sortedBy$2.class: drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$build$$inlined$sortedBy$3.class: (Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;Ljava/util/Set;Ljava/util/Set;)Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder$build$$inlined$sortedBy$3.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$build$$inlined$sortedBy$3.class: ?drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$MegaForm
+ExtrasBuilder$build$$inlined$sortedBy$3.class: ALdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$MegaForm;
+ExtrasBuilder$build$$inlined$sortedBy$3.class: Pdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$3
+ExtrasBuilder$build$$inlined$sortedBy$3.class: RLdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$3;
+ExtrasBuilder$build$$inlined$sortedBy$3.class: drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$filterStarters$1.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
+ExtrasBuilder$filterStarters$1.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder$filterStarters$1.class: Gdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$filterStarters$1
+ExtrasBuilder$filterStarters$1.class: ILdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$filterStarters$1;
+ExtrasBuilder.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder.class: (Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
+ExtrasBuilder.class: (Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;Ljava/util/Set;Ljava/util/Set;)Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+ExtrasBuilder.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+ExtrasBuilder.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes;
+ExtrasBuilder.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+ExtrasBuilder.class: 5drai/dev/gravelsextendedbattles/ondemand/RulesVariant
+ExtrasBuilder.class: 6drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder.class: 6drai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex
+ExtrasBuilder.class: 7Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;
+ExtrasBuilder.class: 8Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder;
+ExtrasBuilder.class: 8Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex;
+ExtrasBuilder.class: <drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built
+ExtrasBuilder.class: <drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Parts
+ExtrasBuilder.class: >Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Built;
+ExtrasBuilder.class: >Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Parts;
+ExtrasBuilder.class: >drai/dev/gravelsextendedbattles/ondemand/PokemonChangesBuilder
+ExtrasBuilder.class: ?drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$MegaForm
+ExtrasBuilder.class: @Ldrai/dev/gravelsextendedbattles/ondemand/PokemonChangesBuilder;
+ExtrasBuilder.class: ALdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$MegaForm;
+ExtrasBuilder.class: Cdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$GameStarters
+ExtrasBuilder.class: ELdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$GameStarters;
+ExtrasBuilder.class: Gdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$filterStarters$1
+ExtrasBuilder.class: Pdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$1
+ExtrasBuilder.class: Pdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$2
+ExtrasBuilder.class: Pdrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$build$$inlined$sortedBy$3
+ExtrasBuilder.class: R(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder$Parts;
+ExtrasBuilder.class: drai/dev/gravelsextendedbattles/ondemand/ExtrasBuilder
+ExtrasBuilder.class: w(Ljava/util/List;Ldrai/dev/gravelsextendedbattles/ondemand/RulesVariant;Ljava/util/Set;Ljava/util/Set;Ljava/util/Map;)V
+ExtrasTypes$types$lambda$0$$inlined$sortedBy$1.class: 0com/cobblemon/mod/common/api/types/ElementalType
+ExtrasTypes$types$lambda$0$$inlined$sortedBy$1.class: 2Lcom/cobblemon/mod/common/api/types/ElementalType;
+ExtrasTypes.class: (Lcom/cobblemon/mod/common/api/types/ElementalType;Lcom/cobblemon/mod/common/api/types/ElementalType;FF)Ljava/util/List<Lcom/cobblemon/mod/common/api/types/ElementalType;>;
+ExtrasTypes.class: 0com/cobblemon/mod/common/api/types/ElementalType
+ExtrasTypes.class: 1com/cobblemon/mod/common/api/types/ElementalTypes
+ExtrasTypes.class: 2Lcom/cobblemon/mod/common/api/types/ElementalType;
+ExtrasTypes.class: DLjava/util/List<Lcom/cobblemon/mod/common/api/types/ElementalType;>;
+ExtrasTypes.class: F()Ljava/util/List<Lcom/cobblemon/mod/common/api/types/ElementalType;>;
+ExtrasTypes.class: F(Ljava/lang/String;)Lcom/cobblemon/mod/common/api/types/ElementalType;
+ExtrasTypes.class: x(Lcom/cobblemon/mod/common/api/types/ElementalType;Lcom/cobblemon/mod/common/api/types/ElementalType;FF)Ljava/util/List;
+FormDataAccessor.class: 0(Lcom/cobblemon/mod/common/api/drop/DropTable;)V
+FormDataAccessor.class: 5(Lcom/cobblemon/mod/common/api/types/ElementalType;)V
+FormDataAccessor.class: 7()Lcom/cobblemon/mod/common/api/pokemon/moves/Learnset;
+FormDataAccessor.class: 7(Lcom/cobblemon/mod/common/api/abilities/AbilityPool;)V
+FormDataAccessor.class: 8(Lcom/cobblemon/mod/common/api/pokemon/moves/Learnset;)V
+FormDataAccessor.class: @(Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;)V
+FormDataAccessor.class: N(Ljava/util/Set<Lcom/cobblemon/mod/common/api/pokemon/evolution/Evolution;>;)V
+FormDataMixin.class: (Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;>;)V
+FormDataMixin.class: ;com/cobblemon/mod/common/api/pokemon/evolution/PreEvolution
+FormDataMixin.class: =Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;
+FormDataMixin.class: Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;>;
+FormDataMixin.class: NgetPreEvolution()Lcom/cobblemon/mod/common/api/pokemon/evolution/PreEvolution;
+FormFeatureAssignments.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+FormFeatureAssignments.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+FormFeatureAssignments.class: ?drai/dev/gravelsextendedbattles/ondemand/FormFeatureAssignments
+FormFeatureAssignments.class: ALdrai/dev/gravelsextendedbattles/ondemand/FormFeatureAssignments;
+FormFeatureAssignments.class: drai/dev/gravelsextendedbattles/ondemand/FormFeatureAssignments
+FormLangBuilder.class: (Ldrai/dev/gravelsextendedbattles/ondemand/FormLangBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Ljava/lang/String;
+FormLangBuilder.class: (Ldrai/dev/gravelsextendedbattles/ondemand/FormLangBuilder;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;ILjava/lang/Object;)Ljava/util/Map;
+FormLangBuilder.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+FormLangBuilder.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+FormLangBuilder.class: 8drai/dev/gravelsextendedbattles/ondemand/FormLangBuilder
+FormLangBuilder.class: :Ldrai/dev/gravelsextendedbattles/ondemand/FormLangBuilder;
+FormLangBuilder.class: drai/dev/gravelsextendedbattles/ondemand/FormLangBuilder
+FossilLoot$Addition.class: (Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;
+FossilLoot$Addition.class: 3drai/dev/gravelsextendedbattles/ondemand/FossilLoot
+FossilLoot$Addition.class: <drai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition
+FossilLoot$Addition.class: >Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;
+FossilLoot$Addition.class: b(Ljava/lang/String;Ljava/util/List;)Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;
+FossilLoot$Addition.class: v(Ljava/lang/String;Ljava/util/List<Ljava/lang/String;>;)Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;
+FossilLoot.class: 1drai/dev/gravelsextendedbattles/ondemand/JsonText
+FossilLoot.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+FossilLoot.class: 3Ldrai/dev/gravelsextendedbattles/ondemand/JsonText;
+FossilLoot.class: 3drai/dev/gravelsextendedbattles/ondemand/FossilLoot
+FossilLoot.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+FossilLoot.class: 5Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot;
+FossilLoot.class: <drai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition
+FossilLoot.class: >Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;
+FossilLoot.class: d(Ljava/lang/String;)Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;>;
+FossilLoot.class: drai/dev/gravelsextendedbattles/ondemand/FossilLoot
+FriendshipBelowRequirement.class: <com/cobblemon/mod/common/api/pokemon/requirement/Requirement
+FriendshipBelowRequirement.class: >Lcom/cobblemon/mod/common/api/pokemon/requirement/Requirement;
+FriendshipBelowRequirement.class: Fcom/cobblemon/mod/common/api/pokemon/requirement/Requirement$Companion
+FriendshipBelowRequirement.class: HLcom/cobblemon/mod/common/api/pokemon/requirement/Requirement$Companion;
+GEBConfig.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+GEBConfig.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+GEBConfig.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+GEBConfig.class: @com/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion
+GEBConfig.class: BLcom/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion;
+GEBConfig.class: Set to true to get every Gravelmon item (its recipes, textures, ores and models), not only the ones the Pokemon of your selection need. Every item is always registered either way, so worlds and servers are not affected. Changing it rebuilds the pack on the next start.
+GEBConfig.class: selectionCode
+GEBCreativeTabs.class: #net/fabricmc/fabric/api/event/Event
+GEBCreativeTabs.class: 4net/fabricmc/fabric/api/itemgroup/v1/ItemGroupEvents
+GEBCreativeTabs.class: ;net/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries
+GEBCreativeTabs.class: =Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;
+GEBCreativeTabs.class: @(Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;)V
+GEBCreativeTabs.class: A(Lnet/minecraft/class_5321;)Lnet/fabricmc/fabric/api/event/Event;
+GEBCreativeTabs.class: Bnet/fabricmc/fabric/api/itemgroup/v1/ItemGroupEvents$ModifyEntries
+GEBCreativeTabs.class: F()Lnet/fabricmc/fabric/api/itemgroup/v1/ItemGroupEvents$ModifyEntries;
+GEBCreativeTabs.class: Z(Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;Lnet/minecraft/class_1792;)V
+GEBDataProvider$SimpleResourceReloader.class: .com/cobblemon/mod/common/api/data/DataRegistry
+GEBDataProvider$SimpleResourceReloader.class: 0Lcom/cobblemon/mod/common/api/data/DataRegistry;
+GEBDataProvider.class: .com/cobblemon/mod/common/api/data/DataRegistry
+GEBDataProvider.class: 0Lcom/cobblemon/mod/common/api/data/DataRegistry;
+GEBDataProvider.class: ><T::Lcom/cobblemon/mod/common/api/data/DataRegistry;>(TT;Z)TT;
+GEBDataProvider.class: KLjava/util/LinkedHashSet<Lcom/cobblemon/mod/common/api/data/DataRegistry;>;
+GEBDataProvider.class: c(Lcom/cobblemon/mod/common/api/data/DataRegistry;Z)Lcom/cobblemon/mod/common/api/data/DataRegistry;
+GEBFabricDataGenerator.class: (Lnet/fabricmc/fabric/api/datagen/v1/FabricDataOutput;Ljava/util/concurrent/CompletableFuture;)Ldrai/dev/gravelsextendedbattles/data/provider/GEBTypeGemsLootTableProvider;
+GEBFabricDataGenerator.class: 6net/fabricmc/fabric/api/datagen/v1/FabricDataGenerator
+GEBFabricDataGenerator.class: 8Lnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator;
+GEBFabricDataGenerator.class: :net/fabricmc/fabric/api/datagen/v1/DataGeneratorEntrypoint
+GEBFabricDataGenerator.class: ;(Lnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator;)V
+GEBFabricDataGenerator.class: ;net/fabricmc/fabric/api/datagen/v1/FabricDataGenerator$Pack
+GEBFabricDataGenerator.class: <Lnet/fabricmc/fabric/api/datagen/v1/DataGeneratorEntrypoint;
+GEBFabricDataGenerator.class: =Lnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator$Pack;
+GEBFabricDataGenerator.class: ?()Lnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator$Pack;
+GEBFabricDataGenerator.class: Tnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator$Pack$RegistryDependentFactory
+GEBFabricDataGenerator.class: X()Lnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator$Pack$RegistryDependentFactory;
+GEBFabricDataGenerator.class: `(Lnet/fabricmc/fabric/api/datagen/v1/FabricDataOutput;Ljava/util/concurrent/CompletableFuture;)V
+GEBFabricDataGenerator.class: createPack
+GEBFabricDataGenerator.class: r(Lnet/fabricmc/fabric/api/datagen/v1/FabricDataGenerator$Pack$RegistryDependentFactory;)Lnet/minecraft/class_2405;
+GEBFabricDataGenerator.class: y(Lnet/fabricmc/fabric/api/datagen/v1/FabricDataOutput;Ljava/util/concurrent/CompletableFuture;)Lnet/minecraft/class_2405;
+GEBItems.class: 0com/cobblemon/mod/common/api/types/ElementalType
+GEBItems.class: 1com/cobblemon/mod/common/api/types/ElementalTypes
+GEBItems.class: 2Lcom/cobblemon/mod/common/api/types/ElementalType;
+GEBItems.class: 2com/cobblemon/mod/common/api/pokemon/status/Status
+GEBItems.class: 6()Lcom/cobblemon/mod/common/api/pokemon/status/Status;
+GEBItems.class: F(Ljava/lang/String;)Lcom/cobblemon/mod/common/api/types/ElementalType;
+GEBItems.class: N(Lcom/cobblemon/mod/common/api/types/ElementalType;)Lnet/minecraft/class_1792;
+GEBItems.class: ]Ljava/util/Map<Lcom/cobblemon/mod/common/api/types/ElementalType;Lnet/minecraft/class_1792;>;
+GEBItems.class: `(Ljava/lang/String;Lcom/cobblemon/mod/common/api/types/ElementalType;)Lnet/minecraft/class_1792;
+GEBItems.class: d(Ljava/lang/String;[Lcom/cobblemon/mod/common/api/pokemon/status/Status;Lnet/minecraft/class_2248;)V
+GEBLootPoolManager.class: *com/cobblemon/mod/common/api/fossil/Fossil
+GEBLootPoolManager.class: ,Lcom/cobblemon/mod/common/api/fossil/Fossil;
+GEBLootPoolManager.class: /(Lcom/cobblemon/mod/common/api/fossil/Fossil;)Z
+GEBLootPoolManager.class: 3drai/dev/gravelsextendedbattles/ondemand/FossilLoot
+GEBLootPoolManager.class: 5Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot;
+GEBLootPoolManager.class: 8drai/dev/gravelsextendedbattles/ondemand/OnDemandStartup
+GEBLootPoolManager.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+GEBLootPoolManager.class: ;(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;)Z
+GEBLootPoolManager.class: <The fossil loot of the downloaded pack could not be read: {}
+GEBLootPoolManager.class: <drai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition
+GEBLootPoolManager.class: >Ldrai/dev/gravelsextendedbattles/ondemand/FossilLoot$Addition;
+GEBLootPoolManager.class: A(Lcom/cobblemon/mod/common/api/fossil/Fossil;)Ljava/lang/Boolean;
+GEBLootPoolManager.class: getPackDir
+GEBTypeGemsLootTableProvider.class: (Lnet/fabricmc/fabric/api/datagen/v1/FabricDataOutput;Ljava/util/concurrent/CompletableFuture<Lnet/minecraft/class_7225$class_7874;>;)V
+GEBTypeGemsLootTableProvider.class: 5Lnet/fabricmc/fabric/api/datagen/v1/FabricDataOutput;
+GEBTypeGemsLootTableProvider.class: Hnet/fabricmc/fabric/api/datagen/v1/provider/FabricBlockLootTableProvider
+GEBTypeGemsLootTableProvider.class: JLnet/fabricmc/fabric/api/datagen/v1/provider/FabricBlockLootTableProvider;
+GEBTypeGemsLootTableProvider.class: `(Lnet/fabricmc/fabric/api/datagen/v1/FabricDataOutput;Ljava/util/concurrent/CompletableFuture;)V
+GameDexes$Dex.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$Dex.class: 6drai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex
+GameDexes$Dex.class: 8Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex;
+GameDexes$Listed.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$Listed.class: 9drai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed
+GameDexes$Listed.class: ;Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed;
+GameDexes$derive$$inlined$compareBy$1.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$$inlined$compareBy$1.class: Ndrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$$inlined$compareBy$1
+GameDexes$derive$$inlined$compareBy$1.class: PLdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$$inlined$compareBy$1;
+GameDexes$derive$$inlined$compareBy$1.class: drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$$inlined$thenBy$1.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$$inlined$thenBy$1.class: Kdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$$inlined$thenBy$1
+GameDexes$derive$$inlined$thenBy$1.class: MLdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$$inlined$thenBy$1;
+GameDexes$derive$$inlined$thenBy$1.class: drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$lambda$4$$inlined$compareBy$1.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$lambda$4$$inlined$compareBy$1.class: 9drai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed
+GameDexes$derive$lambda$4$$inlined$compareBy$1.class: ;Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed;
+GameDexes$derive$lambda$4$$inlined$compareBy$1.class: Wdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$lambda$4$$inlined$compareBy$1
+GameDexes$derive$lambda$4$$inlined$compareBy$1.class: YLdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$lambda$4$$inlined$compareBy$1;
+GameDexes$derive$lambda$4$$inlined$compareBy$1.class: drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$lambda$4$$inlined$thenBy$1.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes$derive$lambda$4$$inlined$thenBy$1.class: 9drai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed
+GameDexes$derive$lambda$4$$inlined$thenBy$1.class: ;Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed;
+GameDexes$derive$lambda$4$$inlined$thenBy$1.class: Tdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$lambda$4$$inlined$thenBy$1
+GameDexes$derive$lambda$4$$inlined$thenBy$1.class: VLdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$lambda$4$$inlined$thenBy$1;
+GameDexes$derive$lambda$4$$inlined$thenBy$1.class: drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes.class: (Ljava/util/List<Lcom/google/gson/JsonObject;>;Ljava/util/Map<Ljava/lang/String;Ljava/lang/Integer;>;)Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex;>;
+GameDexes.class: 2drai/dev/gravelsextendedbattles/ondemand/GameDexes
+GameDexes.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+GameDexes.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes;
+GameDexes.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+GameDexes.class: 6drai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex
+GameDexes.class: 8Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Dex;
+GameDexes.class: 9drai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed
+GameDexes.class: ;Ldrai/dev/gravelsextendedbattles/ondemand/GameDexes$Listed;
+GameDexes.class: Kdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$$inlined$thenBy$1
+GameDexes.class: Ndrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$$inlined$compareBy$1
+GameDexes.class: Tdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$lambda$4$$inlined$thenBy$1
+GameDexes.class: Wdrai/dev/gravelsextendedbattles/ondemand/GameDexes$derive$lambda$4$$inlined$compareBy$1
+GameDexes.class: drai/dev/gravelsextendedbattles/ondemand/GameDexes
+Gms3$ErrorCode.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$ErrorCode.class: 7drai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode
+Gms3$ErrorCode.class: 9Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3$ErrorCode.class: :[Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3$ErrorCode.class: <()[Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3$ErrorCode.class: Gms3.kt
+Gms3$ErrorCode.class: KLjava/lang/Enum<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;>;
+Gms3$ErrorCode.class: M(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3$ErrorCode.class: W()Lkotlin/enums/EnumEntries<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;>;
+Gms3$Gms3Exception.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Gms3Exception.class: 7drai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode
+Gms3$Gms3Exception.class: 9Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3$Gms3Exception.class: ;()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3$Gms3Exception.class: ;drai/dev/gravelsextendedbattles/ondemand/Gms3$Gms3Exception
+Gms3$Gms3Exception.class: =Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Gms3Exception;
+Gms3$Gms3Exception.class: Gms3.kt
+Gms3$Gms3Exception.class: Gms3Exception
+Gms3$Gms3Exception.class: N(Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;Ljava/lang/String;)V
+Gms3$Resolved.class: (Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;>;Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;>;Ljava/util/List<Ljava/lang/String;>;Ljava/util/List<Ljava/lang/String;>;)V
+Gms3$Resolved.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Resolved.class: 6drai/dev/gravelsextendedbattles/ondemand/Gms3$Resolved
+Gms3$Resolved.class: 8Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Resolved;
+Gms3$Resolved.class: <drai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm
+Gms3$Resolved.class: >Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;
+Gms3$Resolved.class: Gms3.kt
+Gms3$Resolved.class: PLjava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;>;
+Gms3$Resolved.class: R()Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;>;
+Gms3$SelectableForm.class: (Ljava/lang/String;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;
+Gms3$SelectableForm.class: (Ljava/lang/String;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;)Ljava/lang/String;
+Gms3$SelectableForm.class: (Ljava/lang/String;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;)V
+Gms3$SelectableForm.class: (Ljava/lang/String;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+Gms3$SelectableForm.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$SelectableForm.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Source
+Gms3$SelectableForm.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Status
+Gms3$SelectableForm.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;
+Gms3$SelectableForm.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$SelectableForm.class: 8()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;
+Gms3$SelectableForm.class: 8()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$SelectableForm.class: <drai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm
+Gms3$SelectableForm.class: >Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;
+Gms3$SelectableForm.class: Gms3.kt
+Gms3$Selection$Companion.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Selection$Companion.class: 7drai/dev/gravelsextendedbattles/ondemand/Gms3$Selection
+Gms3$Selection$Companion.class: 9Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection$Companion.class: ;()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection$Companion.class: Adrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection$Companion
+Gms3$Selection$Companion.class: CLdrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection$Companion;
+Gms3$Selection$Companion.class: Gms3.kt
+Gms3$Selection$Companion.class: Selection
+Gms3$Selection.class: "Selection(g=
+Gms3$Selection.class: (Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;Ljava/util/List;Ljava/util/Set;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection.class: (Ljava/util/List;Ljava/util/Set;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection.class: (Ljava/util/List<Ljava/lang/String;>;Ljava/util/Set<+Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;Ljava/util/List<Ljava/lang/String;>;Ljava/util/List<Ljava/lang/String;>;Ljava/util/List<Ljava/lang/String;>;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection.class: (Ljava/util/List<Ljava/lang/String;>;Ljava/util/Set<+Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;Ljava/util/List<Ljava/lang/String;>;Ljava/util/List<Ljava/lang/String;>;Ljava/util/List<Ljava/lang/String;>;)V
+Gms3$Selection.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Selection.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Status
+Gms3$Selection.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Selection.class: 7drai/dev/gravelsextendedbattles/ondemand/Gms3$Selection
+Gms3$Selection.class: 9Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection.class: ;()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3$Selection.class: >drai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion
+Gms3$Selection.class: @Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion;
+Gms3$Selection.class: Adrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection$Companion
+Gms3$Selection.class: CLdrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection$Companion;
+Gms3$Selection.class: GLjava/util/Set<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3$Selection.class: Gms3.kt
+Gms3$Selection.class: I()Ljava/util/Set<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3$Selection.class: Selection
+Gms3$Source.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Source.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Source
+Gms3$Source.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;
+Gms3$Source.class: 7[Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;
+Gms3$Source.class: 9()[Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;
+Gms3$Source.class: Gms3.kt
+Gms3$Source.class: HLjava/lang/Enum<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;>;
+Gms3$Source.class: J(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;
+Gms3$Source.class: T()Lkotlin/enums/EnumEntries<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Source;>;
+Gms3$Status$Companion.class: + 1 Gms3.kt
+Gms3$Status$Companion.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Status$Companion.class: /$i$a$-firstOrNull-Gms3$Status$Companion$parse$1
+Gms3$Status$Companion.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Status
+Gms3$Status$Companion.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Status$Companion.class: >drai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion
+Gms3$Status$Companion.class: @Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion;
+Gms3$Status$Companion.class: Gms3.kt
+Gms3$Status$Companion.class: I()Ljava/util/Set<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3$Status$Companion.class: J(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Status$Companion.class: drai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion
+Gms3$Status.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3$Status.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Status
+Gms3$Status.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Status.class: 7[Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Status.class: 9()[Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Status.class: >drai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion
+Gms3$Status.class: @Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion;
+Gms3$Status.class: GLjava/util/Set<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3$Status.class: Gms3.kt
+Gms3$Status.class: HLjava/lang/Enum<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3$Status.class: J(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3$Status.class: T()Lkotlin/enums/EnumEntries<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3.class: "A selection code starts with GMS3.
+Gms3.class: $i$a$-filter-Gms3$encode$wire$1
+Gms3.class: $i$a$-filter-Gms3$resolve$1
+Gms3.class: $i$a$-filter-Gms3$resolve$2
+Gms3.class: $i$a$-let-Gms3$canonical$1
+Gms3.class: $i$a$-let-Gms3$hash$canonical$1
+Gms3.class: $i$a$-map-Gms3$encode$wire$2
+Gms3.class: $i$a$-map-Gms3$readIds$ids$1
+Gms3.class: $i$a$-map-Gms3$readStatuses$1
+Gms3.class: (Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;Ljava/util/Collection;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Resolved;
+Gms3.class: (Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;Ljava/util/Collection<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;>;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Resolved;
+Gms3.class: *The selection code is not valid base64url.
+Gms3.class: + 1 Gms3.kt
+Gms3.class: +The selection code must hold a JSON object.
+Gms3.class: ,The selection code does not hold valid JSON.
+Gms3.class: -The selection code does not hold valid UTF-8.
+Gms3.class: -drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3.class: /Ldrai/dev/gravelsextendedbattles/ondemand/Gms3;
+Gms3.class: 1drai/dev/gravelsextendedbattles/ondemand/JsonText
+Gms3.class: 3Ldrai/dev/gravelsextendedbattles/ondemand/JsonText;
+Gms3.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Source
+Gms3.class: 4drai/dev/gravelsextendedbattles/ondemand/Gms3$Status
+Gms3.class: 6Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3.class: 6drai/dev/gravelsextendedbattles/ondemand/Gms3$Resolved
+Gms3.class: 7drai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode
+Gms3.class: 7drai/dev/gravelsextendedbattles/ondemand/Gms3$Selection
+Gms3.class: 8()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3.class: 8Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Resolved;
+Gms3.class: 9Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;
+Gms3.class: 9Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3.class: ;()Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3.class: ;drai/dev/gravelsextendedbattles/ondemand/Gms3$Gms3Exception
+Gms3.class: <drai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm
+Gms3.class: =Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Gms3Exception;
+Gms3.class: >Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$SelectableForm;
+Gms3.class: >drai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion
+Gms3.class: @Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status$Companion;
+Gms3.class: Gms3.kt
+Gms3.class: Gms3Exception
+Gms3.class: J(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;
+Gms3.class: M(Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;)Ljava/lang/String;
+Gms3.class: M(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Selection;
+Gms3.class: N(Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$ErrorCode;Ljava/lang/String;)V
+Gms3.class: Selection
+Gms3.class: The selection code is too long.
+Gms3.class: drai/dev/gravelsextendedbattles/ondemand/Gms3
+Gms3.class: e(Lcom/google/gson/JsonObject;)Ljava/util/Set<Ldrai/dev/gravelsextendedbattles/ondemand/Gms3$Status;>;
+Gms3.class: m(Ldrai/dev/gravelsextendedbattles/ondemand/JsonText;Ljava/lang/Object;IILjava/lang/Object;)Ljava/lang/String;

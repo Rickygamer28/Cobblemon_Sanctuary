@@ -1,0 +1,12 @@
+total 176200
+drwxr-xr-x  2 runner runner      4096 Dec 23 03:47 .
+drwxr-xr-x 11 runner runner     12288 Dec 23 04:03 ..
+-rw-r--r--  1 runner runner   1086553 Dec 23 03:46 accessories.jar
+-rw-r--r--  1 runner runner    584731 Dec 23 03:46 architectury-api.jar
+-rw-r--r--  1 runner runner  20325766 Dec 23 03:46 cobblemon-mega-showdown.jar
+-rw-r--r--  1 runner runner 141635727 Dec 23 03:46 cobblemon.jar
+-rw-r--r--  1 runner runner   2191246 Dec 23 03:47 cobblemon_sanctuary-neoforge-1.39.11.jar
+-rw-r--r--  1 runner runner   1500113 Dec 23 03:46 gravelmon.jar
+-rw-r--r--  1 runner runner   4479441 Dec 23 03:46 gravels-extended-battles.jar
+-rw-r--r--  1 runner runner   7364729 Dec 23 03:46 kotlinforforge.jar
+-rw-r--r--  1 runner runner   1223197 Dec 23 03:46 owo-lib.jar

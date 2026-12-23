@@ -1,0 +1,116 @@
+== /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/gravels-extended-battles.toml
+#The layout of this file, used to update it between versions. Do not change it.
+configVersion = 2
+#Spawn modifiers formatted as <label>:<modifier number>, e.g. "delta:1.5".
+spawnModifiers = []
+#Pokémon that should be banned.
+bannedPokemon = []
+#Set to true to get every Gravelmon item (its recipes, textures, ores and models), not only the ones the Pokemon of your selection need. Every item is always registered either way, so worlds and servers are not affected. Changing it rebuilds the pack on the next start.
+allItems = false
+#Labels that should never be used.
+bannedLabels = []
+#Use the original fangame type chart instead of the standard Cobblemon type chart.
+enableFangameTypechart = false
+#Which version of the Pokemon to build: "rebalanced" (the default) or "faithful".
+rules = "rebalanced"
+#When true (the default), the Pokemon data and models are downloaded again whenever the site has published new Gravelmon assets. The site checks for new submissions every 12 hours, so this downloads at most twice a day, and only when something changed. Set to false to keep what is installed until the mod version or your selection changes. To download everything again once, start the game with -Dgravelmon.forceUpdate=true.
+forceUpdate = true
+#Labels that are explicitly allowed.
+allowedLabels = []
+#Enable outputting Showdown battle logs.
+battleDebugging = false
+#Which Pokemon to download: the code made at https://submit.gravelmon.com/pokemon-selector. A client asks for it when it is empty; a dedicated server will not start without it. Changing it re-downloads what is needed on the next start. Pokemon of a species you leave out are permanently deleted from your worlds, so back them up first.
+selectionCode = "GMS3.eyJnIjpbXSwicyI6WyJkb25lIiwibWlzc2luZyJdLCJpIjpbXSwieCI6W119"
+#Types that are implemented by Gravel's Extended Battles.
+implementedTypes = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy", "cosmic", "crystal", "digital", "light", "nuclear", "plastic", "mystery", "shadow", "slime", "sound", "wind", "eldritch", "blood"]
+#Re-sort the Pokédex in evolution order.
+resortPokedexInEvolutionOrder = false
+
+== /home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/cobblemon_sanctuary-server.toml
+#How many residents can be out at once in a Small sanctuary (the rest rest in their homes and swap in as you walk around).
+# Default: 100
+# Range: 4 ~ 2000
+residentsOutSmall = 100
+#How many residents can be out at once in a Medium sanctuary.
+# Default: 180
+# Range: 4 ~ 2000
+residentsOutMedium = 180
+#How many residents can be out at once in a Large sanctuary.
+# Default: 260
+# Range: 4 ~ 2000
+residentsOutLarge = 260
+#How many residents can be out at once in a Huge sanctuary.
+# Default: 320
+# Range: 4 ~ 2000
+residentsOutHuge = 320
+#Residents come out in the parts of the valley within this many blocks of a player.
+# Default: 128
+# Range: 32 ~ 512
+residentRange = 128
+#Allow the Small size (radius 128).
+allowSmall = true
+#Allow the Medium size (radius 224).
+allowMedium = true
+#Allow the Large size (radius 320).
+allowLarge = true
+#Allow the Huge size (radius 448).
+allowHuge = true
+#Residents needed to unlock the Medium size.
+# Default: 100
+# Range: 0 ~ 10000
+mediumResidents = 100
+#Residents needed to unlock the Large size.
+# Default: 300
+# Range: 0 ~ 10000
+largeResidents = 300
+#Residents needed to unlock the Huge size.
+# Default: 600
+# Range: 0 ~ 100000
+hugeResidents = 600
+#Most terrain columns dressed per tick while a sanctuary is growing.
+# Default: 4096
+# Range: 8 ~ 65536
+maxColumnsPerTick = 4096
+#Milliseconds per tick the sanctuary may spend building biomes (higher = faster building, more server load).
+# Default: 12
+# Range: 1 ~ 40
+generationMillis = 12
+#Build as fast as possible (Pokémon may move a bit jumpy while the valley is being built). false = build more gently so Pokémon always move smoothly.
+buildFast = true
+#When the server has time to spare, building may use up to this many milliseconds per tick (it drops back to generationMillis when the server gets busy). Set it to generationMillis to turn this off.
+# Default: 35
+# Range: 1 ~ 45
+generationMillisMax = 35
+#While no player is in the sanctuary dimension, building may also use the server's spare time beyond generationMillisMax (up to 45 ms a tick, never pushing a tick past 50 ms), since there's nobody there to see Pokémon move jumpily.
+buildFasterWhenEmpty = true
+#Size of the town in the middle of the valley, as a percentage of its radius (the rest is habitats, meadows and routes). Reshape after changing it.
+# Default: 14
+# Range: 8 ~ 40
+townPercent = 14
+#Stop wild Pokémon from spawning inside sanctuaries, so only residents live there.
+blockWildSpawns = true
+#Cobblemon Expeditions: loot from residents' expeditions goes straight into the Gathering Basket.
+expeditionLootToBasket = false
+#Cobblemon Expeditions: how much stronger (in percent) a resident is on an expedition that suits the habitat it lives in.
+# Default: 15
+# Range: 0 ~ 100
+expeditionHomeBonus = 15
+#Stop NPC trainers from other mods (like Radical Cobblemon Trainers) from spawning inside sanctuaries.
+blockTrainerSpawns = true
+#Radical Cobblemon Trainers: now and then a trainer suited to you visits the town while you're there, ready for a battle (even with blockTrainerSpawns on).
+trainerVisits = true
+#Radical Cobblemon Trainers: about how many trainers visit per in-game day while a member is in the town.
+# Default: 1.0
+# Range: 0.1 ~ 10.0
+trainerVisitsPerDay = 1.0
+#Radical Cobblemon Trainers: how many minutes a visiting trainer stays (longer if you're battling).
+# Default: 8
+# Range: 1 ~ 60
+trainerVisitMinutes = 8
+#Cobbreeding: sanctuary babies inherit the way Cobbreeding's do (IVs, Power items, Destiny Knot, Everstone, ability, egg moves, Poké Ball, its shiny methods). Who can have a family stays the sanctuary's say, legendaries included.
+familiesCobbreeding = true
+#Cobblemon Pasture Loot: its item filter and its override rules (custom drops, removed items, a rate of 0) also decide what residents bring to the Gathering Basket.
+basketPastureLoot = true
+#Fill rivers and ponds so biomes continue across them.
+fillRivers = true
+#Deepest water (rivers, lakes, ocean) that gets filled in so the biomes continue as l

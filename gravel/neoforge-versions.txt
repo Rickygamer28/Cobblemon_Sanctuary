@@ -1,0 +1,6 @@
+gravelmon: 4.0.0-Beta.2 (beta, 2026-12-20) needed by the test; deps MdwFAVRL:required, qUC2Yt8r:required, lhGA9TYQ:required
+gravels-extended-battles: 2.0.0-Beta.6 (beta, 2026-12-22) needed by gravelmon; deps lhGA9TYQ:required, MdwFAVRL:required
+architectury-api: 13.0.12+neoforge (release, 2026-11-14) needed by gravels-extended-battles; deps 
+cobblemon-mega-showdown: 1.4+1.8.4+1.21.1-release (release, 2026-11-20) needed by the test; deps jtmvUHXj:required, lhGA9TYQ:required, MdwFAVRL:required, ccKDOlHs:required
+accessories: 1.1.0-beta.54+1.21.1 (beta, 2026-10-16) needed by cobblemon-mega-showdown; deps ccKDOlHs:required
+owo-lib: 0.12.15.6-beta.1+1.21 (beta, 2026-10-16) needed by accessories; deps 

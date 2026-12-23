@@ -1,0 +1,272 @@
+2534 files
+     528 assets/gravelmon/textures/item
+     487 assets/gravelmon/models/item
+     392 assets/cobblemon/bedrock/particles
+      81 assets/cobblemon/textures/item
+      63 data/gravelmon/advancement/recipes
+      41 assets/cobblemon/bedrock/poke_balls
+      41 assets/cobblemon/textures/gui
+      40 assets/gravelmon/textures/poke_balls
+      18 assets/gravelmon/models/block
+      18 assets/gravelmon/textures/block
+      18 data/gravelmon/loot_table/blocks
+      11 drai/dev/gravelmon/apricorn
+      11 drai/dev/gravelmon/fabric
+      10 drai/dev/gravelmon/mixin
+       8 data/gravelmon/worldgen/configured_feature
+       8 data/gravelmon/worldgen/placed_feature
+       8 datapacks/botanypotscompat/data/botanypots
+       8 drai/dev/gravelmon/registries
+       7 datapacks/immersiveengineering/data/immersiveengineering
+       7 drai/dev/gravelmon/pokeball
+       6 assets/cobblemon/particles/radical_red
+       6 data/gravelmon/mega_showdown/mega
+       6 data/minecraft/tags/block
+       4 assets/cobblemon/textures/particle
+       4 drai/dev/gravelmon/evolution
+       4 drai/dev/gravelmon/mega
+       4 drai/dev/gravelmon/placeholders
+       3 drai/dev/gravelmon/features
+       2 drai/dev/gravelmon/msd
+       2 drai/dev/gravelmon/utils
+       1 META-INF/MANIFEST.MF
+       1 META-INF/
+       1 META-INF/common.kotlin_module
+       1 META-INF/fabric.kotlin_module
+       1 META-INF/jars/
+       1 META-INF/jars/midnightlib-1.9.3+1.21.1-fabric.jar
+       1 architectury_inject_GravelmonKotlin_common_a8bec7324b9a491eb4fb3e7b638e1196_9b39859847e4a4bfcf0ea966a3276a31126e6cda6cb60d788c90009702f652d6common400Beta2devjar/
+       1 architectury_inject_GravelmonKotlin_common_a8bec7324b9a491eb4fb3e7b638e1196_9b39859847e4a4bfcf0ea966a3276a31126e6cda6cb60d788c90009702f652d6common400Beta2devjar/PlatformMethods.class
+       1 assets/
+       1 assets/cobblemon/
+       1 assets/cobblemon/bedrock/
+       1 assets/cobblemon/lang/
+       1 assets/cobblemon/lang/en_us.json
+       1 assets/cobblemon/particles/
+       1 assets/cobblemon/textures/
+       1 assets/cobblemon/textures/empty_texture.png
+       1 assets/gravelmon/
+       1 assets/gravelmon/blockstates/
+       1 assets/gravelmon/blockstates/air_stone_block.json
+       1 assets/gravelmon/blockstates/air_stone_ore.json
+       1 assets/gravelmon/blockstates/astral_stone_block.json
+       1 assets/gravelmon/blockstates/astral_stone_ore.json
+       1 assets/gravelmon/blockstates/deepslate_air_stone_ore.json
+       1 assets/gravelmon/blockstates/deepslate_astral_stone_ore.json
+       1 assets/gravelmon/blockstates/deepslate_mystic_stone_ore.json
+       1 assets/gravelmon/blockstates/deepslate_solid_stone_ore.json
+       1 assets/gravelmon/blockstates/mystic_stone_block.json
+       1 assets/gravelmon/blockstates/mystic_stone_ore.json
+       1 assets/gravelmon/blockstates/orange_apricorn.json
+       1 assets/gravelmon/blockstates/orange_apricorn_sapling.json
+== fabric.mod.json
+{
+  "schemaVersion": 1,
+  "id": "gravelmon",
+  "version": "4.0.0-Alpha.11",
+  "name": "Gravelmon",
+  "description": "Adds Content from Fan-Games to Cobblemon.",
+  "authors": [
+    "Drai"
+  ],
+  "contact": {},
+  "license": "All Rights Reserved",
+  "icon": "icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "drai.dev.gravelmon.fabric.GravelmonFabric"
+    ],
+    "client": [
+      "drai.dev.gravelmon.fabric.GravelmonFabricClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": "\u003e\u003d0.17.2",
+    "minecraft": "1.21.1",
+    "java": "\u003e\u003d21",
+    "fabric-api": "*",
+    "cobblemon": "\u003e\u003d1.8.0 \u003c1.9.0",
+    "architectury": "\u003e\u003d9.1",
+    "gravels_extended_battles": "\u003e\u003d2.0.0-Beta.1"
+  },
+  "mixins": [
+    "gravelmon_common.mixins.json",
+    "gravelmon_fabric.mixins.json"
+  ],
+  "jars": [
+    {
+      "file": "META-INF/jars/midnightlib-1.9.3+1.21.1-fabric.jar"
+    }
+  ]
+}
+== strings
+CreativeTabsInit.class: #net/fabricmc/fabric/api/event/Event
+CreativeTabsInit.class: *com/cobblemon/mod/common/api/fossil/Fossil
+CreativeTabsInit.class: +com/cobblemon/mod/common/api/fossil/Fossils
+CreativeTabsInit.class: ,Lcom/cobblemon/mod/common/api/fossil/Fossil;
+CreativeTabsInit.class: 4net/fabricmc/fabric/api/itemgroup/v1/ItemGroupEvents
+CreativeTabsInit.class: :()Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+CreativeTabsInit.class: ;(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;)Z
+CreativeTabsInit.class: ;net/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries
+CreativeTabsInit.class: =Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;
+CreativeTabsInit.class: @(Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;)V
+CreativeTabsInit.class: A(Lnet/minecraft/class_5321;)Lnet/fabricmc/fabric/api/event/Event;
+CreativeTabsInit.class: Bnet/fabricmc/fabric/api/itemgroup/v1/ItemGroupEvents$ModifyEntries
+CreativeTabsInit.class: F()Lnet/fabricmc/fabric/api/itemgroup/v1/ItemGroupEvents$ModifyEntries;
+CreativeTabsInit.class: H(Lnet/minecraft/class_2960;)Lcom/cobblemon/mod/common/api/fossil/Fossil;
+CreativeTabsInit.class: Z(Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;Lnet/minecraft/class_1799;)V
+CreativeTabsInit.class: \(Lnet/fabricmc/fabric/api/itemgroup/v1/FabricItemGroupEntries;)Ljava/util/function/Consumer;
+DataDrivenItems$Selection.class: 7drai/dev/gravelmon/registries/DataDrivenItems$Selection
+DataDrivenItems$Selection.class: 9Ldrai/dev/gravelmon/registries/DataDrivenItems$Selection;
+DataDrivenItems$Selection.class: Selection
+DataDrivenItems$tabItems$$inlined$sortedBy$1.class: Bdrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem
+DataDrivenItems$tabItems$$inlined$sortedBy$1.class: DLdrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;
+DataDrivenItems.class: "data/gravelmon/item_selection.json
+DataDrivenItems.class: '$i$a$-map-DataDrivenItems$selection$2$2
+DataDrivenItems.class: )$i$a$-let-DataDrivenItems$selection$2$4$2
+DataDrivenItems.class: *$i$a$-filter-DataDrivenItems$selection$2$1
+DataDrivenItems.class: ,$i$a$-let-DataDrivenItems$selection$2$root$1
+DataDrivenItems.class: ,$i$a$-takeIf-DataDrivenItems$selection$2$3$1
+DataDrivenItems.class: ,$i$a$-takeIf-DataDrivenItems$selection$2$4$1
+DataDrivenItems.class: .$i$a$-mapNotNull-DataDrivenItems$selection$2$3
+DataDrivenItems.class: .$i$a$-mapNotNull-DataDrivenItems$selection$2$4
+DataDrivenItems.class: /$i$a$-takeIf-DataDrivenItems$selection$2$file$1
+DataDrivenItems.class: 1$this$selection_delegate_u24lambda_u240_u241_u240
+DataDrivenItems.class: 1drai/dev/gravelsextendedbattles/ondemand/JsonText
+DataDrivenItems.class: 2drai/dev/gravelsextendedbattles/ondemand/JsonTrees
+DataDrivenItems.class: 3Ldrai/dev/gravelsextendedbattles/ondemand/JsonText;
+DataDrivenItems.class: 4Ldrai/dev/gravelsextendedbattles/ondemand/JsonTrees;
+DataDrivenItems.class: 6$i$a$-runCatching-DataDrivenItems$selection$2$root$1$1
+DataDrivenItems.class: 7drai/dev/gravelmon/registries/DataDrivenItems$Selection
+DataDrivenItems.class: 8drai/dev/gravelsextendedbattles/ondemand/OnDemandStartup
+DataDrivenItems.class: 9Ldrai/dev/gravelmon/registries/DataDrivenItems$Selection;
+DataDrivenItems.class: 9drai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder
+DataDrivenItems.class: ;()Ldrai/dev/gravelmon/registries/DataDrivenItems$Selection;
+DataDrivenItems.class: ;Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder;
+DataDrivenItems.class: ?drai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$Items
+DataDrivenItems.class: Bdrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem
+DataDrivenItems.class: DLdrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;
+DataDrivenItems.class: Selection
+DataDrivenItems.class: U(Ljava/lang/String;)Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$Items;
+DataDrivenItems.class: X()Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;>;
+DataDrivenItems.class: X(Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;)Ljava/lang/String;
+DataDrivenItems.class: getPackDir
+DataDrivenItems.class: getSelection
+DataDrivenItems.class: i()Ljava/util/Map<Ljava/lang/String;Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;>;
+DataDrivenItems.class: k(Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;)Lnet/minecraft/class_1792$class_1793;
+DataDrivenItems.class: selection
+DataDrivenItems.class: selection$delegate
+DataDrivenItems.class: selection_delegate$lambda$0
+DataDrivenItems.class: |(Ljava/lang/String;Ljava/lang/String;)Ljava/util/List<Ldrai/dev/gravelsextendedbattles/ondemand/ItemFilesBuilder$SiteItem;>;
+Gravelmon.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+Gravelmon.class: -com/cobblemon/mod/common/client/CobblemonPack
+Gravelmon.class: /Lcom/cobblemon/mod/common/client/CobblemonPack;
+Gravelmon.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+Gravelmon.class: ;(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;)Z
+Gravelmon.class: @com/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion
+Gravelmon.class: ALjava/util/List<Lcom/cobblemon/mod/common/client/CobblemonPack;>;
+Gravelmon.class: BLcom/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion;
+Gravelmon.class: C()Ljava/util/List<Lcom/cobblemon/mod/common/client/CobblemonPack;>;
+GravelmonFabric.class: !Lnet/fabricmc/api/ModInitializer;
+GravelmonFabric.class: net/fabricmc/api/ModInitializer
+GravelmonFabricClient.class: %com/cobblemon/mod/common/api/Priority
+GravelmonFabricClient.class: %net/fabricmc/api/ClientModInitializer
+GravelmonFabricClient.class: 'Lcom/cobblemon/mod/common/api/Priority;
+GravelmonFabricClient.class: 'Lnet/fabricmc/api/ClientModInitializer;
+GravelmonFabricClient.class: (Lcom/cobblemon/mod/common/api/Priority;Lkotlin/jvm/functions/Function1;)Lcom/cobblemon/mod/common/api/reactive/ObservableSubscription;
+GravelmonFabricClient.class: 5com/cobblemon/mod/common/api/reactive/EventObservable
+GravelmonFabricClient.class: 7Lcom/cobblemon/mod/common/api/reactive/EventObservable;
+GravelmonFabricClient.class: ?net/fabricmc/fabric/api/blockrenderlayer/v1/BlockRenderLayerMap
+GravelmonFabricClient.class: ALnet/fabricmc/fabric/api/blockrenderlayer/v1/BlockRenderLayerMap;
+GravelmonFabricMixinPlugin.class: $net/fabricmc/loader/api/FabricLoader
+GravelmonFabricMixinPlugin.class: (()Lnet/fabricmc/loader/api/FabricLoader;
+GravelmonFeatures.class: /net/fabricmc/fabric/api/biome/v1/BiomeSelectors
+GravelmonFeatures.class: 3net/fabricmc/fabric/api/biome/v1/BiomeModifications
+GravelmonImpl.class: #net/fabricmc/fabric/api/event/Event
+GravelmonImpl.class: $net/fabricmc/loader/api/FabricLoader
+GravelmonImpl.class: %Lnet/fabricmc/fabric/api/event/Event;
+GravelmonImpl.class: (()Lnet/fabricmc/loader/api/FabricLoader;
+GravelmonImpl.class: 9net/fabricmc/fabric/api/registry/CompostingChanceRegistry
+GravelmonImpl.class: ;Lnet/fabricmc/fabric/api/registry/CompostingChanceRegistry;
+GravelmonImpl.class: @net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents
+GravelmonImpl.class: Nnet/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents$ServerStarted
+GravelmonImpl.class: R()Lnet/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents$ServerStarted;
+GravelmonImpl.class: Rnet/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents$EndDataPackReload
+GravelmonImpl.class: V()Lnet/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents$EndDataPackReload;
+GravelmonMegas.class: ()Ljava/util/Map<Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List<Ljava/util/function/Supplier<Lnet/minecraft/class_1792;>;>;>;
+GravelmonMegas.class: (Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+GravelmonMegas.class: 6com/cobblemon/mod/common/api/pokemon/PokemonProperties
+GravelmonMegas.class: 8Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;
+GravelmonMegas.class: 8drai/dev/gravelsextendedbattles/ondemand/OnDemandStartup
+GravelmonMegas.class: ;(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;)Z
+GravelmonMegas.class: @com/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion
+GravelmonMegas.class: BLcom/cobblemon/mod/common/api/pokemon/PokemonProperties$Companion;
+GravelmonMegas.class: J(Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;)Ljava/util/List;
+GravelmonMegas.class: Ljava/util/Map<Lcom/cobblemon/mod/common/api/pokemon/PokemonProperties;Ljava/util/List<Ljava/util/function/Supplier<Lnet/minecraft/class_1792;>;>;>;
+GravelmonMegas.class: NNo mega evolutions file in the downloaded pack, so no mega stones are offered.
+GravelmonMegas.class: \The mega evolutions of the downloaded pack could not be read, so no mega stones are offered.
+GravelmonMegas.class: getPackDir
+GravelmonPokeBalls.class: %com/cobblemon/mod/common/api/Priority
+GravelmonPokeBalls.class: 'Lcom/cobblemon/mod/common/api/Priority;
+GravelmonPokeBalls.class: (Lcom/cobblemon/mod/common/api/Priority;Lkotlin/jvm/functions/Function1;)Lcom/cobblemon/mod/common/api/reactive/ObservableSubscription;
+GravelmonPokeBalls.class: (Ljava/lang/String;Lcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier;)Lcom/cobblemon/mod/common/pokeball/PokeBall;
+GravelmonPokeBalls.class: (Ljava/lang/String;Lcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier;Ljava/util/List;FLnet/minecraft/class_2960;Lnet/minecraft/class_2960;)Lcom/cobblemon/mod/common/pokeball/PokeBall;
+GravelmonPokeBalls.class: (Ljava/lang/String;Lcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier;Ljava/util/List<Lcom/cobblemon/mod/common/api/pokeball/catching/CaptureEffect;>;FLnet/minecraft/class_2960;Lnet/minecraft/class_2960;)Lcom/cobblemon/mod/common/pokeball/PokeBall;
+GravelmonPokeBalls.class: (Ljava/lang/String;Ljava/util/List<Lcom/cobblemon/mod/common/api/pokeball/catching/CaptureEffect;>;)Lcom/cobblemon/mod/common/pokeball/PokeBall;
+GravelmonPokeBalls.class: (Lnet/minecraft/class_2960;Lcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier;Ljava/util/List;FLnet/minecraft/class_2960;Lnet/minecraft/class_2960;FZ)V
+GravelmonPokeBalls.class: 0com/cobblemon/mod/common/api/types/ElementalType
+GravelmonPokeBalls.class: 1com/cobblemon/mod/common/api/pokemon/egg/EggGroup
+GravelmonPokeBalls.class: 2Lcom/cobblemon/mod/common/api/types/ElementalType;
+GravelmonPokeBalls.class: 3Lcom/cobblemon/mod/common/api/pokemon/egg/EggGroup;
+GravelmonPokeBalls.class: 3com/cobblemon/mod/common/api/events/CobblemonEvents
+GravelmonPokeBalls.class: 5com/cobblemon/mod/common/api/reactive/EventObservable
+GravelmonPokeBalls.class: 7Lcom/cobblemon/mod/common/api/reactive/EventObservable;
+GravelmonPokeBalls.class: 8com/cobblemon/mod/common/api/storage/PokemonStoreManager
+GravelmonPokeBalls.class: ;com/cobblemon/mod/common/api/storage/party/PlayerPartyStore
+GravelmonPokeBalls.class: <()Lcom/cobblemon/mod/common/api/storage/PokemonStoreManager;
+GravelmonPokeBalls.class: <com/cobblemon/mod/common/api/pokeball/catching/CaptureEffect
+GravelmonPokeBalls.class: =Lcom/cobblemon/mod/common/api/storage/party/PlayerPartyStore;
+GravelmonPokeBalls.class: >Lcom/cobblemon/mod/common/api/pokeball/catching/CaptureEffect;
+GravelmonPokeBalls.class: ?com/cobblemon/mod/common/api/events/pokemon/PokemonFaintedEvent
+GravelmonPokeBalls.class: @()Lcom/cobblemon/mod/common/api/pokeball/catching/CaptureEffect;
+GravelmonPokeBalls.class: @com/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier
+GravelmonPokeBalls.class: ALcom/cobblemon/mod/common/api/events/pokemon/PokemonFaintedEvent;
+GravelmonPokeBalls.class: BLcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier;
+GravelmonPokeBalls.class: Gcom/cobblemon/mod/common/api/pokeball/catching/modifiers/BattleModifier
+GravelmonPokeBalls.class: ILcom/cobblemon/mod/common/api/pokeball/catching/modifiers/BattleModifier;
+GravelmonPokeBalls.class: Kcom/cobblemon/mod/common/api/pokeball/catching/modifiers/MultiplierModifier
+GravelmonPokeBalls.class: Kcom/cobblemon/mod/common/api/pokeball/catching/modifiers/WorldStateModifier
+GravelmonPokeBalls.class: MLcom/cobblemon/mod/common/api/pokeball/catching/modifiers/WorldStateModifier;
+GravelmonPokeBalls.class: P(Lcom/cobblemon/mod/common/api/events/pokemon/PokemonFaintedEvent;)Lkotlin/Unit;
+GravelmonPokeBalls.class: Rcom/cobblemon/mod/common/api/pokeball/catching/modifiers/DynamicMultiplierModifier
+GravelmonPokeBalls.class: TLcom/cobblemon/mod/common/api/pokeball/catching/modifiers/DynamicMultiplierModifier;
+GravelmonPokeBalls.class: Y(Lnet/minecraft/class_3222;)Lcom/cobblemon/mod/common/api/storage/party/PlayerPartyStore;
+NuzlockeCaptureEffect.class: <com/cobblemon/mod/common/api/pokeball/catching/CaptureEffect
+NuzlockeCaptureEffect.class: >Lcom/cobblemon/mod/common/api/pokeball/catching/CaptureEffect;
+PaleontologistOverride.class: 3com/cobblemon/mod/common/api/pokemon/PokemonSpecies
+PaleontologistOverride.class: 5Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;
+PaleontologistOverride.class: 6com/cobblemon/mod/common/api/reactive/SimpleObservable
+PaleontologistOverride.class: 8(Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;)V
+PaleontologistOverride.class: :()Lcom/cobblemon/mod/common/api/reactive/SimpleObservable;
+PaleontologistOverride.class: @net/fabricmc/fabric/api/object/builder/v1/trade/TradeOfferHelper
+PaleontologistOverride.class: R(Lnet/minecraft/class_3852;Lcom/cobblemon/mod/common/api/pokemon/PokemonSpecies;)V
+PaleontologistOverride.class: ](Ljava/util/function/Consumer;)Lcom/cobblemon/mod/common/api/reactive/ObservableSubscription;
+PokeBallsAccessor.class: 1Lcom/cobblemon/mod/common/api/pokeball/PokeBalls;
+ShinyBallBattleModifier.class: (Lnet/minecraft/class_1309;Lcom/cobblemon/mod/common/pokemon/Pokemon;)Lcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier$Behavior;
+ShinyBallBattleModifier.class: @com/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier
+ShinyBallBattleModifier.class: BLcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier;
+ShinyBallBattleModifier.class: Icom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier$Behavior
+ShinyBallBattleModifier.class: KLcom/cobblemon/mod/common/api/pokeball/catching/CatchRateModifier$Behavior;
+SnoreCaptureEffect.class: <com/cobblemon/mod/common/api/pokeball/catching/CaptureEffect
+SnoreCaptureEffect.class: >Lcom/cobblemon/mod/common/api/pokeball/catching/CaptureEffect;
+StatusRequirement.class: 2com/cobblemon/mod/common/api/pokemon/status/Status
+StatusRequirement.class: 4Lcom/cobblemon/mod/common/api/pokemon/status/Status;
+StatusRequirement.class: 4com/cobblemon/mod/common/api/pokemon/status/Statuses
+StatusRequirement.class: <com/cobblemon/mod/common/api/pokemon/requirement/Requirement
+StatusRequirement.class: >Lcom/cobblemon/mod/common/api/pokemon/requirement/Requirement;
+StatusRequirement.class: Fcom/cobblemon/mod/common/api/pokemon/requirement/Requirement$Companion
+StatusRequirement.class: H(Ljava/lang/String;)Lcom/cobblemon/mod/common/api/pokemon/status/Status;
+StatusRequirement.class: HLcom/cobblemon/mod/common/api/pokemon/requirement/Requirement$Companion;
+StatusRequirement.class: P(Lnet/minecraft/class_2960;)Lcom/cobblemon/mod/common/api/pokemon/status/Status;
+VaryingRenderableResolverMixin.class: 2com/cobblemon/mod/common/api/molang/ExpressionLike

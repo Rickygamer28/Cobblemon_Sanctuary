@@ -1,0 +1,11 @@
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/gravels-extended-battles.toml
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/neoforge-server.toml
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/fml.toml
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/cobblemon
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/cobblemon/main.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/neoforge-common.toml
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/mega_showdown
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/mega_showdown/config.json
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/accessories.json5
+/home/runner/work/Cobblemon_Sanctuary/Cobblemon_Sanctuary/ci-gravel-neo/config/cobblemon_sanctuary-server.toml
