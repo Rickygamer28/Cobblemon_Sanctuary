@@ -223,6 +223,7 @@ object Sanctuaries {
     fun leave(player: ServerPlayer, s: Sanctuary) {
         if (s.owner == player.uuid) return say(player, "Owners can't leave their own sanctuary.", ChatFormatting.RED)
         if (!s.members.remove(player.uuid)) return
+        s.caretakers.remove(player.uuid)
         s.memberNames.remove(player.uuid)
         val rt = Residents.runtime(s)
         rt.live.values.filter { it.owner == player.uuid }.forEach { Residents.despawn(rt, it) }
