@@ -411,31 +411,31 @@ object SelfTest {
     private fun gravelChecks(level: ServerLevel) {
         val all = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.species
         val implemented = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented
-        val gravel = all.filter { it.resourceIdentifier.namespace != "cobblemon" }
-        log("gravelmon: ${all.size} species (${implemented.size} implemented), ${gravel.size} not Cobblemon's (by namespace ${gravel.groupingBy { it.resourceIdentifier.namespace }.eachCount()}), " +
-            "${all.count { "not_modeled" in it.labels }} labelled not_modeled")
+        log("gravelmon: ${all.size} species (${implemented.size} implemented), ${all.count { "not_modeled" in it.labels }} labelled not_modeled")
         val standard = setOf("normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy")
         val types = com.cobblemon.mod.common.api.types.ElementalTypes.all().map { it.name.lowercase() }
-        val forms = all.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) } }
+        val forms = all.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }
         log("gravelmon types: ${types.size} (${types.filter { it !in standard }.joinToString()})")
         for (t in types.filter { it !in standard }) {
-            val n = forms.count { f -> f.types.any { it.name.equals(t, true) } }
+            val n = forms.count { (_, f) -> f.types.any { it.name.equals(t, true) } }
             log("  type $t: $n forms; lives in ${com.rickygamer28.sanctuary.world.CustomTypes.defaultHome(t)}${if (com.rickygamer28.sanctuary.world.CustomTypes.townOnly(t)) " (town only)" else ""}; own habitat \"${com.rickygamer28.sanctuary.world.CustomTypes.habitatName(t)}\"")
         }
-        // a few of its Pokémon as residents would be: their types and the habitat they'd live in
-        val sample = gravel.filter { it.implemented }.shuffled(java.util.Random(7)).take(12)
-        log("gravelmon residents: " + sample.joinToString(" | ") { sp ->
-            runCatching {
-                val pk = sp.create(20)
-                "${sp.name} ${com.rickygamer28.sanctuary.world.TypeLogic.finalTypes(pk)} -> ${com.rickygamer28.sanctuary.world.TypeLogic.homeZone(pk, null, ZoneLayout.HABITATS)}"
-            }.getOrElse { "${sp.name} FAILED ($it)" }
-        })
-        // forms: the ones treated as battle-only (never put in the valley), and Gravelmon's new X, Nuclear and Armored forms
-        val gforms = gravel.flatMap { sp -> sp.forms.map { sp to it } }
-        val battle = gforms.filter { (_, f) -> com.rickygamer28.sanctuary.life.MegaCompat.battleFormName(f.name) }
-        log("gravelmon forms: ${gforms.size}; battle-only by name: ${battle.size} (${battle.take(15).joinToString { (sp, f) -> sp.name + "-" + f.name }})")
+        // Pokémon of a custom type, and fangame forms, as residents would be: their types and the habitat they'd live in
+        fun resident(sp: com.cobblemon.mod.common.pokemon.Species, f: com.cobblemon.mod.common.pokemon.FormData): String = runCatching {
+            val pk = sp.create(20)
+            if (f.name != sp.standardForm.name) { pk.forcedAspects = pk.forcedAspects + f.aspects; pk.updateAspects(); pk.updateForm() }
+            "${sp.name}${if (pk.form.name != "Normal") "-" + pk.form.name else ""} ${com.rickygamer28.sanctuary.world.TypeLogic.finalTypes(pk)} -> ${com.rickygamer28.sanctuary.world.TypeLogic.homeZone(pk, null, ZoneLayout.HABITATS)}"
+        }.getOrElse { "${sp.name}-${f.name} FAILED ($it)" }
+        val custom = forms.filter { (sp, f) -> sp.implemented && f.types.any { it.name.lowercase() !in standard } }.shuffled(java.util.Random(7)).take(10)
+        log("gravelmon custom-type residents: " + custom.joinToString(" | ") { (sp, f) -> resident(sp, f) })
+        val fangame = forms.filter { (sp, f) -> sp.implemented && f.name != sp.standardForm.name && f.aspects.any { it.lowercase() in setOf("x", "ayreian", "epoch", "seviian", "hoennian", "egho", "delta", "nuclear", "armored") } }
+            .shuffled(java.util.Random(7)).take(10)
+        log("gravelmon fangame-form residents: " + fangame.joinToString(" | ") { (sp, f) -> resident(sp, f) })
+        // forms treated as battle-only (never put in the valley): should be only Megas, Primals, Gigantamax…
+        val battle = forms.filter { (_, f) -> com.rickygamer28.sanctuary.life.MegaCompat.battleFormName(f.name) }
+        log("forms battle-only by name: ${battle.size} (${battle.map { it.second.name }.distinct().take(20).joinToString()})")
         for (a in listOf("x", "nuclear", "armored")) {
-            val with = (all.flatMap { sp -> sp.forms.map { sp to it } }).filter { (_, f) -> f.aspects.any { it.equals(a, true) } }
+            val with = forms.filter { (_, f) -> f.aspects.any { it.equals(a, true) } }
             log("  forms with aspect $a: ${with.size} (${with.take(6).joinToString { (sp, f) -> sp.name + "-" + f.name }}), battle-only by name: ${with.count { (_, f) -> com.rickygamer28.sanctuary.life.MegaCompat.battleFormName(f.name) }}")
         }
         // Megas: what's found, and one of Gravelmon's taken and put back
