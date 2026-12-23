@@ -738,6 +738,11 @@ object SanctuaryGenerator {
             val cx = (k shr 32).toInt()
             val cz = k.toInt()
             val g = heights[k]!!
+            // (only the valley's own ground: never a landmark, a den, a Valley Heart piece, or a block someone
+            // or something put there, which would be copied up to fill it)
+            if (Landmarks.near(s, cx, cz) || Dens.covers(s, cx, cz) || HabitatUpgrades.covers(s, cx, cz)) return "built ground"
+            val st = level.getBlockState(BlockPos(cx, g, cz))
+            if (!BiomeDresser.isNatural(st) || st.`is`(net.minecraft.world.level.block.Blocks.WATER)) return "not natural ground"
             if (fillTo <= g) continue
             // (no higher than a few blocks over where the land should be: anything more is the land's shape itself)
             if (fillTo > BiomeDresser.targetHeight(s, cx, cz, ring) + 3) return "too high over the land's height (${BiomeDresser.targetHeight(s, cx, cz, ring)} -> $fillTo)"

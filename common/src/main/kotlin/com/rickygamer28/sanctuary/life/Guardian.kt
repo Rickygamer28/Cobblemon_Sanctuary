@@ -94,6 +94,8 @@ object Guardian {
         if (s.guardian != null && since in 0 until DAY && !player.isCreative) return player.sendSystemMessage(Component.literal("The guardian can change once a day (in ${(DAY - since) / 1200} minutes).").withStyle(ChatFormatting.GRAY))
         s.guardian = id
         s.guardianSetAt = level.gameTime
+        // (the guardian always stays out: if its trainer kept it in the PC, it comes out again)
+        s.residents[id]?.kept = false
         s.logEvent("${pk.getDisplayName(false).string} is now the valley's guardian!")
         player.sendSystemMessage(Component.literal("★ ${pk.getDisplayName(false).string} is now the valley's guardian! It stays on the Guardian's Rise, and at dawn and dusk the residents gather to it.").withStyle(ChatFormatting.GOLD))
         // the Rise takes its colours
