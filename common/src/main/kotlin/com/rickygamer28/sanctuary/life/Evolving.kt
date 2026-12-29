@@ -249,8 +249,10 @@ object Evolving {
         val before = pk.getDisplayName(false).string
         val beforeSpecies = pk.species.name
         // a fusion (Project Fusion) keeps its body's species when its head evolves, and may finish after its animation
-        val fusion = com.rickygamer28.sanctuary.compat.ProjectFusionBridge.isFusion(pk)
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        val fusion = pf.isFusion(pk)
         val target = if (fusion) resultName(pk, evo) else null
+        val beforeHead = if (fusion) pf.head(pk)?.species?.name else null
         val live = rt.live[pk.uuid]
         live?.entity?.let { e ->
             level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, e.x, e.y + e.bbHeight / 2, e.z, 40, 0.4, 0.6, 0.4, 0.4)
@@ -263,7 +265,17 @@ object Evolving {
         val rolled = if (field != null) runCatching { table!!.getDrops(table.amount, pk) }.getOrDefault(emptyList()) else emptyList()
         if (field != null) runCatching { field.set(evo, com.cobblemon.mod.common.api.drop.DropTable()) }
         val ok = try {
-            runCatching { QuietMoves.run(pk) { evo.forceEvolve(pk) }; true }.getOrElse {
+            runCatching {
+                QuietMoves.run(pk) {
+                    // a fusion evolves through Project Fusion (Cobblemon's own call doesn't finish it); anything else as usual
+                    when (if (fusion) pf.evolve(pk, evo) else null) {
+                        null -> evo.forceEvolve(pk)
+                        false -> error("Project Fusion didn't evolve it")
+                        true -> {}
+                    }
+                }
+                true
+            }.getOrElse {
                 com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't evolve $beforeSpecies in the sanctuary", it); false
             }
         } finally {
@@ -280,8 +292,11 @@ object Evolving {
             else s.logEvent("${pk.species.translatedName.string} left ${n.coerceAtLeast(1)} ${net.minecraft.world.item.ItemStack(item).hoverName.string} in the Gathering Basket.")
         }
         if (!ok) return false
-        if (fusion) fusionWait[pk.uuid] = level.gameTime + 20L * 120
-        else if (pk.species.name == beforeSpecies) return false
+        if (fusion) {
+            fusionWait[pk.uuid] = level.gameTime + 20L * 120
+            // its body's species or its head changed (a head's evolution keeps the body's species)
+            if (pk.species.name == beforeSpecies && pf.head(pk)?.species?.name == beforeHead) return false
+        } else if (pk.species.name == beforeSpecies) return false
         val after = target ?: pk.species.translatedName.string
         val zone = runCatching { TypeLogic.homeZone(pk, s.residents[pk.uuid], ZoneLayout.ring(s), s) }.getOrNull()
         s.logEvent("$before evolved into $after in the ${Residents.zoneName(zone)}${how?.let { " $it" } ?: ""}!")

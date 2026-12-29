@@ -47,7 +47,11 @@ object ProjectFusionBridge {
     private inline fun <T> call(fallback: T, f: (Api) -> T): T {
         val a = api ?: return fallback
         if (broken) return fallback
-        return try { f(a) } catch (e: Throwable) {
+        return try { f(a) } catch (e: java.lang.reflect.InvocationTargetException) {
+            // Project Fusion itself said no for this one Pokémon: just this call fails
+            CobblemonSanctuary.LOGGER.debug("Project Fusion: {}", e.targetException.toString())
+            fallback
+        } catch (e: Throwable) {
             broken = true
             CobblemonSanctuary.LOGGER.warn("Project Fusion's API didn't answer as expected (the sanctuary goes on without it): {}", e.toString())
             fallback
@@ -72,7 +76,10 @@ object ProjectFusionBridge {
             val c = choices.firstOrNull { it != null && (a.original.invoke(it) === evo || a.fusionEvolution.invoke(it) === evo) }
                 ?: choices.firstOrNull { it != null && (a.original.invoke(it) as? Evolution)?.id == evo.id }
                 ?: return@call null
-            a.evolve.invoke(null, p, c) as Boolean
+            try { a.evolve.invoke(null, p, c) as Boolean } catch (e: java.lang.reflect.InvocationTargetException) {
+                CobblemonSanctuary.LOGGER.warn("Project Fusion couldn't evolve {}: {}", p.species.name, e.targetException.toString())
+                false
+            }
         }
     }
 
