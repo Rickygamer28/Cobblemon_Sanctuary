@@ -183,17 +183,27 @@ jobs:
             echo "$2: $NAME ($ID)" >> "$G/$1-versions.txt"
             curl -fsSL -o "mods/$3.jar" "https://www.curseforge.com/api/v1/mods/$MOD/files/$ID/download" || curl -fsSL -o "mods/$3.jar" "https://mediafilez.forgecdn.net/files/$((ID/1000))/$((ID%1000))/$NAME"
           }
+          ftbjar() { # $1 = loader, $2 = FTB mod (ftb-teams): its newest 1.21.1 build from FTB's maven, into mods/
+            for M in "https://maven.ftb.dev/releases/dev/ftb/mods/$2-$1" "https://maven.saps.dev/releases/dev/ftb/mods/$2-$1"; do
+              V=$(curl -fsSL "$M/maven-metadata.xml" 2>/dev/null | grep -oE "<version>2101\.[^<]*</version>" | sed -E 's|</?version>||g' | sort -V | tail -1)
+              if [ -n "$V" ] && curl -fsSL -o "mods/$2.jar" "$M/$V/$2-$1-$V.jar"; then echo "$2: $V ($M)" >> "$G/$1-versions.txt"; return; fi
+            done
+            echo "$2: FTB maven FAILED" >> "$G/$1-versions.txt"
+          }
           extra() { # $1 = loader: the mods to test with, into mods/
             if [ "$WHAT" = gravel ]; then python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" > "$G/$1-fetch.log" 2>&1; return; fi
             if [ "$WHAT" = loko ]; then
-              python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" cobbledollars cobblefurnies cobblemonraiddens cobblemon-raid-dens cobblenav cobblemon-smartphone journeymap \
-                ftb-teams ftb-chunks ftb-library architectury-api > "$G/$1-fetch.log" 2>&1
+              python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" cobbledollars cobblefurnies cobblemonraiddens cobblemon-pokenav cobblemon-smartphone journeymap \
+                architectury-api > "$G/$1-fetch.log" 2>&1
               cfjar "$1" cobblemon-shadowed-hearts shadowed-hearts
               cfjar "$1" cobblemon-scale-variants scale-variants
-              # (FTB's mods, from CurseForge when Modrinth hasn't them)
-              [ -f mods/ftb-teams.jar ] || cfjar "$1" ftb-teams-forge ftb-teams
-              [ -f mods/ftb-chunks.jar ] || cfjar "$1" ftb-chunks-forge ftb-chunks
-              [ -f mods/ftb-library.jar ] || cfjar "$1" ftb-library-forge ftb-library
+              # (FTB's mods, from FTB's own maven)
+              for a in ftb-library ftb-teams ftb-chunks; do ftbjar "$1" "$a"; done
+              # (Shadowed Hearts and CobbleFurnies need a newer Kotlin on Fabric than the one built against)
+              if [ "$1" = fabric ]; then
+                U=$(curl -fsSL 'https://api.modrinth.com/v2/project/fabric-language-kotlin/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')
+                [ -n "$U" ] && [ "$U" != null ] && curl -fsSL -o mods/fabric-language-kotlin.jar "$U" && echo "fabric-language-kotlin: $U" >> "$G/$1-versions.txt"
+              fi
               ls mods >> "$G/$1-versions.txt"
               return
             fi

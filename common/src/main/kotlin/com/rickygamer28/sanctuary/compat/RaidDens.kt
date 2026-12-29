@@ -56,17 +56,19 @@ object RaidDens {
     /** Listens to Raid Dens' events (once). */
     fun hook() {
         if (!present || hooked) return
-        hooked = true
         runCatching {
             val events = Class.forName("com.necro.raid.dens.common.events.RaidEvents")
             subscribe(events.getField("RAID_BATTLE_END").get(null)) { e -> runCatching { battleEnd(e) } }
             subscribe(events.getField("REWARD_POKEMON").get(null)) { e -> runCatching { reward(e) } }
+            hooked = true
             CobblemonSanctuary.LOGGER.info("Sanctuary: Raid Dens found, raid champions and raid crystals are on")
         }.onFailure { CobblemonSanctuary.LOGGER.warn("Raid Dens is here, but not a version the sanctuary knows: {}", it.toString()) }
     }
 
     private fun subscribe(observable: Any, handler: (Any) -> Unit) {
-        val m = observable.javaClass.methods.first { it.name == "subscribe" && it.parameterCount == 2 && it.parameterTypes[0] == Priority::class.java }
+        // (the one taking a Kotlin function: there's a Java-style one too)
+        val m = observable.javaClass.methods.first { it.name == "subscribe" && it.parameterCount == 2 && it.parameterTypes[0] == Priority::class.java &&
+            it.parameterTypes[1].isAssignableFrom(kotlin.jvm.functions.Function1::class.java) }
         m.invoke(observable, Priority.NORMAL, { e: Any -> handler(e); Unit } as kotlin.jvm.functions.Function1<Any, Unit>)
     }
 
@@ -252,7 +254,9 @@ object RaidDens {
 
     /** For the self test: is the crystal there, with a boss of its type? */
     fun testCrystal(level: ServerLevel, s: Sanctuary): String {
-        val c = crystal(level, s) ?: return "none"
+        val c = crystal(level, s) ?: return if (s.raidDenZone.isEmpty()) "none" else BlockPos.of(s.raidDen).let { p ->
+            "NOT THERE: ${s.raidDenZone} at ${p.toShortString()} is ${BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).block)} (loaded ${level.hasChunk(p.x shr 4, p.z shr 4)})"
+        }
         val st = level.getBlockState(c.first)
         val props = st.properties.joinToString(",") { "${it.name}=${st.getValue(it)}" }
         return "${c.second} at ${c.first.toShortString()} [$props] boss ${bossOf(level, c.first) != null} ${c.third ?: ""}"

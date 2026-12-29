@@ -915,7 +915,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (dexFusionView) { dexFusions(g, x, y, w, h, mx, my, fusions, bw); return }
         val list = data.getList("dex", Tag.TAG_STRING.toInt())
         text(g, "Sanctuary Dex: ${list.size} of ${data.getInt("dexTotal")} kinds", x + bw + 10, y + 3, TEXT, true)
-        text(g, if (data.getBoolean("dexP")) "Every kind that has lived here.  H born here · E evolved · P purified" else "Every kind of Pokémon that has lived here.  H = born here,  E = evolved here.", x, y + 20, SUB)
+        text(g, if (data.getBoolean("dexP")) "Every kind that lived here.  H born · E evolved · P purified" else "Every kind of Pokémon that has lived here.  H = born here,  E = evolved here.", x, y + 20, SUB)
         val gy = y + 34
         val gh = h - 34
         val cell = 34

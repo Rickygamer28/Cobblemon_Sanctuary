@@ -219,6 +219,8 @@ object CobbleDollars {
         if (!merchantOn(s)) { here.forEach { it.discard() }; return }
         if (players.isEmpty()) return
         val spot = stall(level, s) ?: return
+        // (only where entities are about: elsewhere the one there can't be seen, and another would be put up)
+        if (!level.isPositionEntityTicking(spot)) return
         here.drop(1).forEach { it.discard() }
         val m = here.firstOrNull()
         if (m != null) {
@@ -228,9 +230,9 @@ object CobbleDollars {
         spawnMerchant(level, s, type, spot)
     }
 
-    private fun spawnMerchant(level: ServerLevel, s: Sanctuary, type: EntityType<net.minecraft.world.entity.Entity>, spot: BlockPos) {
-        runCatching {
-            val e = type.create(level) ?: return
+    private fun spawnMerchant(level: ServerLevel, s: Sanctuary, type: EntityType<net.minecraft.world.entity.Entity>, spot: BlockPos): Boolean {
+        return runCatching {
+            val e = type.create(level) ?: return false
             e.moveTo(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5, 180f, 0f)
             if (e is Mob) {
                 e.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null)
@@ -241,7 +243,7 @@ object CobbleDollars {
             e.addTag(MERCHANT_TAG); e.addTag("$MERCHANT_TAG:${s.id}")
             e.yRot = 180f; e.yHeadRot = 180f
             level.addFreshEntity(e)
-        }.onFailure { CobblemonSanctuary.LOGGER.warn("Couldn't put the town merchant up: {}", it.toString()) }
+        }.onFailure { CobblemonSanctuary.LOGGER.warn("Couldn't put the town merchant up: {}", it.toString()) }.getOrDefault(false)
     }
 
     /** For the self test: is the merchant at its stall? */
@@ -254,8 +256,7 @@ object CobbleDollars {
     fun testSpawnMerchant(level: ServerLevel, s: Sanctuary): Boolean {
         val type = merchantType ?: return false
         val spot = stall(level, s) ?: return false
-        spawnMerchant(level, s, type, spot)
-        return testMerchant(level, s)
+        return spawnMerchant(level, s, type, spot)
     }
 
     /** For the self test: takes this sanctuary's merchant away. */
