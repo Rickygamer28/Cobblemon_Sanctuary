@@ -550,6 +550,7 @@ object SelfTest {
         val rd = com.rickygamer28.sanctuary.compat.RaidDens
         if (rd.present) runCatching {
             log("raid dens: events hooked ${rd.ready()}, tier for this valley ${rd.tierFor(s)}; crystal ${rd.testCrystal(level, s)}")
+            log("  tiers with bosses: ${rd.testBosses(level)}")
             val pk = mon("pikachu", 40)
             val now = level.server.overworld().gameTime
             rd.testMark(pk, 5, now)

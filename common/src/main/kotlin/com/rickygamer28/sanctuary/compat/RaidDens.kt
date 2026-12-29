@@ -148,7 +148,7 @@ object RaidDens {
             val st = level.getBlockState(p)
             val here = isCrystal(st)
             val off = !on(s)
-            val noBoss = here && now - (s.raidDenUntil - RECOVERY) > 20L * 90 && bossOf(level, p) == null
+            val noBoss = here && now - (s.raidDenUntil - RECOVERY) > 20L * 90 && bossId(level, p) == null
             if (!here || ((now >= s.raidDenUntil || off || noBoss) && !inProgress(level, p))) {
                 if (here) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)
                 s.raidDenZone = ""
@@ -187,10 +187,12 @@ object RaidDens {
         if (s.raidDenZone.isNotEmpty()) return "A raid crystal is already up in the ${Residents.zoneName(s.raidDenZone)}."
         val z = zone ?: zones(s).randomOrNull() ?: return "No habitat here can have a raid crystal yet."
         if (z !in RAID_TYPES || z !in s.habitats) return "The ${Residents.zoneName(z)} can't have a raid crystal."
+        // (the most stars it can have, among those Raid Dens has a boss of this type for)
+        val tier = (tierFor(s) downTo 1).firstOrNull { hasBoss(level, it, z) } ?: return "Raid Dens has no ${z} raid boss."
         val spot = spot(level, s, z) ?: return "Couldn't find open ground in the ${Residents.zoneName(z)} (is it loaded?)."
         var st = block.defaultBlockState()
         st = set(st, "raid_type", z)
-        st = set(st, "raid_tier", "tier_" + listOf("one", "two", "three", "four", "five", "six", "seven")[tierFor(s) - 1])
+        st = set(st, "raid_tier", "tier_" + TIERS[tier - 1])
         st = set(st, "cycle_mode", "lock_both")
         st = set(st, "can_reset", "false")
         st = set(st, "is_natural", "false")
@@ -199,13 +201,26 @@ object RaidDens {
         s.raidDen = spot.asLong()
         s.raidDenZone = z
         s.raidDenUntil = now + RECOVERY
-        val text = "A ${tierFor(s)}★ raid crystal came up in the ${Residents.zoneName(z)}!"
+        val text = "A $tier★ raid crystal came up in the ${Residents.zoneName(z)}!"
         s.logEvent(text)
         Sanctuaries.data(level).setDirty()
         for (p in level.players()) if (s.isMember(p.uuid) && Sanctuaries.at(level, p.blockPosition())?.id == s.id)
             (p as ServerPlayer).displayClientMessage(Component.literal("✦ $text").withStyle(ChatFormatting.LIGHT_PURPLE), false)
         return null
     }
+
+    private val TIERS = listOf("one", "two", "three", "four", "five", "six", "seven")
+
+    /** Has Raid Dens a raid boss of [type] with [tier] stars (for this dimension's weights)? Unknown: yes. */
+    private fun hasBoss(level: ServerLevel, tier: Int, type: String): Boolean = runCatching {
+        val reg = Class.forName("com.necro.raid.dens.common.registry.CustomRaidRegistries").getField("RAID_REGISTRY").get(null)
+        val tierCls = Class.forName("com.necro.raid.dens.common.data.raid.RaidTier")
+        val typeCls = Class.forName("com.necro.raid.dens.common.data.raid.RaidType")
+        val t = tierCls.getMethod("valueOf", String::class.java).invoke(null, "TIER_" + TIERS[tier - 1].uppercase())
+        val ty = typeCls.getMethod("valueOf", String::class.java).invoke(null, type.uppercase())
+        val m = reg.javaClass.getMethod("getRandomRaidBoss", net.minecraft.util.RandomSource::class.java, net.minecraft.world.level.Level::class.java, tierCls, typeCls, String::class.java, java.lang.Boolean::class.java)
+        m.invoke(reg, level.random, level, t, ty, null, null) != null
+    }.getOrDefault(true)
 
     private fun <T : Comparable<T>> setTyped(st: BlockState, p: Property<T>, value: String): BlockState =
         p.getValue(value).map { st.setValue(p, it) }.orElse(st)
@@ -243,6 +258,9 @@ object RaidDens {
 
     private fun bossOf(level: ServerLevel, p: BlockPos): Any? = entity(level, p)?.let { be -> runCatching { call(be, "getRaidBoss") }.getOrNull() }
 
+    /** The id of the boss its crystal has (set as soon as it's picked, before Raid Dens has loaded the boss itself). */
+    private fun bossId(level: ServerLevel, p: BlockPos): Any? = entity(level, p)?.let { be -> runCatching { call(be, "getRaidBossLocation") }.getOrNull() }
+
     /** The raid crystal that's up in this valley, its habitat (for Raid Night), and its boss's name. */
     fun crystal(level: ServerLevel, s: Sanctuary): Triple<BlockPos, String, String?>? {
         if (s.raidDenZone.isEmpty()) return null
@@ -259,8 +277,11 @@ object RaidDens {
         }
         val st = level.getBlockState(c.first)
         val props = st.properties.joinToString(",") { "${it.name}=${st.getValue(it)}" }
-        return "${c.second} at ${c.first.toShortString()} [$props] boss ${bossOf(level, c.first) != null} ${c.third ?: ""}"
+        return "${c.second} at ${c.first.toShortString()} [$props] boss ${bossId(level, c.first)} ${c.third ?: ""}"
     }
+
+    /** For the self test: which star tiers have a boss, for a few types. */
+    fun testBosses(level: ServerLevel): String = listOf("fire", "water", "grass", "dragon", "fairy").joinToString("; ") { t -> "$t ${(1..7).filter { hasBoss(level, it, t) }}" }
 
     /** For the self test: takes the crystal away. */
     fun testRemove(level: ServerLevel, s: Sanctuary) {
