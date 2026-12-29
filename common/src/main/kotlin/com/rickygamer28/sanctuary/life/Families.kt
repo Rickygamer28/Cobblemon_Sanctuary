@@ -134,6 +134,8 @@ object Families {
         if (!SanctuaryConfig.eggsEnabled.get() || !s.on("eggs")) return false
         // (a trainer can keep a Pokémon of theirs from having eggs)
         if (s.residents[a.id]?.noFamily == true || s.residents[b.id]?.noFamily == true) return false
+        // (Shadowed Hearts: a Shadow Pokémon's heart is closed; it doesn't start a family until it's purified)
+        if (com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, a.pokemon) || com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, b.pokemon)) return false
         if (s.relation(a.id, b.id) < SanctuaryConfig.familyFriendship.get()) return false
         if (s.eggs.size >= SanctuaryConfig.maxEggs.get()) return false
         val key = Sanctuary.key(a.id, b.id)
@@ -150,6 +152,8 @@ object Families {
         val (mom, dad) = mother(a, b)
         val fused = if (fusionEgg(level, s)) fusionBaby(mom.pokemon, dad.pokemon, level) else null
         val baby = fused ?: makeBaby(mom.pokemon, dad.pokemon, level)
+        // (with a size mod: it takes after its parents' size)
+        com.rickygamer28.sanctuary.compat.SizeMods.inherit(baby, mom.pokemon, dad.pokemon, level.random)
         val momEntity = mom.entity?.takeIf { !it.isRemoved }
         val zone = mom.home ?: momEntity?.let { ZoneLayout.locate(s, it.blockX, it.blockZ)?.zone } ?: ZoneLayout.HUB
         // out in the valley: the nest goes right there; otherwise it's made the next time someone is around

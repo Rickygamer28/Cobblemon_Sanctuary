@@ -163,19 +163,40 @@ jobs:
           ( fabric_test ) &
           wait
 
-      - name: Extra mods check (real servers with the newest Gravelmon [gravel], or Project Fusion [fusion])
-        # only when the commit message asks for it with [gravel] or [fusion]
-        if: steps.build.outputs.status == '0' && (contains(github.event.head_commit.message, '[gravel]') || contains(github.event.head_commit.message, '[fusion]'))
+      - name: Extra mods check (real servers with the newest Gravelmon [gravel], Project Fusion [fusion], or the lokopack's mods [loko])
+        # only when the commit message asks for it with [gravel], [fusion] or [loko]
+        if: steps.build.outputs.status == '0' && (contains(github.event.head_commit.message, '[gravel]') || contains(github.event.head_commit.message, '[fusion]') || contains(github.event.head_commit.message, '[loko]'))
         timeout-minutes: 65
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           set +e
           ROOT=$PWD
-          case "$MSG" in *"[gravel]"*) WHAT=gravel ;; *) WHAT=fusion ;; esac
+          case "$MSG" in *"[gravel]"*) WHAT=gravel ;; *"[loko]"*) WHAT=loko ;; *) WHAT=fusion ;; esac
           G=$ROOT/ci-out/$WHAT; mkdir -p "$G"
+          cfjar() { # $1 = loader, $2 = CurseForge slug, $3 = file name: its newest build for the loader, into mods/
+            curl -fsSL "https://api.cfwidget.com/minecraft/mc-mods/$2" -o "cf-$2.json" || { echo "$2: cfwidget FAILED" >> "$G/$1-versions.txt"; return; }
+            MOD=$(jq -r '.id' "cf-$2.json")
+            F=$(jq -r --arg l "$1" '[.files[] | select(((.versions|map(ascii_downcase)|index($l)) or (.name|ascii_downcase|contains($l))) and ((.versions|index("1.21.1")) or (.name|contains("1.21.1"))))] | sort_by(.uploaded_at) | last | "\(.id) \(.name)"' "cf-$2.json")
+            ID=${F%% *}; NAME=${F#* }
+            [ -z "$ID" ] || [ "$ID" = null ] && { echo "$2: no $1 1.21.1 file" >> "$G/$1-versions.txt"; return; }
+            echo "$2: $NAME ($ID)" >> "$G/$1-versions.txt"
+            curl -fsSL -o "mods/$3.jar" "https://www.curseforge.com/api/v1/mods/$MOD/files/$ID/download" || curl -fsSL -o "mods/$3.jar" "https://mediafilez.forgecdn.net/files/$((ID/1000))/$((ID%1000))/$NAME"
+          }
           extra() { # $1 = loader: the mods to test with, into mods/
             if [ "$WHAT" = gravel ]; then python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" > "$G/$1-fetch.log" 2>&1; return; fi
+            if [ "$WHAT" = loko ]; then
+              python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" cobbledollars cobblefurnies cobblemonraiddens cobblemon-raid-dens cobblenav cobblemon-smartphone journeymap \
+                ftb-teams ftb-chunks ftb-library architectury-api > "$G/$1-fetch.log" 2>&1
+              cfjar "$1" cobblemon-shadowed-hearts shadowed-hearts
+              cfjar "$1" cobblemon-scale-variants scale-variants
+              # (FTB's mods, from CurseForge when Modrinth hasn't them)
+              [ -f mods/ftb-teams.jar ] || cfjar "$1" ftb-teams-forge ftb-teams
+              [ -f mods/ftb-chunks.jar ] || cfjar "$1" ftb-chunks-forge ftb-chunks
+              [ -f mods/ftb-library.jar ] || cfjar "$1" ftb-library-forge ftb-library
+              ls mods >> "$G/$1-versions.txt"
+              return
+            fi
             python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" cobblemon-mega-showdown > "$G/$1-fetch.log" 2>&1
             curl -fsSL "https://api.cfwidget.com/minecraft/mc-mods/cobblemon-project-fusion" -o cf.json
             MOD=$(jq -r '.id' cf.json)
@@ -193,7 +214,7 @@ jobs:
           }
           keep() { # $1 = server dir, $2 = name
             cp "$1/server.log" "$G/$2-server.log" 2>/dev/null
-            grep -E "selftest|Sanctuary|sanctuary|ERROR|Exception|Caused by|gravel|Gravel|GEB|fusion|Fusion|mega_showdown|Mixin|mixin" "$1/server.log" | head -600 > "$G/$2-highlights.txt"
+            grep -E "selftest|Sanctuary|sanctuary|ERROR|Exception|Caused by|gravel|Gravel|GEB|fusion|Fusion|mega_showdown|Mixin|mixin|shadowed|raiddens|cobbledollars|cobblenav|smartphone|journeymap|ftb|cobblefurnies|scale" "$1/server.log" | head -800 > "$G/$2-highlights.txt"
             cp "$1/selftest-report.txt" "$G/$2-selftest-report.txt" 2>/dev/null
             ls -la "$1/mods" > "$G/$2-mods.txt"; find "$1/config" -maxdepth 2 2>/dev/null | head -100 > "$G/$2-configs.txt"
             for f in $(grep -rli "gravel\|selection" "$1/config" 2>/dev/null | head -5); do echo "== $f"; head -c 4000 "$f"; echo; done > "$G/$2-gravel-config.txt"

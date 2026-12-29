@@ -81,6 +81,8 @@ object ValleyBlocks {
         // the lake's coral that died (out of the water)
         val id = BuiltInRegistries.BLOCK.getKey(st.block)
         if (id.namespace == "minecraft" && id.path.startsWith("dead_") && id.path.contains("coral")) return true
+        // CobbleFurnies furniture the valley put out (benches, tables, lamps in the town's buildings)
+        if (id.namespace == "cobblefurnies") return true
         return isMods(st)
     }
 
@@ -91,8 +93,12 @@ object ValleyBlocks {
      */
     fun isMods(st: BlockState): Boolean {
         val id = BuiltInRegistries.BLOCK.getKey(st.block)
-        return id.namespace == CobblemonSanctuary.MOD_ID || (id.namespace == FUSION && id.path in FUSION_LAB)
+        return id.namespace == CobblemonSanctuary.MOD_ID || (id.namespace == FUSION && id.path in FUSION_LAB) ||
+            (id.namespace == "shadowedhearts" && id.path in SHADOW_BLOCKS) || (id.namespace == "cobblemonraiddens" && id.path == "raid_crystal_block")
     }
+
+    /** Shadowed Hearts' Relic Stone and Purification PC (purifying belongs in a sanctuary). */
+    private val SHADOW_BLOCKS = setOf("relic_stone", "purification_pc")
 
     private const val FUSION = "cobblemon_project_fusion"
     private val FUSION_LAB = setOf("fuser", "mutation_chamber", "fluid_pipe")

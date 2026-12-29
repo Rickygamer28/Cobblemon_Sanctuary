@@ -6,13 +6,19 @@
   "mixins": [
     "ExpeditionPowerMixin",
     "ResidentTetherMixin",
-    "ResidentRideMixin"
+    "ResidentRideMixin",
+    "ShadowPurifiedMixin",
+    "FtbChunksDimensionMixin",
+    "NavSpawnsMixin",
+    "NavFindMixin"
   ],
   "injectors": {
     "defaultRequire": 0
   },
   "client": [
     "ExpeditionBoardMathMixin",
-    "ExpeditionBoardScreenMixin"
+    "ExpeditionBoardScreenMixin",
+    "NavContactsMixin",
+    "NavOsMixin"
   ]
 }

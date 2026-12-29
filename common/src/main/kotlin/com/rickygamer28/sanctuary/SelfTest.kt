@@ -171,6 +171,7 @@ object SelfTest {
                     log("look of $zone: $now0 -> $next")
                 }
                 sanctuary.generationDirty = true
+                runCatching { placeTestCrystal(level, sanctuary) }.onFailure { log("raid crystal: FAILED ($it)") }
                 stage = 5; stageStart = now; idleSince = -1L
             }
             else -> {
@@ -497,6 +498,154 @@ object SelfTest {
         }.onFailure { log("  egg: FAILED ($it)") }
     }
 
+    /** Where the self test's raid crystal was put up (at the look changes, so its boss has had time to come). */
+    private var raidChunk: net.minecraft.world.level.ChunkPos? = null
+
+    /** Raid Dens: a raid crystal in a habitat that keeps its look (with its chunk kept loaded, so it ticks). */
+    private fun placeTestCrystal(level: ServerLevel, s: Sanctuary) {
+        val rd = com.rickygamer28.sanctuary.compat.RaidDens
+        if (!rd.present) return
+        val zone = listOf("fire", "electric", "grass", "ice", "dragon").firstOrNull { it in s.habitats } ?: return
+        val why = rd.place(level, s, zone, level.gameTime)
+        log("raid crystal put up in $zone: ${why ?: "up"}")
+        if (why == null) { val p = BlockPos.of(s.raidDen); raidChunk = net.minecraft.world.level.ChunkPos(p).also { level.setChunkForced(it.x, it.z, true) } }
+    }
+
+    /**
+     * The mods of the "cobble lokopack" the sanctuary works with: Shadowed Hearts, Raid Dens, CobbleDollars, Cobblemon
+     * Smartphone, Cobblenav, a size mod, FTB Teams and Chunks, JourneyMap and CobbleFurnies. Each one's part, as far as
+     * a server without players can show it.
+     */
+    private fun lokoChecks(level: ServerLevel, s: Sanctuary) {
+        fun mon(name: String, lv: Int) = com.cobblemon.mod.common.api.pokemon.PokemonProperties.parse("species=$name level=$lv").create()
+        val ids = listOf("shadowedhearts", "cobblemonraiddens", "cobbledollars", "cobblemon_smartphone", "cobblenav", "cobblemon_scale_variants",
+            "ftbteams", "ftbchunks", "journeymap", "cobblefurnies")
+        log("== lokopack mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
+        val VO = com.rickygamer28.sanctuary.ui.ValleyOptions
+        log("valley tab: ${VO.ALL.size} switches (${VO.ALL.joinToString { it.key }}), ${VO.SHOWS.size} events (${VO.SHOWS.joinToString { it.key }}); settings ${com.rickygamer28.sanctuary.ui.Settings.ALL.size} in groups ${com.rickygamer28.sanctuary.ui.Settings.ALL.map { it.group }.distinct()}")
+        // ---- Shadowed Hearts
+        val sh = com.rickygamer28.sanctuary.compat.ShadowedHearts
+        if (sh.present) runCatching {
+            val pk = mon("charmander", 30)
+            val made = sh.testSetShadow(pk, true)
+            log("shadowed hearts: api ${sh.ready()}; made a shadow $made -> shadow ${sh.isShadow(pk)}, aspects ${pk.aspects}, gauge ${sh.gaugeValue(pk)}, opened ${sh.opened(pk)}%, page \"${sh.status(pk)}\"")
+            val before = sh.gaugeValue(pk)
+            val opened = sh.testSoothe(pk, 20)
+            log("  20 steps of the valley: $opened, gauge $before -> ${sh.gaugeValue(pk)}, opened ${sh.opened(pk)}%")
+            val on1 = sh.keepsApart(s, pk)
+            val t = VO.toggle(s, "shadows"); val on2 = sh.keepsApart(s, pk); VO.toggle(s, "shadows")
+            log("  keeps apart (no play-fights, eggs): $on1; switch \"$t\" -> $on2; back ${sh.keepsApart(s, pk)}; shrine on ${sh.shrineOn(s)}")
+            val egg = com.rickygamer28.sanctuary.life.Families.tryEgg(level, s, com.rickygamer28.sanctuary.life.Families.Mate(pk.uuid, pk, s.owner, "test", null, null), mon("charmander", 30).let { m -> com.rickygamer28.sanctuary.life.Families.Mate(m.uuid, m, s.owner, "test", null, null) }, 100.0)
+            log("  egg with a shadow parent: $egg (should be false)")
+            val purified = sh.testSetShadow(pk, false)
+            log("  purified $purified -> shadow ${sh.isShadow(pk)}")
+            val had = s.dexPurified.size
+            sh.testPurified(s, pk)
+            log("  purification noticed: dex purified $had -> ${s.dexPurified.size} ${s.dexPurified}, log \"${s.events.lastOrNull()}\"")
+            val stone = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(com.rickygamer28.sanctuary.compat.ShadowedHearts.RELIC_STONE))
+            log("  relic stone ${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(stone)}, the valley lets it be ${com.rickygamer28.sanctuary.world.ValleyBlocks.isMods(stone.defaultBlockState())}; " +
+                "heart level 6 text has the shrine: ${"Relic Shrine" in com.rickygamer28.sanctuary.life.Requests.descOf(com.rickygamer28.sanctuary.life.Requests.LEVELS[5])}")
+        }.onFailure { log("shadowed hearts: FAILED ($it)") }
+        // ---- Raid Dens
+        val rd = com.rickygamer28.sanctuary.compat.RaidDens
+        if (rd.present) runCatching {
+            log("raid dens: events hooked ${rd.ready()}, tier for this valley ${rd.tierFor(s)}; crystal ${rd.testCrystal(level, s)}")
+            val pk = mon("pikachu", 40)
+            val now = level.server.overworld().gameTime
+            rd.testMark(pk, 5, now)
+            log("  champion: \"${rd.champion(pk)}\", recovering now ${rd.recovering(pk, now)}, a day later ${rd.recovering(pk, now + rd.RECOVERY + 1)}; plain: ${rd.champion(mon("pikachu", 40))}")
+            val why = com.rickygamer28.sanctuary.life.MoreShows.raidNight(level, s, forced = true)
+            log("  raid night: ${why ?: "started"}, on ${com.rickygamer28.sanctuary.life.MoreShows.on(s, "raidnight")}")
+            com.rickygamer28.sanctuary.life.MoreShows.stop(s)
+            rd.testRemove(level, s)
+            raidChunk?.let { level.setChunkForced(it.x, it.z, false) }
+            log("  crystal taken away: ${rd.testCrystal(level, s)}")
+        }.onFailure { log("raid dens: FAILED ($it)") }
+        // ---- CobbleDollars
+        val cd = com.rickygamer28.sanctuary.compat.CobbleDollars
+        if (cd.present) runCatching {
+            log("cobbledollars: api ${cd.ready()}; bank prices: " + listOf("minecraft:diamond", "minecraft:emerald", "minecraft:gold_ingot", "cobblemon:relic_coin", "minecraft:dirt")
+                .joinToString { id -> "$id=${cd.price(level.server, net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id))))}" })
+            val box = net.minecraft.world.SimpleContainer(9)
+            box.setItem(0, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3)); box.setItem(1, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 10))
+            box.setItem(2, net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("cobblemon:relic_coin")), 4))
+            log("  basket quote (3 diamonds, 10 dirt, 4 relic coins): ${cd.quote(level.server, box)}")
+            val nobody = java.util.UUID.randomUUID()
+            cd.pay(level.server, s, nobody, 150, "test"); cd.pay(level.server, s, nobody, 50, "test")
+            log("  owed to an offline player: ${s.owed[nobody]} (should be 200)"); s.owed.remove(nobody)
+            log("  entry fee steps ${cd.feeSteps()}; from 0 -> ${cd.nextFee(s)}")
+            log("  merchant: stall ${cd.stall(level, s)?.toShortString()}, put up ${cd.testSpawnMerchant(level, s)}")
+            cd.testRemoveMerchant(level, s)
+            log("  merchant taken away: there ${cd.testMerchant(level, s)}")
+        }.onFailure { log("cobbledollars: FAILED ($it)") }
+        // ---- Cobblemon Smartphone
+        val ph = com.rickygamer28.sanctuary.compat.Phone
+        if (ph.present) runCatching {
+            val action = Class.forName("com.nbp.cobblemon_smartphone.api.SmartphoneAction")
+            val abstract = action.methods.filter { java.lang.reflect.Modifier.isAbstract(it.modifiers) }.map { it.name }
+            val helper = Class.forName("com.nbp.cobblemon_smartphone.util.SmartphoneHelper").methods.any { it.name == "getEquippedRotomPhone" }
+            log("smartphone: app methods to answer ${abstract.sorted()}; rotom phone check there $helper; registry ${runCatching { Class.forName("com.nbp.cobblemon_smartphone.api.SmartphoneActionRegistry").getMethod("register", action) != null }.getOrDefault(false)}")
+            log("  news kinds: " + listOf("Ember and Ash had an egg in the Volcano!", "A wild Eevee is visiting the Meadow!", "Pidgey evolved into Pidgeotto in the Sky!",
+                "Gible spent some time at a mossy log.", "A 4★ raid crystal came up in the Volcano!", "Lucario's heart opened and it was purified!").joinToString { "${ph.kindOf(it)}" })
+        }.onFailure { log("smartphone: FAILED ($it)") }
+        // ---- Cobblenav
+        val nav = com.rickygamer28.sanctuary.compat.NavBridge
+        if (nav.present) runCatching { log("cobblenav: ${nav.testEntry(mon("eevee", 20))}") }.onFailure { log("cobblenav: FAILED ($it)") }
+        // ---- sizes
+        val sz = com.rickygamer28.sanctuary.compat.SizeMods
+        runCatching {
+            val big = mon("snorlax", 40).also { it.scaleModifier = 1.7f }
+            val small = mon("snorlax", 40).also { it.scaleModifier = 0.6f }
+            val baby = mon("munchlax", 1)
+            sz.inherit(baby, big, small, net.minecraft.util.RandomSource.create(5))
+            val rec = com.rickygamer28.sanctuary.data.Sanctuary(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), "test", s.center, s.size, s.state, 1L)
+            sz.record(rec, big); sz.record(rec, small)
+            log("sizes: mod here ${sz.present}; big ${sz.label(big)?.first} giant ${sz.giant(big)}, small ${sz.label(small)?.first} giant ${sz.giant(small)}, usual ${sz.label(mon("snorlax", 40))?.first}; " +
+                "baby of 1.7 and 0.6: ${"%.2f".format(baby.scaleModifier)}; records: ${sz.recordText(rec, big.species.resourceIdentifier.toString())}")
+            if (sz.present) log("  size contest: ${com.rickygamer28.sanctuary.life.Contests.startSize(level, s, emptyList()) ?: "started"}")
+        }.onFailure { log("sizes: FAILED ($it)") }
+        // ---- FTB
+        val ftb = com.rickygamer28.sanctuary.compat.FtbBridge
+        if (ftb.teams || ftb.chunks) runCatching {
+            val filter = runCatching { Class.forName("dev.ftb.mods.ftbchunks.util.DimensionFilter").getMethod("isDimensionOK", net.minecraft.resources.ResourceKey::class.java) }.getOrNull()
+            log("ftb: teams ${ftb.teams} (owner's team ${ftb.testTeam(s)}), chunks ${ftb.chunks}: claims in the sanctuaries ${filter?.invoke(null, SanctuaryDimension.KEY)}, in the overworld ${filter?.invoke(null, net.minecraft.world.level.Level.OVERWORLD)}")
+        }.onFailure { log("ftb: FAILED ($it)") }
+        // ---- JourneyMap (the region map it's sent, read as the client would)
+        runCatching {
+            val map = com.rickygamer28.sanctuary.ui.RegionMap.build(s)
+            val tag = com.rickygamer28.sanctuary.life.Spectacles.tag("regions") {
+                putByteArray("map", map.getByteArray("map")); putInt("n", com.rickygamer28.sanctuary.ui.RegionMap.N)
+                putInt("cx", s.center.x); putInt("cz", s.center.z); putInt("r", s.size.radius); putInt("y", s.center.y); putString("owner", s.ownerName)
+                put("zones", net.minecraft.nbt.ListTag().also { l -> for ((i, z) in com.rickygamer28.sanctuary.ui.RegionMap.zoneOrder(s).withIndex()) if (z in s.unlocked)
+                    l.add(net.minecraft.nbt.CompoundTag().also { it.putInt("i", i + 2); it.putString("n", com.rickygamer28.sanctuary.life.Residents.zoneName(z)); it.putInt("c", com.rickygamer28.sanctuary.ui.typeColor(z)) }) })
+            }
+            com.rickygamer28.sanctuary.client.ClientRegions.onData(tag)
+            val zs = com.rickygamer28.sanctuary.client.ClientRegions.zones
+            log("journeymap: here ${com.rickygamer28.sanctuary.compat.MapOverlay.present}; region map read back: ${zs.size} habitats (${zs.joinToString { "${it.name} ${it.rects.size} runs" }})")
+        }.onFailure { log("journeymap: FAILED ($it)") }
+        // ---- CobbleFurnies (and the plain blocks without it)
+        runCatching {
+            val f = com.rickygamer28.sanctuary.compat.Furniture
+            log("furniture: here ${f.present}, in use ${f.on()}; chair ${f.state("oak_chair", net.minecraft.core.Direction.EAST)}; statue tall ${f.state("statue_pikachu")?.let { f.tall(it) }}; " +
+                "kinds ${listOf("bench", "furni_chair", "furni_sofa", "furni_table").map { com.rickygamer28.sanctuary.world.Props.KINDS.containsKey(it) }}")
+            // the rest house, the hatchery, the market and the Relic Shrine, built out of the way: what they're furnished with
+            val base = BlockPos(s.center.x + 4000, SanctuaryDimension.GROUND_Y + 10, s.center.z + 4000)
+            for ((i, kind) in listOf("rest", "hatchery", "market", "relic").withIndex()) {
+                val at = base.offset(i * 24, 0, 0)
+                level.getChunkAt(at)
+                val props = s.props.size
+                com.rickygamer28.sanctuary.world.TownBuildings.showcase(level, s, kind, at)
+                val found = HashMap<String, Int>()
+                for (dx in -7..7) for (dz in -7..7) for (dy in 0..6) {
+                    val id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(at.offset(dx, dy, dz)).block)
+                    if (id.namespace == "cobblefurnies" || id.namespace == "shadowedhearts") found.merge(id.path, 1, Int::plus)
+                }
+                log("  $kind: furniture $found, spots added ${s.props.size - props}")
+            }
+            s.props.keys.removeIf { BlockPos.of(it).x > s.center.x + 3000 }
+        }.onFailure { log("furniture: FAILED ($it)") }
+    }
+
     /** Gravelmon (and Gravel's Extended Battles): its Pokémon, its types and where they live, its forms and Megas. */
     private fun gravelChecks(level: ServerLevel) {
         val all = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.species
@@ -549,6 +698,7 @@ object SelfTest {
             .onFailure { log("fusion: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] fusion", it) }
         if (Platform.current.isModLoaded("gravelmon")) runCatching { gravelChecks(level) }
             .onFailure { log("gravelmon: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] gravelmon", it) }
+        runCatching { lokoChecks(level, s) }.onFailure { log("lokopack: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] lokopack", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
         runCatching {
             val swimmers = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }

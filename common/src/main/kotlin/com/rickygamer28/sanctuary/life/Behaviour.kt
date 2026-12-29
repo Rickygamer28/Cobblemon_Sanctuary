@@ -126,7 +126,7 @@ object Behaviour {
             if (target is PokemonEntity) {
                 e.brain.eraseMemory(MemoryModuleType.ATTACK_TARGET)
                 val other = rt.live[target.pokemon.uuid]
-                if (other != null && now >= other.busyUntil) { Scenes.start(level, s, rt, r, other, Scenes.Kind.PLAY_FIGHT, now); continue }
+                if (other != null && now >= other.busyUntil && !com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, r.pokemon) && !com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, other.pokemon)) { Scenes.start(level, s, rt, r, other, Scenes.Kind.PLAY_FIGHT, now); continue }
             }
 
             // on a long walk: the next leg

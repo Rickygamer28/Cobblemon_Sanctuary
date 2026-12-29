@@ -63,7 +63,9 @@ object Scenes {
                 val fight = (a.personality.fight + b.personality.fight) / 2
                 val tag = (a.personality.tag + b.personality.tag) / 2
                 val love = (a.personality.affection + b.personality.affection) / 2
-                val kind = if (rel <= -30) Kind.STANDOFF else pickKind(level,
+                // (Shadow Pokémon keep to themselves: no play-fights, no games of tag)
+                val shadow = com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, a.pokemon) || com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, b.pokemon)
+                val kind = if (shadow) (if (rel >= 20) Kind.NUZZLE else Kind.GREET) else if (rel <= -30) Kind.STANDOFF else pickKind(level,
                     if (rel >= 40) listOf(Kind.PLAY_FIGHT to 0.35 * fight, Kind.NUZZLE to 0.25 * love, Kind.TAG to 0.2 * tag, Kind.GREET to 0.2)
                     else listOf(Kind.GREET to 0.45 * love, Kind.PLAY_FIGHT to 0.35 * fight, Kind.TAG to 0.2 * tag))
                 start(level, s, rt, a, b, kind, now)

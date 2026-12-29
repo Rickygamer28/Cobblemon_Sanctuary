@@ -38,7 +38,10 @@ object CobblemonSanctuary {
     @Volatile
     var server: MinecraftServer? = null
 
-    fun serverStarting(s: MinecraftServer) { server = s; com.rickygamer28.sanctuary.life.MegaCompat.hookBattles(); com.rickygamer28.sanctuary.life.Riding.hook() }
+    fun serverStarting(s: MinecraftServer) {
+        server = s; com.rickygamer28.sanctuary.life.MegaCompat.hookBattles(); com.rickygamer28.sanctuary.life.Riding.hook()
+        com.rickygamer28.sanctuary.compat.RaidDens.hook()
+    }
     // types can change when the game loads its data (Gravelmon retypes some Pokémon) or on /reload: read them again
     fun serverStarted() {
         com.rickygamer28.sanctuary.world.TypeLogic.clearCache()
@@ -76,6 +79,9 @@ object CobblemonSanctuary {
         // (forms the sanctuary gave end on time, and never follow a Pokémon into its trainer's party)
         if (server.tickCount % 20 == 7) runCatching { Perf.time("megas.parties") { com.rickygamer28.sanctuary.life.MegaCompat.serverSecond(server) } }
         if (server.tickCount % 20 == 13) runCatching { Perf.time("packUp") { com.rickygamer28.sanctuary.life.PackUp.serverSecond(server) } }
+        // CobbleDollars owed to players who were away; FTB teams living in sanctuaries
+        if (server.tickCount % 600 == 41) runCatching { com.rickygamer28.sanctuary.compat.CobbleDollars.payOwed(server) }
+        if (server.tickCount % 600 == 83) runCatching { com.rickygamer28.sanctuary.compat.FtbBridge.syncAll(server) }
         // riders of residents get off by holding sneak (Cobblemon's own way off doesn't always reach a resident)
         runCatching { com.rickygamer28.sanctuary.life.Riding.tick(server) }
         // eruptions, meteors, auroras: what flies, flows and cools, a tick at a time
@@ -98,6 +104,7 @@ object CobblemonSanctuary {
     fun playerTick(player: Player) = com.rickygamer28.sanctuary.life.Families.onPlayerTick(player)
     fun playerLoggedOut(id: UUID) {
         com.rickygamer28.sanctuary.life.Families.forgetPlayer(id)
+        com.rickygamer28.sanctuary.compat.MapOverlay.forget(id)
     }
 
     /**

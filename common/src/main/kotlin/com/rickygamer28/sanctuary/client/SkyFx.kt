@@ -135,6 +135,9 @@ object SkyFx {
         val level = Minecraft.getInstance().level ?: return
         val now = level.gameTime
         val k = t.getString("k")
+        if (k == "news") { PhoneApps.onNews(t); return }
+        if (k == "contacts") { NavContacts.onData(t); return }
+        if (k == "regions") { ClientRegions.onData(t); return }
         if (k != "bomb" && k != "arc" && k != "strike") CobblemonSanctuary.LOGGER.info("Sanctuary: event effect '{}' (starts {}, now {})", k, t.getLong("start"), now)
         when (t.getString("k")) {
             "aurora" -> {

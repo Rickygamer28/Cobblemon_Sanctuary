@@ -627,6 +627,43 @@ object MoreShows {
         return null
     }
 
+    /**
+     * Raid Dens: Raid Night. Under the raid crystal's beam, the residents of its type come and stand round it in a ring,
+     * looking up at it, and rings of light in the type's colour turn round its foot. Needs a raid crystal up.
+     */
+    fun raidNight(level: ServerLevel, s: Sanctuary, forced: Boolean = false): String? {
+        val rd = com.rickygamer28.sanctuary.compat.RaidDens
+        if (!rd.present) return "Raid Dens isn't installed."
+        if (on(s, "raidnight")) return "Raid Night is already on."
+        val (pos, zone, boss) = rd.crystal(level, s) ?: return "There's no raid crystal up in this valley (/sanctuary event raidcrystal)."
+        val now = time(level)
+        val rt = Residents.runtimeOrNull(s.id)
+        val crowd = rt?.live?.values?.filter { free(it, now) && !it.entity.isRemoved && zone in types(it) }?.shuffled()?.take(12) ?: emptyList()
+        if (crowd.size < 2 && !forced) return "Raid Night needs two ${zone.replaceFirstChar { it.uppercase() }} types out in the valley."
+        val color = runCatching { com.cobblemon.mod.common.api.types.ElementalTypes.get(zone)?.hue }.getOrNull() ?: 0xB070FF
+        val end = now + 20L * 150
+        val msg = tag("raidnight") {
+            putDouble("x", pos.x + 0.5); putDouble("y", pos.y.toDouble()); putDouble("z", pos.z + 0.5); putLong("start", now); putLong("end", end)
+            putInt("c", color); putIntArray("ids", crowd.map { it.entity.id }.toIntArray())
+        }
+        begin(Show("raidnight", s.id, now, end, msg))
+        val c = Vec3(pos.x + 0.5, pos.y.toDouble(), pos.z + 0.5)
+        val tname = zone.replaceFirstChar { it.uppercase() }
+        announce(level, c, 260.0, "✦ Raid Night: the $tname types are gathering round the raid crystal${boss?.let { " ($it)" } ?: ""} in the ${Residents.zoneName(zone)}!", ChatFormatting.LIGHT_PURPLE)
+        s.logEvent(if (crowd.isEmpty()) "The raid crystal glowed brightly in the night." else "${crowd.size} $tname types gathered round the raid crystal in the night.")
+        // in a ring round it, each looking at it
+        for ((i, r) in crowd.withIndex()) {
+            val a = i * Math.PI * 2 / crowd.size
+            val rr = 5.0 + (i % 2) * 2.0
+            val x = (pos.x + Math.cos(a) * rr).toInt(); val z = (pos.z + Math.sin(a) * rr).toInt()
+            r.visitZone = zone; r.visitUntil = end
+            r.busyUntil = now + 20L * 40
+            r.waypoints.clear()
+            if (level.hasChunk(x shr 4, z shr 4)) Residents.walkTo(r.entity, Residents.surface(level, x, z), 0.6f, 1)
+        }
+        return null
+    }
+
     /** The Valley Heart grew: fireworks over the plaza. */
     fun heartGrew(level: ServerLevel, s: Sanctuary) { if (com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, "fireworks")) runCatching { fireworks(level, s) } }
 
@@ -754,5 +791,7 @@ object MoreShows {
         once("lanterns", 13500, 17000, 7, ZoneLayout.HUB) { lanterns(level, s) }
         if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present)
             once("helix", 14500, 20500, 5, ZoneLayout.HUB) { if (!on(s, "lanterns")) helixNight(level, s) }
+        if (com.rickygamer28.sanctuary.compat.RaidDens.present && s.raidDenZone.isNotEmpty())
+            once("raidnight", 13500, 20000, 2, ZoneLayout.HUB) { if (!on(s, "lanterns") && !on(s, "helix")) raidNight(level, s) }
     }
 }

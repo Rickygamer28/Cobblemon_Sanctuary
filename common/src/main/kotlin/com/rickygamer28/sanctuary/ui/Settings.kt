@@ -56,6 +56,24 @@ object Settings {
         Setting("Project Fusion", "Fusion egg chance", C.fusionEggChance, 0.0, 1.0, 0.05),
         Setting("Project Fusion", "Fusion visitor chance", C.fusionVisitorChance, 0.0, 1.0, 0.05),
         Setting("Project Fusion", "Basket finds from fusions", C.fusionBasketFinds),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ShadowedHearts.present) listOf(
+        Setting("Shadowed Hearts", "Hearts open in the valley", C.shadowHearts),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.RaidDens.present) listOf(
+        Setting("Raid Dens", "Raid crystals in habitats", C.raidCrystals),
+        Setting("Raid Dens", "Raid crystal chance %", C.raidCrystalChance, 0.0, 100.0, 5.0),
+        Setting("Raid Dens", "Recovery after raids", C.raidRecovery),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.CobbleDollars.present) listOf(
+        Setting("CobbleDollars", "Sell from the basket", C.basketSelling),
+        Setting("CobbleDollars", "Contest prize", C.contestPrize, 0.0, 100000.0, 50.0),
+        Setting("CobbleDollars", "Highest entry fee", C.maxEntryFee, 0.0, 1000000.0, 50.0),
+        Setting("CobbleDollars", "Town merchant", C.townMerchant),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.SizeMods.present) listOf(
+        Setting("Size mods", "Size contests", C.sizeContests),
+        Setting("Size mods", "Babies take after parents", C.sizeInheritance),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.FtbBridge.teams) listOf(
+        Setting("FTB Teams", "Teams can live in sanctuaries", C.ftbTeamMembers),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.Furniture.present) listOf(
+        Setting("CobbleFurnies", "Furniture in the valley", C.furniture),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.PastureLootBridge.present) listOf(
         Setting("Pasture Loot", "Its rules for the basket", C.basketPastureLoot),
     ) else emptyList()) }

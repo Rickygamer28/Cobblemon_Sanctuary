@@ -285,6 +285,44 @@ object SanctuaryConfig {
         .comment("Project Fusion: fusions living in the valley sometimes leave Nucleotides (now and then a DNA Helix) in the Gathering Basket.")
         .define("fusionBasketFinds", true)
 
+    // Other mods (each only used when it's installed)
+    val shadowHearts: ModConfigSpec.BooleanValue = builder
+        .comment("Shadowed Hearts: Shadow residents' hearts open slowly in the valley (and faster with care and near the Relic Shrine).")
+        .define("shadowHearts", true)
+    val raidCrystals: ModConfigSpec.BooleanValue = builder
+        .comment("Raid Dens: now and then a raid crystal of a habitat's type comes up in it, for a day.")
+        .define("raidCrystals", true)
+    val raidCrystalChance: ModConfigSpec.IntValue = builder
+        .comment("Raid Dens: the chance a raid crystal comes up each in-game day a player is in the valley, in percent.")
+        .defineInRange("raidCrystalChance", 25, 0, 100)
+    val raidRecovery: ModConfigSpec.BooleanValue = builder
+        .comment("Raid Dens: Pokémon back from a raid recover in the valley (healed, and fonder of their trainer faster) for a day.")
+        .define("raidRecovery", true)
+    val basketSelling: ModConfigSpec.BooleanValue = builder
+        .comment("CobbleDollars: the Gathering Basket has a Sell button (at the CobbleDollars bank's prices).")
+        .define("basketSelling", true)
+    val contestPrize: ModConfigSpec.IntValue = builder
+        .comment("CobbleDollars: what a contest winner's trainer wins. 0 = nothing.")
+        .defineInRange("contestPrize", 100, 0, 100000)
+    val maxEntryFee: ModConfigSpec.IntValue = builder
+        .comment("CobbleDollars: the most a sanctuary's owner may charge visitors to come in. 0 = no entry fees.")
+        .defineInRange("maxEntryFee", 1000, 0, 1000000)
+    val townMerchant: ModConfigSpec.BooleanValue = builder
+        .comment("CobbleDollars: a Cobble Merchant keeps a stall in the town.")
+        .define("townMerchant", true)
+    val sizeContests: ModConfigSpec.BooleanValue = builder
+        .comment("Size mods (Size Variations, Scale Variants): some contests are for the biggest and smallest resident.")
+        .define("sizeContests", true)
+    val sizeInheritance: ModConfigSpec.BooleanValue = builder
+        .comment("Size mods: babies born in the valley take after their parents' size.")
+        .define("sizeInheritance", true)
+    val ftbTeamMembers: ModConfigSpec.BooleanValue = builder
+        .comment("FTB Teams: an owner can let their FTB team live in their sanctuary (members join and leave with the team).")
+        .define("ftbTeamMembers", true)
+    val furniture: ModConfigSpec.BooleanValue = builder
+        .comment("CobbleFurnies: the valley's benches, tables, lamps and the town's buildings use CobbleFurnies furniture.")
+        .define("furniture", true)
+
     // ---- growing up in the sanctuary
     val friendshipGrowthMinutes: ModConfigSpec.IntValue = builder
         .comment("Every this many minutes, every Pokémon living in the sanctuary grows a little fonder of its trainer (0 = off).")

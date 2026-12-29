@@ -13,7 +13,8 @@
     "jei_mod_plugin": ["com.rickygamer28.sanctuary.compat.jei.SanctuaryJeiPlugin"],
     "jade": ["com.rickygamer28.sanctuary.compat.jade.SanctuaryJadePlugin"],
     "rei_client": ["com.rickygamer28.sanctuary.compat.rei.SanctuaryReiPlugin"],
-    "emi": ["com.rickygamer28.sanctuary.compat.emi.SanctuaryEmiPlugin"]
+    "emi": ["com.rickygamer28.sanctuary.compat.emi.SanctuaryEmiPlugin"],
+    "journeymap": ["com.rickygamer28.sanctuary.compat.journeymap.SanctuaryJourneyMapPlugin"]
   },
   "mixins": ["cobblemon_sanctuary.mixins.json", "cobblemon_sanctuary.common.mixins.json", "cobblemon_sanctuary.compat.mixins.json"],
   "depends": {

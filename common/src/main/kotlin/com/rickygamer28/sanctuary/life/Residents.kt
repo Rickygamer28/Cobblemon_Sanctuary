@@ -183,6 +183,10 @@ object Residents {
         com.rickygamer28.sanctuary.Perf.time("residents.expeditions") { Expeditions.tick(level, s, rt, now, players) }
         com.rickygamer28.sanctuary.Perf.time("residents.bonds") { Bonds.tick(level, s, rt, now) }
         com.rickygamer28.sanctuary.Perf.time("residents.evolving") { Evolving.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.shadows") { com.rickygamer28.sanctuary.compat.ShadowedHearts.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.raids") { com.rickygamer28.sanctuary.compat.RaidDens.tick(level, s, rt, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.merchant") { com.rickygamer28.sanctuary.compat.CobbleDollars.merchantTick(level, s, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.mapOverlay") { com.rickygamer28.sanctuary.compat.MapOverlay.tick(level, s, now, players) }
         if (players.isEmpty()) {
             com.rickygamer28.sanctuary.Perf.time("residents.despawnAll") { despawnAll(rt) }
             Visitors.hideAll(s)
@@ -679,7 +683,9 @@ object Residents {
                 spawnZone = "water"
             }
             // some of the mountain habitats' residents live down in their part of the caves
+            // (not giants: a very big one keeps to the open)
             if (home != null && com.rickygamer28.sanctuary.world.Caves.hasSection(s, home) && !swimmer && !pokemon.form.behaviour.moving.fly.canFly &&
+                !com.rickygamer28.sanctuary.compat.SizeMods.giant(pokemon) &&
                 level.random.nextDouble() < SanctuaryConfig.caveShare.get()) {
                 repeat(4) {
                     val p = com.rickygamer28.sanctuary.world.Caves.randomFloor(s, level.random, home) ?: return@repeat

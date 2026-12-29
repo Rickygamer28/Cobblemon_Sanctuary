@@ -35,6 +35,27 @@ class BasketMenu(id: Int, inv: Inventory, val container: Container, val rows: In
 
     override fun stillValid(player: Player) = true
 
+    /**
+     * CobbleDollars' Sell button: 1 asks what everything the bank buys would bring, 0 sells it (the screen asks
+     * "Sure?" in between).
+     */
+    override fun clickMenuButton(player: Player, id: Int): Boolean {
+        val sp = player as? net.minecraft.server.level.ServerPlayer ?: return false
+        val cd = com.rickygamer28.sanctuary.compat.CobbleDollars
+        if (!cd.present) return false
+        when (id) {
+            1 -> {
+                val (n, total) = cd.quote(sp.server, container)
+                sp.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    if (n == 0) "The bank doesn't buy anything that's in the basket." else "Sell $n item${if (n == 1) "" else "s"} for ${cd.format(total)} CobbleDollars? Click Sure? to sell."
+                ).withStyle(net.minecraft.ChatFormatting.GOLD), true)
+            }
+            0 -> sp.displayClientMessage(net.minecraft.network.chat.Component.literal(cd.sellBasket(sp, container)).withStyle(net.minecraft.ChatFormatting.GOLD), true)
+            else -> return false
+        }
+        return true
+    }
+
     override fun quickMoveStack(player: Player, index: Int): ItemStack {
         val slot = slots.getOrNull(index) ?: return ItemStack.EMPTY
         if (!slot.hasItem()) return ItemStack.EMPTY

@@ -297,6 +297,22 @@ class Sanctuary(
     val dexEvolved: MutableSet<String> = linkedSetOf()
     /** Project Fusion: each fusion that has lived here, "body species|soul species" -> its name and look ("name|aspects"). */
     val dexFusions: MutableMap<String, String> = linkedMapOf()
+    /** Shadowed Hearts: species whose shadow was purified here. */
+    val dexPurified: MutableSet<String> = linkedSetOf()
+    /** Size records (Size Variations): species -> "smallest size|its name|biggest size|its name". */
+    val sizeRecords: MutableMap<String, String> = linkedMapOf()
+    /** CobbleDollars: what a visitor pays to come in (0: free), and money still owed to players who were offline (entry fees, prizes). */
+    var entryFee: Int = 0
+    val owed: MutableMap<UUID, Long> = linkedMapOf()
+    /** Players who have visited (the owners of the sanctuaries a player visited are their PokéNav contacts). */
+    val guests: MutableSet<UUID> = linkedSetOf()
+    /** Raid Dens: the raid crystal that came up in a habitat (its position, the habitat, and when it goes), if one is up. */
+    var raidDen: Long = 0L
+    var raidDenZone: String = ""
+    var raidDenUntil: Long = 0L
+    /** FTB Teams: the owner's team lives here too (and those who came with it, so leaving the team takes them out again). */
+    var ftbTeam: Boolean = false
+    val ftbAdded: MutableSet<UUID> = linkedSetOf()
     /** Other players may visit (without living here). */
     var openToVisitors: Boolean = false
     /** Residents away on an expedition (Cobblemon Expeditions): Pokémon → the trip. */
@@ -425,6 +441,8 @@ class Sanctuary(
     fun logEvent(text: String) {
         events.addLast(text)
         while (events.size > 40) events.removeFirst()
+        // (the news goes to members' phones, with Cobblemon Smartphone)
+        runCatching { com.rickygamer28.sanctuary.compat.Phone.onLog(this, text) }
     }
 
     fun save(registries: net.minecraft.core.HolderLookup.Provider? = null): CompoundTag {
@@ -450,6 +468,14 @@ class Sanctuary(
         t.put("DexHatched", ListTag().also { l -> dexHatched.forEach { l.add(StringTag.valueOf(it)) } })
         t.put("DexEvolved", ListTag().also { l -> dexEvolved.forEach { l.add(StringTag.valueOf(it)) } })
         if (dexFusions.isNotEmpty()) t.put("DexFusions", CompoundTag().also { c -> dexFusions.forEach { (k, v) -> c.putString(k, v) } })
+        if (dexPurified.isNotEmpty()) t.put("DexPurified", ListTag().also { l -> dexPurified.forEach { l.add(StringTag.valueOf(it)) } })
+        if (sizeRecords.isNotEmpty()) t.put("SizeRecords", CompoundTag().also { c -> sizeRecords.forEach { (k, v) -> c.putString(k, v) } })
+        if (entryFee > 0) t.putInt("EntryFee", entryFee)
+        if (owed.isNotEmpty()) t.put("Owed", CompoundTag().also { c -> owed.forEach { (k, v) -> c.putLong(k.toString(), v) } })
+        if (guests.isNotEmpty()) t.put("Guests", ListTag().also { l -> guests.forEach { l.add(StringTag.valueOf(it.toString())) } })
+        if (raidDenZone.isNotEmpty()) { t.putLong("RaidDen", raidDen); t.putString("RaidDenZone", raidDenZone); t.putLong("RaidDenUntil", raidDenUntil) }
+        if (ftbTeam) t.putBoolean("FtbTeam", true)
+        if (ftbAdded.isNotEmpty()) t.put("FtbAdded", ListTag().also { l -> ftbAdded.forEach { l.add(StringTag.valueOf(it.toString())) } })
         t.putBoolean("OpenToVisitors", openToVisitors)
         t.putLongArray("DigPos", digs.keys.toLongArray())
         t.putLongArray("CrystalPos", crystals.keys.toLongArray())
@@ -609,6 +635,14 @@ class Sanctuary(
             t.getList("DexHatched", Tag.TAG_STRING.toInt()).forEach { s.dexHatched += it.asString }
             t.getList("DexEvolved", Tag.TAG_STRING.toInt()).forEach { s.dexEvolved += it.asString }
             t.getCompound("DexFusions").let { c -> c.allKeys.forEach { k -> s.dexFusions[k] = c.getString(k) } }
+            t.getList("DexPurified", Tag.TAG_STRING.toInt()).forEach { s.dexPurified += it.asString }
+            t.getCompound("SizeRecords").let { c -> c.allKeys.forEach { k -> s.sizeRecords[k] = c.getString(k) } }
+            s.entryFee = t.getInt("EntryFee")
+            t.getCompound("Owed").let { c -> c.allKeys.forEach { k -> runCatching { s.owed[UUID.fromString(k)] = c.getLong(k) } } }
+            t.getList("Guests", Tag.TAG_STRING.toInt()).forEach { e -> runCatching { s.guests += UUID.fromString(e.asString) } }
+            if (t.contains("RaidDenZone")) { s.raidDen = t.getLong("RaidDen"); s.raidDenZone = t.getString("RaidDenZone"); s.raidDenUntil = t.getLong("RaidDenUntil") }
+            s.ftbTeam = t.getBoolean("FtbTeam")
+            t.getList("FtbAdded", Tag.TAG_STRING.toInt()).forEach { e -> runCatching { s.ftbAdded += UUID.fromString(e.asString) } }
             s.openToVisitors = t.getBoolean("OpenToVisitors")
             t.getLongArray("CrystalPos").forEach { s.crystals[it] = 0L }
             t.getList("TempBlocks", Tag.TAG_COMPOUND.toInt()).forEach { e -> val c = e as CompoundTag; runCatching {

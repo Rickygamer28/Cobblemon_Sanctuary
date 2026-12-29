@@ -124,8 +124,22 @@ object RouteDecor {
                 val along = Direction.getNearest(p.dx, 0.0, p.dz)
                 val a = spot(level, s, bx, bz) ?: return
                 val c = spot(level, s, bx + along.stepX, bz + along.stepZ)?.takeIf { it.y == a.y } ?: return
-                val stair = b(Blocks.SPRUCE_STAIRS).setValue(StairBlock.FACING, away)
-                for (q in listOf(a, c)) { level.setBlock(q, stair, FLAGS); s.decor[q.asLong()] = "bench" }
+                // with CobbleFurnies: a little café set (a chair either side of a table, facing the path) in the habitat's wood
+                val f = com.rickygamer28.sanctuary.compat.Furniture
+                val wood = f.woodFor(zone)
+                val chair = f.state("${wood}_chair", away.opposite)
+                val table = f.state("${wood}_table")
+                val d = spot(level, s, bx + along.stepX * 2, bz + along.stepZ * 2)?.takeIf { it.y == a.y }
+                if (chair != null && table != null && d != null) {
+                    f.place(level, a, chair, FLAGS); f.place(level, c, table, FLAGS); f.place(level, d, chair, FLAGS)
+                    for (q in listOf(a, c, d)) s.decor[q.asLong()] = "bench"
+                    s.props[a.asLong()] = "furni_chair"; s.props[d.asLong()] = "furni_chair"; s.props[c.asLong()] = "furni_table"
+                } else {
+                    val stair = b(Blocks.SPRUCE_STAIRS).setValue(StairBlock.FACING, away)
+                    for (q in listOf(a, c)) { level.setBlock(q, stair, FLAGS); s.decor[q.asLong()] = "bench" }
+                    // (residents sit on it now and then)
+                    s.props[a.asLong()] = "bench"
+                }
                 placedNow = true
             }
             "flowers" -> {
@@ -158,6 +172,8 @@ object RouteDecor {
             }
         }
     }
+
+    private val BENCH_SPOTS = setOf("bench", "furni_chair", "furni_table")
 
     private val FLOWERS = listOf(Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.OXEYE_DAISY, Blocks.ALLIUM, Blocks.AZURE_BLUET, Blocks.PINK_TULIP, Blocks.WHITE_TULIP)
 
@@ -198,11 +214,17 @@ object RouteDecor {
             val p = BlockPos.of(packed)
             if (!level.hasChunk(p.x shr 4, p.z shr 4)) continue
             val st = level.getBlockState(p)
-            val ok = when (kind) { "bench" -> st.`is`(Blocks.SPRUCE_STAIRS); "flowers", "lamp" -> st.`is`(Blocks.SPRUCE_FENCE); else -> st.`is`(Blocks.OAK_SIGN) }
+            val ok = when (kind) {
+                "bench" -> st.`is`(Blocks.SPRUCE_STAIRS) || com.rickygamer28.sanctuary.compat.Furniture.isFurniture(st)
+                "flowers", "lamp" -> st.`is`(Blocks.SPRUCE_FENCE); else -> st.`is`(Blocks.OAK_SIGN)
+            }
             if (!ok) missing += packed
+            // (benches put up before residents sat on them: spots of their own now)
+            else if (kind == "bench" && !s.props.containsKey(packed))
+                s.props[packed] = if (st.`is`(Blocks.SPRUCE_STAIRS)) "bench" else if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block).path.endsWith("_table")) "furni_table" else "furni_chair"
         }
         if (missing.isEmpty()) return
-        for (m in missing) s.decor.remove(m)
+        for (m in missing) { s.decor.remove(m); if (s.props[m] in BENCH_SPOTS) s.props.remove(m) }
         // redo the routes those were on (the ones still standing are skipped: their spots aren't free)
         s.decorDone.clear()
     }

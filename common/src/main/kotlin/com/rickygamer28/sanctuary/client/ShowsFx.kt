@@ -100,16 +100,24 @@ internal object ShowsFx {
     /** Project Fusion's Helix Night: a great double helix over the town, and a little one round each fusion that came. */
     private class HelixFx(val x: Double, val y: Double, val z: Double, val start: Long, val end: Long, val ids: IntArray)
     private var helix: HelixFx? = null
+    /** Shadowed Hearts: a purification (light spiralling up round the Pokémon, a ring opening on the ground, a flash). */
+    private class PurifyFx(val id: Int, val x: Double, val y: Double, val z: Double, val h: Double, val start: Long)
+    private val purifies = ArrayList<PurifyFx>()
+    private const val PURIFY_T = 140.0
+    /** Raid Dens' Raid Night: rings of the boss's colour turning round its crystal, columns of light rising from them. */
+    private class RaidFx(val x: Double, val y: Double, val z: Double, val color: Int, val start: Long, val end: Long, val ids: IntArray)
+    private var raid: RaidFx? = null
     private var nextWhisper = 0L
 
     fun clear() {
         rain = null; drops.clear(); ripples.clear(); whirl = null; slide = null; bloom = null; flight = null; hoard = null
         wisps = null; fog = null; ghosts.clear(); petals = null; moon = null; fireworks = null; rockets.clear(); pops.clear(); lanterns = null
-        helix = null
+        helix = null; purifies.clear(); raid = null
     }
 
     fun active() = rain != null || drops.isNotEmpty() || ripples.isNotEmpty() || whirl != null || slide != null || bloom != null || flight != null ||
-        hoard != null || wisps != null || fog != null || ghosts.isNotEmpty() || petals != null || moon != null || fireworks != null || rockets.isNotEmpty() || lanterns != null || helix != null
+        hoard != null || wisps != null || fog != null || ghosts.isNotEmpty() || petals != null || moon != null || fireworks != null || rockets.isNotEmpty() || lanterns != null || helix != null ||
+        purifies.isNotEmpty() || raid != null
 
     fun hasRocks() = slide != null
 
@@ -129,6 +137,9 @@ internal object ShowsFx {
             "fireworks" -> fireworks = FireworksFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("end"), t.getLong("seed")).also { it.next = max(now, it.start) }
             "lanterns" -> lanterns = LanternFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("r"), t.getLong("start"), t.getLong("end"), t.getLong("seed"))
             "helix" -> helix = HelixFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("end"), t.getIntArray("ids"))
+            "purify" -> { if (purifies.size < 8) purifies += PurifyFx(t.getInt("id"), t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("h"), t.getLong("start")) }
+            "raidnight" -> raid = RaidFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getInt("c"), t.getLong("start"), t.getLong("end"), t.getIntArray("ids"))
+            "raidnight_end" -> raid?.let { raid = RaidFx(it.x, it.y, it.z, it.color, it.start, min(it.end, now), it.ids) }
         }
     }
 
@@ -202,6 +213,46 @@ internal object ShowsFx {
         if (la != null) { if (now > la.end + 20L * 60) lanterns = null else lanternsTick(la, now, r) }
         val hx = helix
         if (hx != null) { if (now > hx.end + 100) helix = null else helixTick(hx, now, r) }
+        purifies.removeIf { now > it.start + PURIFY_T + 20 }
+        for (pu in purifies) purifyTick(pu, now, r)
+        val rd = raid
+        if (rd != null) { if (now > rd.end + 100) raid = null else raidTick(rd, now, r) }
+    }
+
+    /** Where a purified Pokémon is now (it may walk about while its light plays). */
+    private fun purifyAt(p: PurifyFx, pt: Float): DoubleArray {
+        val e = Minecraft.getInstance().level?.getEntity(p.id) ?: return doubleArrayOf(p.x, p.y, p.z)
+        return doubleArrayOf(e.xOld + (e.x - e.xOld) * pt, e.yOld + (e.y - e.yOld) * pt, e.zOld + (e.z - e.zOld) * pt)
+    }
+
+    // A purification: motes of light rising off it, white and soft pink
+    private fun purifyTick(p: PurifyFx, now: Long, r: RandomSource) {
+        val f = (now - p.start) / PURIFY_T
+        if (f !in 0.0..1.0) return
+        val at = purifyAt(p, 1f)
+        repeat(if (f in 0.3..0.6) 3 else 1) {
+            val a = r.nextDouble() * 6.283
+            val w = 0.4 + r.nextDouble() * 0.8
+            SkyFx.puff(at[0] + cos(a) * w, at[1] + r.nextDouble() * p.h, at[2] + sin(a) * w, cos(a) * 0.015, 0.05 + r.nextDouble() * 0.05, sin(a) * 0.015,
+                30 + r.nextInt(25), 0.16, 0.04, if (r.nextInt(3) == 0) 0xFFB0E0 else 0xFFFFF0, 0xFFD890, 1f, true)
+        }
+    }
+
+    // Raid Night: sparks of the boss's colour drifting up from the rings, and over the residents who came
+    private fun raidTick(d: RaidFx, now: Long, r: RandomSource) {
+        val k = fade(now.toDouble(), d.start, d.end, 100.0, 100.0)
+        if (k < 0.05) return
+        if (r.nextInt(2) == 0) {
+            val a = r.nextDouble() * 6.283
+            val rr = if (r.nextBoolean()) 7.0 else 4.0
+            SkyFx.puff(d.x + cos(a) * rr, d.y + 0.3, d.z + sin(a) * rr, 0.0, 0.06 + r.nextDouble() * 0.05, 0.0, 40 + r.nextInt(30), 0.2, 0.05, d.color, 0xFFFFFF, 1f, true)
+        }
+        val level = Minecraft.getInstance().level ?: return
+        for (id in d.ids) {
+            if (r.nextInt(8) != 0) continue
+            val e = level.getEntity(id) ?: continue
+            SkyFx.puff(e.x + r.s() * 0.4, e.y + e.bbHeight + 0.2, e.z + r.s() * 0.4, 0.0, 0.03, 0.0, 30, 0.14, 0.03, d.color, 0xFFFFFF, 1f, true)
+        }
     }
 
     // Helix Night: motes of light drifting up the great helix, and sparks round the fusions
@@ -673,7 +724,8 @@ internal object ShowsFx {
     // ------------------------------------------------------------------ drawing: glowing
 
     fun drawAdditive(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
-        val needs = rain != null || bloom != null || hoard != null || wisps != null || moon != null || lanterns != null || helix != null
+        val needs = rain != null || bloom != null || hoard != null || wisps != null || moon != null || lanterns != null || helix != null ||
+            purifies.isNotEmpty() || raid != null
         if (!needs) return
         SkyFx.additive()
         val b = SkyFx.texBuffer(SkyFx.GLOW)
@@ -748,7 +800,80 @@ internal object ShowsFx {
             }
         }
         helix?.let { drawHelix(b, it, camera, cx, cy, cz, pt, time) }
+        for (pu in purifies) drawPurify(b, pu, camera, cx, cy, cz, pt, time)
+        raid?.let { drawRaid(b, it, camera, cx, cy, cz, time) }
         SkyFx.draw(b)
+    }
+
+    /**
+     * A purification: three strands of light spiralling up round the Pokémon and gathering above it, a ring of light
+     * opening out over the ground, then a white flash and a soft column of light that fades away.
+     */
+    private fun drawPurify(b: BufferBuilder, p: PurifyFx, camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
+        val f = (time - p.start) / PURIFY_T
+        if (f < 0.0 || f > 1.0) return
+        val at = purifyAt(p, pt)
+        if (abs(at[0] - cx) > 128 || abs(at[2] - cz) > 128) return
+        val out = (1 - ((f - 0.75) / 0.25).coerceIn(0.0, 1.0)).toFloat()
+        val w = 0.9 + p.h * 0.25
+        // the spiral: climbs over the first half, then draws in to a point above its head
+        val climb = (f / 0.45).coerceIn(0.0, 1.0)
+        val draw = ((f - 0.45) / 0.15).coerceIn(0.0, 1.0)
+        for (strand in 0..2) for (i in 0 until 16) {
+            val g = i / 15.0
+            if (g > climb) break
+            val a = g * 6.283 * 1.6 + strand * 2.094 + time * 0.12
+            val rad = w * (1 - g * 0.35) * (1 - draw)
+            val yy = at[1] + g * (p.h + 1.2)
+            val x = (at[0] + cos(a) * rad - cx).toFloat(); val y = (yy - cy).toFloat(); val z = (at[2] + sin(a) * rad - cz).toFloat()
+            val pink = strand == 1
+            SkyFx.billboard(b, camera, x, y, z, 0.7f, 0f, 1f, if (pink) 0.6f else 0.92f, if (pink) 0.85f else 0.7f, 0.5f * out)
+            SkyFx.billboard(b, camera, x, y, z, 0.2f, 0f, 1f, 1f, 1f, 0.9f * out)
+        }
+        // the ring opening out over the ground
+        val ring = ((f - 0.1) / 0.6).coerceIn(0.0, 1.0)
+        if (ring > 0) {
+            val rr = 0.6 + ring * 4.5
+            val ra = (sin(ring * PI) * out).toFloat()
+            for (i in 0 until 28) {
+                val a = i * 6.283 / 28 + time * 0.02
+                SkyFx.billboard(b, camera, (at[0] + cos(a) * rr - cx).toFloat(), (at[1] + 0.15 - cy).toFloat(), (at[2] + sin(a) * rr - cz).toFloat(), 0.55f, 0f, 1f, 0.85f, 0.95f, 0.6f * ra)
+            }
+        }
+        // the flash, and a column of light
+        val flash = (1 - abs(f - 0.6) / 0.12).coerceIn(0.0, 1.0).toFloat()
+        val top = (at[1] + p.h + 1.2 - cy).toFloat()
+        if (flash > 0) {
+            SkyFx.billboard(b, camera, (at[0] - cx).toFloat(), top, (at[2] - cz).toFloat(), 3.5f + p.h.toFloat(), 0f, 1f, 1f, 0.95f, 0.85f * flash)
+            SkyFx.billboard(b, camera, (at[0] - cx).toFloat(), (at[1] + p.h / 2 - cy).toFloat(), (at[2] - cz).toFloat(), 2.5f + p.h.toFloat(), 0f, 1f, 0.8f, 0.95f, 0.5f * flash)
+        }
+        val col = (if (f < 0.55) 0.0 else (1 - (f - 0.55) / 0.45)).coerceIn(0.0, 1.0).toFloat()
+        if (col > 0) SkyFx.ribbon(b, doubleArrayOf(at[0], at[1], at[2]), doubleArrayOf(at[0], at[1] + 16, at[2]), cx, cy, cz, 0.9, 0.15, 1f, 0.9f, 0.95f, 0.45f * col, 0f)
+    }
+
+    /**
+     * Raid Night: two rings of light in the raid boss's colour turning opposite ways round its crystal, six columns of
+     * light rising from the outer ring and pulsing in turn, and a glow on the ground under it all.
+     */
+    private fun drawRaid(b: BufferBuilder, d: RaidFx, camera: Camera, cx: Double, cy: Double, cz: Double, time: Double) {
+        val k = fade(time, d.start, d.end, 100.0, 100.0).toFloat()
+        if (k <= 0.01f || abs(d.x - cx) > 220 || abs(d.z - cz) > 220) return
+        val r = col(d.color, 16); val g = col(d.color, 8); val bl = col(d.color, 0)
+        val y = (d.y + 0.25 - cy).toFloat()
+        for ((rad, n, dir) in listOf(Triple(7.0, 36, 1.0), Triple(4.0, 22, -1.6))) for (i in 0 until n) {
+            val a = i * 6.283 / n + time * 0.01 * dir
+            val pulse = (0.7 + 0.3 * sin(time * 0.15 + i * 0.9)).toFloat()
+            val x = (d.x + cos(a) * rad - cx).toFloat(); val z = (d.z + sin(a) * rad - cz).toFloat()
+            SkyFx.billboard(b, camera, x, y, z, 0.9f * pulse, 0f, r, g, bl, 0.55f * k)
+            SkyFx.billboard(b, camera, x, y, z, 0.25f, 0f, 1f, 1f, 1f, 0.8f * k)
+        }
+        for (i in 0 until 6) {
+            val a = i * 6.283 / 6 + time * 0.01
+            val beat = (0.5 + 0.5 * sin(time * 0.08 - i * 1.05)).toFloat().pow(2f)
+            val px = d.x + cos(a) * 7.0; val pz = d.z + sin(a) * 7.0
+            SkyFx.ribbon(b, doubleArrayOf(px, d.y, pz), doubleArrayOf(px, d.y + 10 + 8 * beat, pz), cx, cy, cz, 0.45, 0.08, r, g, bl, (0.2f + 0.35f * beat) * k, 0f)
+        }
+        SkyFx.billboard(b, camera, (d.x - cx).toFloat(), (d.y + 1.0 - cy).toFloat(), (d.z - cz).toFloat(), 11f, 0f, r, g, bl, 0.18f * k)
     }
 
     /**

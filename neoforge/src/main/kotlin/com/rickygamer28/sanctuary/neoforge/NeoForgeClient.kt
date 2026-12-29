@@ -22,7 +22,7 @@ object NeoForgeClient {
         }
         // the Sanctuary Charm on the player (Accessories / Curios), once the items exist
         modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent::class.java) { e ->
-            e.enqueueWork { com.rickygamer28.sanctuary.client.CharmRender.register() }
+            e.enqueueWork { com.rickygamer28.sanctuary.client.CharmRender.register(); com.rickygamer28.sanctuary.client.PhoneApps.register() }
         }
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post::class.java) { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick(); com.rickygamer28.sanctuary.client.SkyFx.tick() }
         // the events' look (auroras, meteors, eruptions), over the world after it's drawn

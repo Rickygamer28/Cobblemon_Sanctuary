@@ -17,9 +17,41 @@ class BasketScreen(menu: BasketMenu, inv: Inventory, title: Component) : Abstrac
         inventoryLabelY = menu.playerY - 11
     }
 
+    /** CobbleDollars: sell what the bank buys (asks "Sure?" first). */
+    private val selling = runCatching { com.rickygamer28.sanctuary.Platform.current.isModLoaded("cobbledollars") }.getOrDefault(false)
+    private var sureUntil = 0L
+
+    private fun sellArea() = intArrayOf(leftPos + imageWidth - 50, topPos + 4, 44, 12)
+
     override fun render(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
         super.render(g, mouseX, mouseY, partialTick)
+        if (selling) {
+            val (bx, by, bw, bh) = sellArea().let { listOf(it[0], it[1], it[2], it[3]) }
+            val sure = System.currentTimeMillis() < sureUntil
+            val hover = mouseX in bx until bx + bw && mouseY in by until by + bh
+            g.fill(bx, by, bx + bw, by + bh, if (sure) 0xFF8A5A10.toInt() else if (hover) 0xFF6B6B6B.toInt() else 0xFF555555.toInt())
+            g.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, if (sure) 0xFFD9A035.toInt() else if (hover) 0xFFB0B0B0.toInt() else 0xFF9A9A9A.toInt())
+            val label = if (sure) "Sure?" else "Sell"
+            g.drawString(font, label, bx + (bw - font.width(label)) / 2, by + 2, 0xFFFFFFFF.toInt(), true)
+            if (hover) g.renderComponentTooltip(font, listOf(Component.literal("Sell to the CobbleDollars bank"),
+                Component.literal("Everything in the basket the bank buys, at its prices").withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY)
+        }
         renderTooltip(g, mouseX, mouseY)
+    }
+
+    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (selling && button == 0) {
+            val a = sellArea()
+            if (mouseX >= a[0] && mouseX < a[0] + a[2] && mouseY >= a[1] && mouseY < a[1] + a[3]) {
+                val gm = minecraft?.gameMode ?: return true
+                val sure = System.currentTimeMillis() < sureUntil
+                gm.handleInventoryButtonClick(menu.containerId, if (sure) 0 else 1)
+                sureUntil = if (sure) 0L else System.currentTimeMillis() + 5000L
+                minecraft?.soundManager?.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f))
+                return true
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button)
     }
 
     override fun renderBg(g: GuiGraphics, partialTick: Float, mouseX: Int, mouseY: Int) {

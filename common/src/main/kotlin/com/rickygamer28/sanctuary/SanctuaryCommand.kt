@@ -81,6 +81,11 @@ object SanctuaryCommand {
                 .then(Commands.literal("gift").executes { ctx -> gift(ctx) })
                 // out of somewhere you can't get out of (anyone in a sanctuary)
                 .then(Commands.literal("unstuck").executes { ctx -> SanctuaryDimension.unstuck(ctx.source.playerOrException); 1 })
+                // (the PokéNav's Contacts screen asks for these: the owners of the sanctuaries you've visited)
+                .then(Commands.literal("contacts").executes { ctx ->
+                    val p = ctx.source.playerOrException
+                    com.rickygamer28.sanctuary.life.Spectacles.fx(listOf(p), com.rickygamer28.sanctuary.compat.NavBridge.contacts(p)); 1
+                })
                 // the valley's guardian (Golden Heart): list your legendaries, or name one
                 .then(
                     Commands.literal("guardian")
@@ -111,6 +116,9 @@ object SanctuaryCommand {
                         .then(Commands.literal("fireworks").executes { ctx -> event(ctx, "fireworks") })
                         .then(Commands.literal("lanterns").executes { ctx -> event(ctx, "lanterns") })
                         .then(Commands.literal("helix").executes { ctx -> event(ctx, "helix") })
+                        .then(Commands.literal("raidcrystal").executes { ctx -> event(ctx, "raidcrystal") })
+                        .then(Commands.literal("raidnight").executes { ctx -> event(ctx, "raidnight") })
+                        .then(Commands.literal("sizecontest").executes { ctx -> event(ctx, "sizecontest") })
                         .then(Commands.literal("stop").executes { ctx -> event(ctx, "stop") })
                         .then(Commands.literal("heal").executes { ctx -> event(ctx, "heal") }),
                 )
@@ -159,6 +167,9 @@ object SanctuaryCommand {
             "fireworks" -> M.fireworks(level, s)
             "lanterns" -> M.lanterns(level, s)
             "helix" -> M.helixNight(level, s, forced = true)
+            "raidcrystal" -> com.rickygamer28.sanctuary.compat.RaidDens.let { if (!it.present) "Raid Dens isn't installed." else it.place(level, s, null, level.gameTime) }
+            "raidnight" -> M.raidNight(level, s, forced = true)
+            "sizecontest" -> if (!com.rickygamer28.sanctuary.compat.SizeMods.present) "No size mod is installed." else com.rickygamer28.sanctuary.life.Contests.startSize(level, s, here)
             "stop" -> { N.stop(s); S.stop(s); null }
             "heal" -> { S.healNow(s); null }
             else -> "Unknown event."
@@ -186,6 +197,9 @@ object SanctuaryCommand {
             "fireworks" -> "Fireworks over the town!"
             "lanterns" -> "Paper lanterns are rising from the town."
             "helix" -> "Helix Night: a glowing helix over the town, and the fusions gather under it."
+            "raidcrystal" -> "A raid crystal came up in ${com.rickygamer28.sanctuary.life.Residents.zoneName(s.raidDenZone)}."
+            "raidnight" -> "Raid Night: the raid crystal's type gathers round it."
+            "sizecontest" -> "A size contest is starting at the plaza."
             "stop" -> "Stopped the events going on (what they changed heals on time; /sanctuary event heal for now)."
             else -> "What the events changed is healing now."
         }
@@ -211,8 +225,13 @@ object SanctuaryCommand {
             ?: run { player.sendSystemMessage(Text.error("${target.gameProfile.name} doesn't own a sanctuary.")); return 0 }
         if (!s.isMember(player.uuid) && !s.openToVisitors) { player.sendSystemMessage(Text.error("${target.gameProfile.name}'s sanctuary isn't open to visitors.")); return 0 }
         if (s.state != com.rickygamer28.sanctuary.data.SanctuaryState.ACTIVE) { player.sendSystemMessage(Text.error("That sanctuary isn't ready yet.")); return 0 }
+        // CobbleDollars: the owner's entry fee, if they charge one (not when you're already there)
+        val already = Sanctuaries.at(player.serverLevel(), player.blockPosition())?.id == s.id
+        if (!already && !com.rickygamer28.sanctuary.compat.CobbleDollars.chargeVisitor(player, s)) return 0
         com.rickygamer28.sanctuary.SanctuaryDimension.travel(player, s)
         if (!s.isMember(player.uuid)) {
+            // (in the guestbook: the owner is one of their PokéNav contacts)
+            if (s.guests.add(player.uuid)) Sanctuaries.data(server).setDirty()
             player.sendSystemMessage(Text.good("Welcome to ${s.ownerName}'s sanctuary! Look around; /sanctuary gift leaves the item in your hand in their basket, and /sanctuary home takes you back."))
             target.sendSystemMessage(Text.info("${player.gameProfile.name} is visiting your sanctuary."))
             s.logEvent("${player.gameProfile.name} came to visit.")

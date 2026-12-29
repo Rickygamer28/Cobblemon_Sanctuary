@@ -44,6 +44,9 @@ object Props {
         val size: Int = 1,
         /** Placed by a player: every resident likes it. */
         val placed: Boolean = false,
+        /** Furniture (a bench, CobbleFurnies' chairs and sofas): homebodies like it, and only small residents fit on a seat. */
+        val furniture: Boolean = false,
+        val small: Boolean = false,
         /** Builds it on the column; returns the spot residents walk to (null if it couldn't be built). */
         val build: ((BiomeDresser.Ctx) -> BlockPos?)? = null,
     )
@@ -271,6 +274,11 @@ object Props {
         Kind("player_bed_huge", "a huge Pokémon bed", Action.NAP, true, emptySet(), bed = true, size = 3, placed = true),
         Kind("player_toy", "a bouncy ball", Action.PLAY, false, emptySet(), gathering = true, placed = true),
         Kind("player_trough", "a feeding trough", Action.EAT, false, emptySet(), gathering = true, placed = true),
+        // furniture: the routes' benches and café sets, and CobbleFurnies' pieces in the town's buildings
+        Kind("bench", "a bench", Action.SIT, true, setOf("normal", "flying"), furniture = true),
+        Kind("furni_chair", "a chair", Action.SIT, true, setOf("normal", "psychic", "fairy"), furniture = true, small = true),
+        Kind("furni_sofa", "a sofa", Action.NAP, true, setOf("normal", "fairy"), bed = true, placed = true, furniture = true),
+        Kind("furni_table", "a table", Action.PICNIC, false, setOf("normal", "fairy", "psychic"), gathering = true, furniture = true),
     ).associateBy { it.id }
 
     /** Which spots each biome gets. */

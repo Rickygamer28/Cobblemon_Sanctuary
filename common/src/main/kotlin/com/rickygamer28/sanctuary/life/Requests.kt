@@ -79,6 +79,13 @@ object Requests {
         Level(650, "Golden Heart", "The Heart Shrine turns golden, residents' gifts can be rare candies (or a raw Mega Stone, with Mega Showdown), and you can name a legendary of yours the valley's guardian: its Rise goes up in its own habitat."),
     )
 
+    /** What a level unlocks, with what other mods add to it (Shadowed Hearts' Relic Shrine). */
+    fun descOf(lv: Level): String {
+        val i = LEVELS.indexOf(lv) + 1
+        return if (i == BUILDINGS["relic"] && com.rickygamer28.sanctuary.compat.ShadowedHearts.present)
+            lv.desc + " With Shadowed Hearts, the Relic Shrine goes up in the town: a Relic Stone to purify Shadow Pokémon, and their hearts open faster near it." else lv.desc
+    }
+
     const val DECOR_LEVEL = 2
     const val LIGHTS_LEVEL = 3
     const val GIFTS_LEVEL = 5
@@ -93,7 +100,7 @@ object Requests {
     const val LANTERNS_LEVEL = 15
     const val GOLDEN_LEVEL = 16
     /** The town's buildings and the level each one comes at (the Gathering Post and the Heart Shrine are there from the start). */
-    val BUILDINGS = linkedMapOf("basket" to 0, "shrine" to 0, "garden" to 0, "spring" to 0, "ruins" to 0, "tower" to 9, "market" to 10, "hatchery" to 11, "rest" to 12, "rise" to 16)
+    val BUILDINGS = linkedMapOf("basket" to 0, "shrine" to 0, "garden" to 0, "spring" to 0, "ruins" to 0, "tower" to 9, "market" to 10, "hatchery" to 11, "rest" to 12, "relic" to 6, "rise" to 16)
 
     /** How big the Heart Shrine has grown (1 to 5). */
     fun shrineTier(s: Sanctuary): Int { val l = level(s); return 1 + listOf(4, 9, 13, 16).count { l >= it } }
@@ -302,7 +309,7 @@ object Requests {
             s.logEvent("The Valley Heart grew to level $n: ${lv.title}!")
             for (p in level.players()) if (s.isMember(p.uuid)) (p as? ServerPlayer)?.sendSystemMessage(
                 Component.literal("♥ The Valley Heart grew to level $n: ").withStyle(ChatFormatting.LIGHT_PURPLE)
-                    .append(Component.literal(lv.title).withStyle(ChatFormatting.GOLD)).append(Component.literal(" — ${lv.desc}").withStyle(ChatFormatting.GRAY)))
+                    .append(Component.literal(lv.title).withStyle(ChatFormatting.GOLD)).append(Component.literal(" — ${descOf(lv)}").withStyle(ChatFormatting.GRAY)))
         }
     }
 }

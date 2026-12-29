@@ -83,6 +83,7 @@ object Interactions {
                 if (now - data.lastPet >= PET_COOLDOWN) {
                     data.lastPet = now
                     if (owner) pokemon.incrementFriendship(2)
+                    com.rickygamer28.sanctuary.compat.ShadowedHearts.cared(f.s, player, pokemon, live.entity, 2)
                     say(player, "$name loves it!", net.minecraft.ChatFormatting.GREEN)
                 } else say(player, "$name enjoys the attention.", net.minecraft.ChatFormatting.GRAY)
                 if (member) com.rickygamer28.sanctuary.life.Requests.onPet(f.level, f.s, pokemonId, player)
@@ -96,6 +97,7 @@ object Interactions {
                 if (now - data.lastPlay >= PET_COOLDOWN) {
                     data.lastPlay = now
                     if (owner) pokemon.incrementFriendship(1)
+                    com.rickygamer28.sanctuary.compat.ShadowedHearts.cared(f.s, player, pokemon, live.entity, 2)
                 }
                 say(player, "$name plays with you!", net.minecraft.ChatFormatting.GREEN)
                 com.rickygamer28.sanctuary.life.Requests.onPlayed(f.level, f.s, pokemonId, player)
@@ -118,6 +120,7 @@ object Interactions {
                 if (now - data.lastFeed >= FEED_COOLDOWN) {
                     data.lastFeed = now
                     if (owner) pokemon.incrementFriendship(3)
+                    com.rickygamer28.sanctuary.compat.ShadowedHearts.cared(f.s, player, pokemon, live.entity, 3)
                 }
                 say(player, "$name happily eats the $berryName.", net.minecraft.ChatFormatting.GREEN)
                 if (member) com.rickygamer28.sanctuary.life.Requests.onFed(f.level, f.s, pokemonId, berryItem, player)

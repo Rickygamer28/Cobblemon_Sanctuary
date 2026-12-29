@@ -37,6 +37,12 @@ object RegionMap {
         return k
     }
 
+    /** The custom types' zones, in the order the map numbers them (after the standard habitats). */
+    fun customOrder(s: Sanctuary): List<String> = ZoneLayout.customZones(s) + (s.customPockets + s.customSubs.keys).filter { it !in s.habitats }.toSortedSet()
+
+    /** What each number on the map is: 2 on, the standard habitats, then the custom types' zones. */
+    fun zoneOrder(s: Sanctuary): List<String> = ZoneLayout.HABITATS + customOrder(s)
+
     fun build(s: Sanctuary): CompoundTag {
         val key = key(s)
         cache[s.id]?.takeIf { it.key == key }?.let { return it.tag }
@@ -50,7 +56,7 @@ object RegionMap {
         val r = s.size.radius
         val g = SanctuaryDimension.GROUND_Y
         // (custom types' own habitats, then their pockets: in the Region list's order)
-        val customs = ZoneLayout.customZones(s) + (s.customPockets + s.customSubs.keys).filter { it !in s.habitats }.toSortedSet()
+        val customs = customOrder(s)
         for (i in 0 until N) for (j in 0 until N) {
             val x = s.center.x - r + ((i + 0.5) * 2 * r / N).toInt()
             val z = s.center.z - r + ((j + 0.5) * 2 * r / N).toInt()

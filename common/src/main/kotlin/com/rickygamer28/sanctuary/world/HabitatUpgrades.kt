@@ -3015,12 +3015,15 @@ object HabitatUpgrades {
         for (wi in -1..1) b.put(BlockPos(f.x(-3, wi), ground[-3 to 0]!! + 3, f.z(-3, wi)), hedge(r))
         val w = wood(b)
         val table = BlockPos(f.x(0, 0), ground[0 to 0]!! + 1, f.z(0, 0))
-        b.put(table, bs(w.fence))
-        b.put(table.above(), bs(Blocks.WHITE_CARPET))
+        // with CobbleFurnies: a pink table and white chairs; otherwise a fence-post table with a cloth, and stair seats
+        val cf = com.rickygamer28.sanctuary.compat.Furniture
+        val cfTable = cf.state("pink_table")
+        if (cfTable != null && cf.state("white_chair") != null) b.put(table, cfTable)
+        else { b.put(table, bs(w.fence)); b.put(table.above(), bs(Blocks.WHITE_CARPET)) }
         val side = site.dir.clockWise
         for ((da, dw, back) in listOf(Triple(1, 0, site.dir), Triple(-1, 0, site.dir.opposite), Triple(0, 1, side), Triple(0, -1, side.opposite))) {
             val p = BlockPos(f.x(da, dw), ground[da to dw]!! + 1, f.z(da, dw))
-            b.put(p, facing(w.stairs, back))
+            b.put(p, (if (cfTable != null) cf.state("white_chair", back.opposite) else null) ?: facing(w.stairs, back))
         }
         b.spot(table, "tea_party")
         return b.ok

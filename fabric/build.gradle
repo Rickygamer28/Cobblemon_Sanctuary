@@ -21,7 +21,7 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
-    maven { url = 'https://maven.blamejared.com/'; content { includeGroup 'mezz.jei' } }
+    maven { url = 'https://maven.blamejared.com/'; content { includeGroup 'mezz.jei'; includeGroup 'info.journeymap' } }
     // (a mirror, for when the first is down)
     maven { url = 'https://modmaven.dev/'; content { includeGroup 'mezz.jei' } }
     maven { url = 'https://maven.shedaniel.me/'; content { includeGroup 'me.shedaniel.cloth' } }
@@ -40,6 +40,8 @@ dependencies {
     modCompileOnly "maven.modrinth:cobblemon_expeditions:${expeditions_fabric_version}"
     // JEI: optional (an info page per item and the Sanctuary finds tab)
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    // JourneyMap's API (its plugin draws the habitats on its maps)
+    compileOnly("info.journeymap:journeymap-api-common:${journeymap_api_version}") { transitive = false }
     // more optional compatibility: Jade / WTHIT (what you look at),
     // Cobblemon Pasture Loot (its rules for the basket), Radical Cobblemon Trainers (trainers visit the town).
     // Compiled against their NeoForge builds: the same API, already in Mojang's names (their Fabric builds are made

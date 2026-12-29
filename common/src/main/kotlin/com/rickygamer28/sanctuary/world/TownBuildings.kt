@@ -45,10 +45,10 @@ object TownBuildings {
 
     private val NAMES = mapOf("basket" to "the Gathering Post", "shrine" to "the Heart Shrine", "tower" to "a lookout tower",
         "market" to "a berry market", "hatchery" to "a hatchery", "rest" to "a rest house", "rise" to "the Guardian's Rise", "garden" to "the Berry Garden",
-        "spring" to "a hot spring", "ruins" to "the desert ruins")
+        "spring" to "a hot spring", "ruins" to "the desert ruins", "relic" to "the Relic Shrine")
     /** Buildings that belong in a habitat rather than the town. */
     private val SITES = mapOf("spring" to "fire", "ruins" to "ground")
-    private val HALF = mapOf("basket" to 3, "shrine" to 4, "tower" to 4, "market" to 5, "hatchery" to 5, "rest" to 5, "rise" to 4, "garden" to 4, "spring" to 4, "ruins" to 5)
+    private val HALF = mapOf("basket" to 3, "shrine" to 4, "tower" to 4, "market" to 5, "hatchery" to 5, "rest" to 5, "rise" to 4, "garden" to 4, "spring" to 4, "ruins" to 5, "relic" to 4)
 
     /** Every block the buildings are made of (so the valley's cleanup leaves them alone). */
     val BLOCKS: Set<Block> = setOf(
@@ -61,6 +61,8 @@ object TownBuildings {
         Blocks.RED_TERRACOTTA, Blocks.WHITE_TERRACOTTA, Blocks.YELLOW_CARPET, Blocks.BRICKS, Blocks.CAMPFIRE, Blocks.FURNACE, Blocks.BOOKSHELF,
         Blocks.POTTED_DANDELION, Blocks.POTTED_PINK_TULIP, Blocks.QUARTZ_BRICKS, Blocks.SMOOTH_QUARTZ, Blocks.CHISELED_QUARTZ_BLOCK, Blocks.QUARTZ_PILLAR,
         Blocks.PINK_STAINED_GLASS, Blocks.PEARLESCENT_FROGLIGHT, Blocks.GOLD_BLOCK, Blocks.PINK_CANDLE, Blocks.SPRUCE_FENCE,
+        Blocks.CALCITE, Blocks.POLISHED_DEEPSLATE, Blocks.DEEPSLATE_TILES, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.CHISELED_DEEPSLATE, Blocks.AMETHYST_BLOCK,
+        Blocks.AMETHYST_CLUSTER, Blocks.PURPLE_CANDLE, Blocks.SOUL_LANTERN, Blocks.LODESTONE, Blocks.POLISHED_DEEPSLATE_SLAB,
         Blocks.STONE_BRICK_STAIRS, Blocks.SMOOTH_STONE, Blocks.SEA_LANTERN, Blocks.OAK_FENCE_GATE, Blocks.FARMLAND, Blocks.WHEAT,
         Blocks.CARROTS, Blocks.POTATOES, Blocks.CARVED_PUMPKIN, Blocks.DIRT_PATH, Blocks.POLISHED_BASALT, Blocks.SMOOTH_BASALT,
         Blocks.CUT_SANDSTONE, Blocks.CHISELED_SANDSTONE, Blocks.SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.CHEST,
@@ -125,6 +127,8 @@ object TownBuildings {
         for ((kind, need) in Requests.BUILDINGS) {
             if (lv < need || built(s, kind) || s.staleLandmarks.containsKey(PREFIX + kind)) continue
             SITES[kind]?.let { z -> if (z !in s.unlocked || z !in s.habitats) continue }
+            // (the Relic Shrine is for Shadowed Hearts, when the valley's owner leaves Shadow hearts on)
+            if (kind == "relic" && !com.rickygamer28.sanctuary.compat.ShadowedHearts.shrineOn(s)) continue
             // looking for room takes a little work: at most every half minute per building
             val key = s.id to kind
             if (level.gameTime < (nextTry[key] ?: 0L)) continue
@@ -160,7 +164,7 @@ object TownBuildings {
 
     private fun floorBlock(kind: String): Block = when (kind) {
         "tower" -> Blocks.STONE_BRICKS; "market" -> Blocks.POLISHED_ANDESITE; "basket" -> Blocks.SPRUCE_PLANKS; "shrine" -> Blocks.CHISELED_QUARTZ_BLOCK
-        "rise" -> Blocks.SMOOTH_STONE; "garden" -> Blocks.DIRT_PATH; "spring" -> Blocks.WATER
+        "rise" -> Blocks.SMOOTH_STONE; "garden" -> Blocks.DIRT_PATH; "spring" -> Blocks.WATER; "relic" -> Blocks.CHISELED_DEEPSLATE
         else -> Blocks.OAK_PLANKS
     }
 
@@ -264,6 +268,19 @@ object TownBuildings {
         fun fill(x0: Int, x1: Int, y0: Int, y1: Int, z0: Int, z1: Int, b: Block) { for (x in x0..x1) for (y in y0..y1) for (z in z0..z1) set(x, y, z, b) }
     }
 
+    /**
+     * CobbleFurnies: puts the piece [name] at (dx, dy, dz), its front to [facing] (turned with the building), and
+     * makes it a spot residents use ([spot]: a Props kind). False when furniture isn't in use (the plain blocks stay).
+     */
+    private fun furn(c: B, s: Sanctuary?, dx: Int, dy: Int, dz: Int, name: String, facing: Direction? = null, spot: String? = null): Boolean {
+        val f = com.rickygamer28.sanctuary.compat.Furniture
+        val st = f.state(name, facing?.let { c.rot.rotate(it) }) ?: return false
+        val p = c.pos(dx, dy, dz)
+        f.place(c.level, p, st, FLAGS)
+        if (spot != null && s != null) s.props[p.asLong()] = spot
+        return true
+    }
+
     private fun build(level: ServerLevel, s: Sanctuary, kind: String, base: BlockPos, facing: Direction) {
         if (kind == "rise") { GuardianRise.build(level, s, base, facing); return }
         val half = HALF[kind] ?: 4
@@ -295,6 +312,7 @@ object TownBuildings {
             "hatchery" -> hatchery(c)
             "garden" -> garden(c)
             "spring" -> hotSpring(c)
+            "relic" -> relicShrine(c)
             "ruins" -> { ruins(c); s.stats["ruinStage"] = 0; s.stats["ruinDay"] = -1 }
             else -> restHouse(c, s)
         }
@@ -439,6 +457,35 @@ object TownBuildings {
         s.stats["shrineTier"] = tier
     }
 
+    /**
+     * Shadowed Hearts: the Relic Shrine. A round floor of pale calcite in a ring of dark deepslate, a real Relic Stone
+     * on a chiselled plinth in the middle (where Shadow Pokémon are purified once their hearts are open), four dark
+     * pillars crowned with amethyst and soul lanterns, and purple candles. Shadow residents' hearts open twice as fast near it.
+     */
+    private fun relicShrine(c: B) {
+        val r = 4
+        for (x in -r..r) for (z in -r..r) if (x * x + z * z <= r * r + 1) {
+            val d = x * x + z * z
+            c.set(x, 0, z, if (d > (r - 1) * (r - 1) + 1) Blocks.DEEPSLATE_TILES else if (d > 2) Blocks.CALCITE else Blocks.POLISHED_DEEPSLATE)
+        }
+        c.set(0, 0, 0, Blocks.CHISELED_DEEPSLATE)
+        val stone = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("shadowedhearts", "relic_stone"))
+        c.set(0, 1, 0, if (stone == Blocks.AIR) Blocks.LODESTONE else stone)
+        for ((x, z) in listOf(-3 to -3, 3 to -3, -3 to 3, 3 to 3)) {
+            c.set(x, 0, z, Blocks.POLISHED_DEEPSLATE)
+            for (y in 1..3) c.set(x, y, z, Blocks.POLISHED_DEEPSLATE_WALL)
+            c.set(x, 4, z, Blocks.AMETHYST_BLOCK)
+            c.set(x, 5, z, Blocks.AMETHYST_CLUSTER)
+            c.set(x, 3, z + if (z < 0) 1 else -1, Blocks.SOUL_LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, false))
+        }
+        // (the lanterns sit on little ledges)
+        for ((x, z) in listOf(-3 to -2, 3 to -2, -3 to 2, 3 to 2))
+            c.set(x, 2, z, Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP))
+        for ((x, z) in listOf(-2 to 0, 2 to 0, 0 to 2, 0 to -2))
+            c.set(x, 1, z, Blocks.PURPLE_CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.CANDLES, 2).setValue(net.minecraft.world.level.block.CandleBlock.LIT, true))
+        sign(c, 1, 1, -r - 1, listOf("", "The Relic Shrine", "Shadow hearts", "open faster here"))
+    }
+
     /** A stone-and-spruce lookout: a map room below, a ladder up the inside to a railed platform under a peaked roof. */
     private fun tower(c: B) {
         c.fill(-3, 3, 0, 0, -3, 3, Blocks.COBBLESTONE)
@@ -459,6 +506,8 @@ object TownBuildings {
         c.set(0, 1, -2, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER)); c.set(0, 2, -2, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER))
         // the map room
         c.set(-1, 1, 1, Blocks.CARTOGRAPHY_TABLE); c.set(-1, 1, -1, Blocks.BARREL); c.set(1, 1, -1, Blocks.LANTERN)
+        // (a chair at the map table, with CobbleFurnies)
+        furn(c, null, -1, 1, 0, "spruce_chair", Direction.SOUTH)
         for (y in 1..10) c.set(1, y, 1, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH))
         // the platform and its railing
         for (x in -4..4) for (z in -4..4) if (!(x == 1 && z == 1)) c.set(x, 10, z, Blocks.SPRUCE_PLANKS)
@@ -500,6 +549,8 @@ object TownBuildings {
         }
         for (x in listOf(-3, 3)) c.set(x, 6, 0, hanging())
         c.set(-1, 1, -3, Blocks.POTTED_RED_TULIP); c.set(1, 1, -3, Blocks.POTTED_DANDELION)
+        // (with CobbleFurnies: a little table with stools between the back stalls, to sit and taste the berries)
+        if (furn(c, null, 0, 1, 2, "white_table")) { furn(c, null, -1, 1, 2, "red_stool", Direction.EAST); furn(c, null, 1, 1, 2, "red_stool", Direction.WEST) }
         sign(c, 0, 1, -5, listOf("", "Berry Market", "Fresh every day!", ""))
     }
 
@@ -525,6 +576,8 @@ object TownBuildings {
         c.set(-3, 3, -2, Blocks.LANTERN); c.set(3, 2, 0, Blocks.LANTERN)
         for (x in -1..1) c.set(x, 1, 0, Blocks.YELLOW_CARPET)
         c.set(0, 0, 0, Blocks.OAK_PLANKS)
+        // (with CobbleFurnies: an armchair to watch the eggs from, and a pothos)
+        if (furn(c, null, -2, 1, 0, "yellow_armchair", Direction.EAST)) furn(c, null, 2, 1, -2, "potted_pothos")
         sign(c, 1, 1, -4, listOf("", "Hatchery", "Eggs hatch here", "on their own"))
     }
 
@@ -556,10 +609,19 @@ object TownBuildings {
             s.props[c.pos(x, 1, z).asLong()] = "player_bed"
         }
         for (y in 1..2) { c.set(4, y, -3, Blocks.BOOKSHELF); c.set(3, y, -3, Blocks.BOOKSHELF) }
-        c.set(3, 1, -1, Blocks.OAK_FENCE); c.set(3, 2, -1, Blocks.LANTERN)
         for (x in -1..1) for (z in -1..1) c.set(x, 1, z, Blocks.RED_CARPET)
         c.set(-4, 1, -3, Blocks.POTTED_RED_TULIP)
-        c.set(4, 3, -3, Blocks.LANTERN); c.set(-4, 1, -1, Blocks.LANTERN)
+        c.set(4, 3, -3, Blocks.LANTERN)
+        // with CobbleFurnies: a reading armchair by the shelves under a floor lamp, a sofa, a nightstand between the beds
+        // and a pothos; otherwise a lantern on a post
+        if (furn(c, s, 3, 1, -1, "red_lamp")) {
+            furn(c, s, 3, 1, -2, "red_armchair", Direction.WEST, "furni_chair")
+            furn(c, s, 2, 1, 3, "red_sofa", Direction.NORTH, "furni_sofa"); furn(c, s, 3, 1, 3, "red_sofa", Direction.NORTH, "furni_sofa")
+            furn(c, s, -3, 1, 3, "oak_nightstand", Direction.NORTH)
+            if (!furn(c, s, -4, 1, -1, "potted_pothos")) c.set(-4, 1, -1, Blocks.LANTERN)
+        } else {
+            c.set(3, 1, -1, Blocks.OAK_FENCE); c.set(3, 2, -1, Blocks.LANTERN); c.set(-4, 1, -1, Blocks.LANTERN)
+        }
         sign(c, 1, 1, -5, listOf("", "Rest House", "Heal up inside", ""))
     }
 

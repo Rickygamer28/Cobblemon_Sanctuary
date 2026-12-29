@@ -10,7 +10,7 @@ object Dex {
     /** Called every second: once a minute, everyone living here is noted. */
     fun tick(s: Sanctuary, rt: SanctuaryRuntime, now: Long) {
         if ((now / 20L + (s.id.hashCode() and 63)) % 60L != 0L) return
-        for (e in rt.roster) { s.dex += id(e.pokemon); fusion(s, e.pokemon) }
+        for (e in rt.roster) { s.dex += id(e.pokemon); fusion(s, e.pokemon); com.rickygamer28.sanctuary.compat.SizeMods.record(s, e.pokemon) }
     }
 
     fun hatched(s: Sanctuary, pk: Pokemon) { s.dex += id(pk); s.dexHatched += id(pk); fusion(s, pk) }

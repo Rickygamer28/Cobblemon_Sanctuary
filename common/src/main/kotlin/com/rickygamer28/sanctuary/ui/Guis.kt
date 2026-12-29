@@ -190,7 +190,7 @@ object SanctuaryGuis {
                 h.putInt("prev", if (lv == 0) 0 else R.LEVELS[lv - 1].points)
                 h.putInt("next", R.LEVELS.getOrNull(lv)?.points ?: -1)
                 if (lv >= R.GOLDEN_LEVEL && s.owner == player.uuid) h.putString("guardian", com.rickygamer28.sanctuary.life.Guardian.of(s, rt)?.getDisplayName(false)?.string ?: "")
-                h.put("levels", ListTag().also { l -> R.LEVELS.forEach { x -> l.add(StringTag.valueOf("${x.points}|${x.title}|${x.desc}")) } })
+                h.put("levels", ListTag().also { l -> R.LEVELS.forEach { x -> l.add(StringTag.valueOf("${x.points}|${x.title}|${R.descOf(x)}")) } })
             })
             t.put("requests", ListTag().also { l ->
                 val now = SanctuaryDimension.level(player.server)?.gameTime ?: 0L
@@ -336,8 +336,10 @@ object SanctuaryGuis {
             val byId = all.associateBy { it.resourceIdentifier.toString() }
             t.put("dex", ListTag().also { l ->
                 for (id in s.dex.sortedBy { byId[it]?.nationalPokedexNumber ?: 9999 }) l.add(StringTag.valueOf(
-                    "$id|${byId[id]?.translatedName?.string ?: id.substringAfter(':')}|${byId[id]?.nationalPokedexNumber ?: 0}|${if (id in s.dexHatched) "H" else ""}${if (id in s.dexEvolved) "E" else ""}"))
+                    "$id|${byId[id]?.translatedName?.string ?: id.substringAfter(':')}|${byId[id]?.nationalPokedexNumber ?: 0}|${if (id in s.dexHatched) "H" else ""}${if (id in s.dexEvolved) "E" else ""}${if (id in s.dexPurified) "P" else ""}|" +
+                        (com.rickygamer28.sanctuary.compat.SizeMods.recordText(s, id)?.replace("|", "") ?: "")))
             })
+            if (s.dexPurified.isNotEmpty()) t.putBoolean("dexP", true)
             // Project Fusion: the fusions that have lived here
             if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) t.put("dexFusions", ListTag().also { l ->
                 for ((k, v) in s.dexFusions) {
@@ -355,6 +357,11 @@ object SanctuaryGuis {
         SanctuaryDimension.level(player.server)?.let { lvl -> t.put("visitorsBoard", com.rickygamer28.sanctuary.life.Visitors.board(lvl, s)) }
         t.putInt("dexCount", s.dex.size)
         t.putBoolean("openToVisitors", s.openToVisitors)
+        // CobbleDollars: the entry fee (the owner's choice); FTB Teams: whether the owner's team lives here
+        if (com.rickygamer28.sanctuary.compat.CobbleDollars.present && runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.maxEntryFee.get() > 0 }.getOrDefault(false))
+            t.putInt("entryFee", s.entryFee)
+        if (com.rickygamer28.sanctuary.compat.FtbBridge.teams && runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.ftbTeamMembers.get() }.getOrDefault(false))
+            t.putBoolean("ftbTeam", s.ftbTeam)
         t.putBoolean("canSettings", Settings.allowed(player))
         if (page == "settings" && Settings.allowed(player)) Settings.data(player, t)
         if (page == "resident" && pokemon != null) {
@@ -453,6 +460,11 @@ object SanctuaryGuis {
             t.putBoolean("eggsHere", com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get() && s.on("eggs"))
             t.putBoolean("guardian", s.guardian == id)
             s.residents[id]?.ribbons?.takeIf { it > 0 }?.let { t.putInt("ribbons", it) }
+            // other mods: its heart (Shadowed Hearts), a raid it was won from (Raid Dens), its size (a size mod)
+            com.rickygamer28.sanctuary.compat.ShadowedHearts.opened(pk)?.let { t.putInt("heart", it) }
+            com.rickygamer28.sanctuary.compat.RaidDens.champion(pk)?.let { t.putString("raid", it) }
+            if (com.rickygamer28.sanctuary.compat.RaidDens.recovering(pk, player.server.overworld().gameTime)) t.putBoolean("recover", true)
+            com.rickygamer28.sanctuary.compat.SizeMods.label(pk)?.let { (n, c) -> t.putString("size", n); t.putInt("sizeC", c) }
             s.residents[id]?.expeditions?.takeIf { it > 0 }?.let { t.putInt("trips", it) }
         }
         t.putInt("hpNow", pk.currentHealth)
@@ -739,6 +751,17 @@ object ScreenActions {
             "guardian" -> { SanctuaryGuis.close(player); com.rickygamer28.sanctuary.life.Guardian.list(player, s) }
             "visitors" -> {
                 if (s.owner == player.uuid) { s.openToVisitors = !s.openToVisitors; Sanctuaries.data(player.server).setDirty() }
+                SanctuaryGuis.send(player, s, "members")
+            }
+            "fee" -> {
+                if (s.owner == player.uuid && com.rickygamer28.sanctuary.compat.CobbleDollars.present) {
+                    s.entryFee = com.rickygamer28.sanctuary.compat.CobbleDollars.nextFee(s)
+                    Sanctuaries.data(player.server).setDirty()
+                }
+                SanctuaryGuis.send(player, s, "members")
+            }
+            "ftb" -> {
+                if (s.owner == player.uuid) say(player, com.rickygamer28.sanctuary.compat.FtbBridge.toggle(player.server, s), ChatFormatting.GREEN)
                 SanctuaryGuis.send(player, s, "members")
             }
             "setting" -> {

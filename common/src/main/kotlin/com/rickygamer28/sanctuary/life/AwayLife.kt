@@ -82,6 +82,7 @@ object AwayLife {
         }
         val roll = random.nextDouble()
         fun playFight() {
+            if (com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, a.pokemon) || com.rickygamer28.sanctuary.compat.ShadowedHearts.keepsApart(s, b.pokemon)) { relate(s, a, b, (2 * friendRate).roundToInt()); return }
             if (random.nextDouble() < 0.08) relate(s, a, b, (-6 * rivalRate).roundToInt()) else relate(s, a, b, (5 * friendRate).roundToInt())
         }
         when {

@@ -41,7 +41,9 @@ object PropVisits {
     fun bedSizeFor(r: LiveResident): Int = r.entity.bbWidth.let { w -> if (w <= 1.2f) 1 else if (w <= 2.4f) 2 else 3 }
 
     /** Beds have to be big enough (a Wailord doesn't fit in a small one); everything else fits. */
-    private fun fits(r: LiveResident, kind: Props.Kind) = !kind.bed || !kind.placed || kind.size >= bedSizeFor(r)
+    private fun fits(r: LiveResident, kind: Props.Kind) = (!kind.small || bedSizeFor(r) == 1) && (!kind.bed || !kind.placed || kind.size >= bedSizeFor(r)) &&
+        // (giants keep to the open: no seats, sofas or tables for them)
+        !(kind.furniture && com.rickygamer28.sanctuary.compat.SizeMods.giant(r.pokemon))
 
     // ------------------------------------------------------------------ choosing where to go
 
@@ -245,7 +247,8 @@ object PropVisits {
     fun considerFavourite(level: ServerLevel, s: Sanctuary, r: LiveResident, at: BlockPos, kind: Props.Kind) {
         val rd = s.resident(r.pokemonId)
         if (rd.favourite == at.asLong()) return
-        val loves = likes(r, kind)
+        // (furniture: homebodies love a comfy seat)
+        val loves = likes(r, kind) || kind.furniture && r.personality.homebody > 1.0
         val chance = when {
             rd.favourite == null -> if (loves) 0.6 else 0.25
             loves -> 0.06

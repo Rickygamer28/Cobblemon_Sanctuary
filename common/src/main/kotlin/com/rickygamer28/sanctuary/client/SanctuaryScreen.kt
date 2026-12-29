@@ -915,7 +915,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (dexFusionView) { dexFusions(g, x, y, w, h, mx, my, fusions, bw); return }
         val list = data.getList("dex", Tag.TAG_STRING.toInt())
         text(g, "Sanctuary Dex: ${list.size} of ${data.getInt("dexTotal")} kinds", x + bw + 10, y + 3, TEXT, true)
-        text(g, "Every kind of Pokémon that has lived here.  H = born here,  E = evolved here.", x, y + 20, SUB)
+        text(g, if (data.getBoolean("dexP")) "Every kind that has lived here.  H born here · E evolved · P purified" else "Every kind of Pokémon that has lived here.  H = born here,  E = evolved here.", x, y + 20, SUB)
         val gy = y + 34
         val gh = h - 34
         val cell = 34
@@ -937,7 +937,9 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             if (hover) tooltip = listOfNotNull(
                 Component.literal("#${parts.getOrElse(2) { "?" }} ${parts.getOrElse(1) { "" }}"),
                 if ('H' in flags) Component.literal("Born in the sanctuary").withStyle(net.minecraft.ChatFormatting.GOLD) else null,
-                if ('E' in flags) Component.literal("Evolved in the sanctuary").withStyle(net.minecraft.ChatFormatting.AQUA) else null)
+                if ('E' in flags) Component.literal("Evolved in the sanctuary").withStyle(net.minecraft.ChatFormatting.AQUA) else null,
+                if ('P' in flags) Component.literal("Purified in the sanctuary").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE) else null,
+                parts.getOrElse(4) { "" }.takeIf { it.isNotEmpty() }?.let { Component.literal(it).withStyle(net.minecraft.ChatFormatting.GRAY) })
         }
         g.disableScissor()
         if (list.size == 0) text(g, "Nobody yet: residents are noted here a minute after they move in.", x, gy + 4, DIM)
@@ -1443,13 +1445,30 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val home = d.getString("h")
         row("Home", zoneName(home), opaque(color(home)))
         row("Trainer", d.getString("tr"))
-        row("Status", if (d.getBoolean("kept")) "Kept in the PC (hidden from the valley)" else if (d.getBoolean("o")) "Out in the valley" else "Resting somewhere", if (d.getBoolean("o")) GOOD else DIM)
+        val back = if (d.getBoolean("recover")) " · recovering from a raid" else ""
+        row("Status", (if (d.getBoolean("kept")) "Kept in the PC (hidden from the valley)" else if (d.getBoolean("o")) "Out in the valley" else "Resting somewhere") + back, if (d.getBoolean("o")) GOOD else DIM)
+        if (back.isNotEmpty() && over(mx, my, x, ly - 12, w, 12)) tooltip = listOf(Component.literal("Back from a raid"),
+            Component.literal("For a day it's healed in the valley, and grows fonder of its trainer faster.").withStyle(net.minecraft.ChatFormatting.GRAY))
         val pers = d.getString("pers")
         row("Nature", Component.translatable(d.getString("nature")).string + if (pers.isNotEmpty()) " · $pers" else "")
         if (pers.isNotEmpty() && over(mx, my, x, ly - 12, w, 12)) tooltip = listOf(Component.literal(pers), Component.literal(d.getString("persB")).withStyle(net.minecraft.ChatFormatting.GRAY))
         row("Ability", Component.translatable("cobblemon.ability.${d.getString("ability")}").string)
+        if (d.contains("size")) row("Size", d.getString("size"), d.getInt("sizeC"))
+        // Shadowed Hearts: how far its heart has opened
+        if (d.contains("heart")) {
+            val o = d.getInt("heart")
+            text(g, "Heart", x, ly, SUB)
+            val open = o >= 100
+            val label = if (open) "Open: purify it" else "$o% open"
+            val lw = font.width(label)
+            bar(g, x + 70, ly + 1, w - 78 - lw, 6, o / 100.0, if (open) GOOD else 0xFF9B6BE0.toInt())
+            text(g, label, x + w - lw, ly, if (open) GOOD else 0xFFC9A8F5.toInt())
+            if (over(mx, my, x, ly - 1, w, 12)) tooltip = listOf(Component.literal("A Shadow Pokémon: its heart is closed"),
+                Component.literal(if (open) "Its heart is open: purify it at a Relic Stone (there's one in the Relic Shrine)." else "It opens slowly living here, faster when you pet, feed and play with it, and near the Relic Shrine.").withStyle(net.minecraft.ChatFormatting.GRAY))
+            ly += 12
+        }
         row("Favourite", if (d.contains("fav")) d.getString("fav") else "hasn't picked a spot yet", if (d.contains("fav")) 0xFFE8C46A.toInt() else DIM)
-        if (d.contains("title")) row("Title", d.getString("title"), GOLD)
+        if (d.contains("title") || d.contains("raid")) row("Title", listOfNotNull(d.getString("title").takeIf { it.isNotEmpty() }, d.getString("raid").takeIf { it.isNotEmpty() }).joinToString("  ·  "), GOLD)
         if (d.contains("trips")) d.getInt("trips").let { n -> row("Expeditions", "$n trip${if (n == 1) "" else "s"}" + if (n >= 5) "  ·  ★ Explorer" else "  (Explorer at 5)", if (n >= 5) GOLD else 0xFF7CC8F0.toInt()) }
         if (d.contains("ribbons")) row("Ribbons", "★".repeat(d.getInt("ribbons").coerceAtMost(10)) + "  (${d.getInt("ribbons")} contest${if (d.getInt("ribbons") == 1) "" else "s"} won)", GOLD)
         if (d.contains("req")) {
@@ -2267,10 +2286,39 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 if (owner) hit(gx, ly - 2, pw, 12) { send("guest", o.getString("k"), page = "members") }
                 gx += pw + 3
             }
+            // CobbleDollars: what visitors pay to come in (the owner clicks through the amounts)
+            if (data.contains("entryFee")) {
+                val fee = data.getInt("entryFee")
+                val label = if (fee > 0) "Entry fee: ${"%,d".format(fee)}" else "Entry fee: free"
+                val fw = font.width(label) + 10
+                val fx = x + w - fw
+                if (fx > gx + 4) {
+                    val hover = over(mx, my, fx, ly - 2, fw, 12)
+                    box(g, fx, ly - 2, fw, 12, if (fee > 0) mix(GOLD, 0x182029, if (hover && owner) 0.45f else 0.62f) else if (hover && owner) CARD_HOVER else CARD)
+                    g.drawString(font, label, fx + 5, ly, if (fee > 0) TEXT else SUB, false)
+                    if (hover) tooltip = listOf(Component.literal(if (fee > 0) "Visitors pay ${"%,d".format(fee)} CobbleDollars to come in" else "Visitors come in for free"),
+                        Component.literal("It goes to the owner (when they're next online, if they're away).").withStyle(net.minecraft.ChatFormatting.GRAY),
+                        Component.literal(if (owner) "Click for the next amount" else "The owner's choice").withStyle(net.minecraft.ChatFormatting.DARK_GRAY))
+                    if (owner) hit(fx, ly - 2, fw, 12) { send("fee", page = "members") }
+                }
+            }
             ly += 18
         }
         if (owner) {
             text(g, "Invite someone who's online", x, ly, SUB)
+            // FTB Teams: the owner's team lives here too
+            if (data.contains("ftbTeam")) {
+                val on = data.getBoolean("ftbTeam")
+                val label = if (on) "FTB team lives here: On" else "FTB team lives here: Off"
+                val tw = font.width(label) + 10
+                val tx = x + w - tw
+                val hover = over(mx, my, tx, ly - 2, tw, 12)
+                box(g, tx, ly - 2, tw, 12, if (on) mix(GOOD, 0x182029, if (hover) 0.45f else 0.6f) else if (hover) CARD_HOVER else CARD)
+                g.drawString(font, label, tx + 5, ly, if (on) TEXT else SUB, false)
+                if (hover) tooltip = listOf(Component.literal("Your FTB team lives in your sanctuary"),
+                    Component.literal("Team members join (and leave when they leave the team). Those you invite yourself stay.").withStyle(net.minecraft.ChatFormatting.GRAY))
+                hit(tx, ly - 2, tw, 12) { send("ftb", page = "members") }
+            }
             ly += 13
             val online = data.getList("online", Tag.TAG_STRING.toInt())
             if (online.isEmpty()) text(g, "Nobody else is online right now.", x, ly + 4, DIM)

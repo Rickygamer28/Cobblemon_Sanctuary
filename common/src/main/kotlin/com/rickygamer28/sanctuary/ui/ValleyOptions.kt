@@ -30,6 +30,12 @@ object ValleyOptions {
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(
         Option("fusioneggs", "Fusion eggs", "Some eggs hatch as a fusion of both parents (off until you turn it on)",
             { on(C.eggsEnabled) && runCatching { C.fusionEggChance.get() > 0.0 }.getOrDefault(false) }),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ShadowedHearts.present) listOf(
+        Option("shadows", "Shadow hearts", "Shadow residents' hearts open slowly here, they keep to themselves, and the Relic Shrine goes up in the town", { on(C.shadowHearts) }),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.RaidDens.present) listOf(
+        Option("raids", "Raid crystals", "Now and then a raid crystal of a habitat's type comes up in it, for a day", { on(C.raidCrystals) }),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.CobbleDollars.present) listOf(
+        Option("merchant", "Town merchant", "A Cobble Merchant keeps a stall in the town", { on(C.townMerchant) }),
     ) else emptyList()) }
 
     /** A sky show, and the habitat it happens in (null: anywhere / the town). */
@@ -46,7 +52,8 @@ object ValleyOptions {
         Show("wisps", "Wisps", "ghost"), Show("fog", "Fog", "ghost"),
         Show("petals", "Petal storms", "fairy"), Show("moonbloom", "Moon blooms", "fairy"),
         Show("lanterns", "Lanterns", null), Show("fireworks", "Fireworks", null),
-    ) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(Show("helix", "Helix Night", null)) else emptyList())
+    ) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(Show("helix", "Helix Night", null)) else emptyList()) +
+        (if (com.rickygamer28.sanctuary.compat.RaidDens.present) listOf(Show("raidnight", "Raid Nights", null)) else emptyList())
 
     /** May the show [key] happen in this valley (its owner hasn't turned it, or all shows, off)? */
     fun showOn(s: Sanctuary, key: String) = s.on("shows") && s.on("show:$key")
