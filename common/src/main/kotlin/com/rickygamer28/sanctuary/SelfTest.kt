@@ -407,6 +407,49 @@ object SelfTest {
         log("healed: ${s.tempBlocks.size} still changed (want 0), ${s.meteorites.size} meteorites and ${s.finds.size} finds left, $wrong of ${sample.size} sampled blocks not back as they were, ${fx()} effects left")
     }
 
+    /** Cobblemon Project Fusion: fusions as residents (types, home, name), evolving either half, Megas, eggs. */
+    private fun fusionChecks(level: ServerLevel, s: Sanctuary) {
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        fun mon(name: String, lv: Int) = com.cobblemon.mod.common.api.pokemon.PokemonProperties.parse("species=$name level=$lv").create()
+        fun fused(body: String, head: String, lv: Int) = pf.fuse(mon(body, lv), mon(head, lv))
+        fun info(pk: com.cobblemon.mod.common.pokemon.Pokemon) = runCatching {
+            val head = pf.head(pk)
+            "${pk.getDisplayName(false).string} (species ${pk.species.name}, form ${pk.form.name}, form types ${pk.form.types.map { it.name }}, " +
+                "fusion ${pf.isFusion(pk)}, head ${head?.species?.name}, sanctuary types ${com.rickygamer28.sanctuary.world.TypeLogic.finalTypes(pk)} -> " +
+                "${com.rickygamer28.sanctuary.world.TypeLogic.homeZone(pk, null, ZoneLayout.HABITATS)})"
+        }.getOrElse { "FAILED ($it)" }
+        val a = fused("charmander", "pidgey", 40)
+        if (a == null) { log("fusion: couldn't fuse (${pf.present})"); return }
+        log("fusion: Charmander body + Pidgey head: ${info(a)}")
+        log("  its evolutions: Cobblemon's list ${runCatching { a.evolutions.map { "${it.id}->${it.result.species}" } }.getOrElse { "FAILED $it" }}; Project Fusion's ${pf.evolutionNames(a)}")
+        // evolving the head both ways: as the sanctuary did before (Cobblemon's forceEvolve), and through Project Fusion
+        for (way in listOf("forceEvolve", "Project Fusion")) runCatching {
+            val f = fused("charmander", "pidgey", 40)!!
+            val headEvo = f.evolutions.firstOrNull { it.result.species?.lowercase()?.contains("pidgeotto") == true }
+            val bodyEvo = f.evolutions.firstOrNull { it.result.species?.lowercase()?.contains("charmeleon") == true }
+            for ((what, evo) in listOf("head" to headEvo, "body" to bodyEvo)) {
+                if (evo == null) { log("  $way, $what: no such evolution in the list"); continue }
+                val g = fused("charmander", "pidgey", 40)!!
+                val e = g.evolutions.first { it.id == evo.id && it.result.species == evo.result.species }
+                val r = if (way == "forceEvolve") { e.forceEvolve(g); "done" } else pf.evolve(g, e)
+                log("  $way, $what evolution: $r -> ${info(g)}")
+            }
+        }.onFailure { log("  $way: FAILED ($it)") }
+        // a Mega with a fusion body (Charizard), and back
+        runCatching {
+            val m = fused("charizard", "pidgeot", 50)!!
+            log("  mega: ${info(m)}; change here ${com.rickygamer28.sanctuary.life.MegaCompat.changeFor(level.server, m)}; " +
+                "taken and put back: ${com.rickygamer28.sanctuary.life.MegaCompat.selfTest(m)}; after: ${info(m)}")
+        }.onFailure { log("  mega: FAILED ($it)") }
+        // eggs: a fusion mother, and a fusion father
+        for ((mom, dad) in listOf(a to mon("charmander", 40), mon("charmander", 40) to a)) runCatching {
+            val form = com.rickygamer28.sanctuary.life.Families.babyForm(mom)
+            val baby = com.rickygamer28.sanctuary.life.Families.makeBaby(mom, dad, level)
+            log("  egg (${if (pf.isFusion(mom)) "fusion mother" else "fusion father"}): baby form ${runCatching { form.species.name + "-" + form.name }.getOrElse { "FAILED $it" }}, " +
+                "baby ${info(baby)}, aspects ${baby.aspects}, fusion data left ${baby.persistentData.allKeys.filter { "fusion" in it }}")
+        }.onFailure { log("  egg: FAILED ($it)") }
+    }
+
     /** Gravelmon (and Gravel's Extended Battles): its Pokémon, its types and where they live, its forms and Megas. */
     private fun gravelChecks(level: ServerLevel) {
         val all = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.species
@@ -455,6 +498,8 @@ object SelfTest {
         log("== compatibility")
         val ids = listOf("jade", "wthit", "pastureloot", "cobbreeding", "fightorflight", "accessories", "curios", "rctmod", "cobblemon_expeditions")
         log("mods: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
+        if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) runCatching { fusionChecks(level, s) }
+            .onFailure { log("fusion: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] fusion", it) }
         if (Platform.current.isModLoaded("gravelmon")) runCatching { gravelChecks(level) }
             .onFailure { log("gravelmon: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] gravelmon", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)

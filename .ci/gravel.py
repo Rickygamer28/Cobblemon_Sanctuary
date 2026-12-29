@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download the newest Gravelmon (any release channel) for a loader, with everything it requires, into a mods folder.
 
-usage: gravel.py <loader> <mods dir> <report dir>
+usage: gravel.py <loader> <mods dir> <report dir> [Modrinth projects, Gravelmon's by default]
 Cobblemon, the Kotlin language mod and Fabric API are already there, so they're skipped.
 Writes <report dir>/<loader>-versions.txt, and a look inside Gravelmon's and Gravel's Extended Battles' jars.
 """
@@ -48,7 +48,7 @@ def fetch(project, why):
             fetch(d["project_id"], slug)
 
 
-for p in ["gravelmon", "gravels-extended-battles", "cobblemon-mega-showdown"]:
+for p in (sys.argv[4:] or ["gravelmon", "gravels-extended-battles", "cobblemon-mega-showdown"]):
     try:
         fetch(p, "the test")
     except Exception as e:
