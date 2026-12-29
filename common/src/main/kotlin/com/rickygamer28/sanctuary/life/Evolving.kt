@@ -293,6 +293,7 @@ object Evolving {
         }
         if (!ok) return false
         if (fusion) {
+            if (fusionWait.size > 500) fusionWait.values.removeIf { it < level.gameTime }
             fusionWait[pk.uuid] = level.gameTime + 20L * 120
             // its body's species or its head changed (a head's evolution keeps the body's species)
             if (pk.species.name == beforeSpecies && pf.head(pk)?.species?.name == beforeHead) return false

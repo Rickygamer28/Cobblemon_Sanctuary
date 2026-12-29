@@ -72,7 +72,7 @@ object Visitors {
             val e = out[v.id]
             if (e != null && (e.isRemoved || e.pokemon.isPlayerOwned())) {
                 out.remove(v.id)
-                if (e.pokemon.isPlayerOwned()) { s.visitors.remove(v); s.logEvent("The visiting ${e.pokemon.species.translatedName.string} was caught."); continue }
+                if (e.pokemon.isPlayerOwned()) { s.visitors.remove(v); s.logEvent("The visiting ${e.pokemon.getDisplayName(false).string} was caught."); continue }
             }
             if (now - v.arrived > stayOf(v)) {
                 s.visitors.remove(v)
@@ -120,7 +120,7 @@ object Visitors {
                 if (bed) {
                     v.need = ""; v.trust = (v.trust + 40).coerceAtMost(100)
                     level.sendParticles(ParticleTypes.HEART, e.x, e.y + e.bbHeight, e.z, 5, 0.3, 0.2, 0.3, 0.0)
-                    for (p in players) if (p.distanceToSqr(e) < 48.0 * 48.0) p.displayClientMessage(Component.literal("The visiting ${e.pokemon.species.translatedName.string} found a bed and had a good rest. Trust: ${v.trust}/$TRUST_TO_STAY").withStyle(ChatFormatting.GREEN), true)
+                    for (p in players) if (p.distanceToSqr(e) < 48.0 * 48.0) p.displayClientMessage(Component.literal("The visiting ${e.pokemon.getDisplayName(false).string} found a bed and had a good rest. Trust: ${v.trust}/$TRUST_TO_STAY").withStyle(ChatFormatting.GREEN), true)
                 }
             } else if (v.need == "hungry" && level.random.nextInt(4) == 0) level.sendParticles(ParticleTypes.SMOKE, e.x, e.y + e.bbHeight + 0.2, e.z, 1, 0.1, 0.0, 0.1, 0.0)
             val company = rt.live.values.count { it.entity.distanceToSqr(e) < 100.0 }
@@ -133,7 +133,7 @@ object Visitors {
         for (v in s.visitors) {
             val pk = pokemonOf(level, v) ?: continue
             l.add(CompoundTag().also { c ->
-                c.putString("name", pk.species.translatedName.string + if (pk.shiny) " ✦" else "")
+                c.putString("name", pk.getDisplayName(false).string + if (pk.shiny) " ✦" else "")
                 c.putString("sp", pk.species.resourceIdentifier.toString())
                 c.put("as", net.minecraft.nbt.ListTag().also { a -> pk.aspects.forEach { x -> a.add(net.minecraft.nbt.StringTag.valueOf(x)) } })
                 c.putString("zone", v.zone)
@@ -144,7 +144,7 @@ object Visitors {
         }
     }
 
-    private fun name(level: ServerLevel, v: Visitor) = pokemonOf(level, v)?.species?.translatedName?.string ?: "Pokémon"
+    private fun name(level: ServerLevel, v: Visitor) = pokemonOf(level, v)?.getDisplayName(false)?.string ?: "Pokémon"
 
     /** Picks who comes: a Pokémon that suits an awake habitat, about as strong as the residents. */
     /** A visitor arrives right now in [zone] (the desert's mirage). */
@@ -255,7 +255,7 @@ object Visitors {
         val s = Sanctuaries.at(level, e.blockPosition()) ?: return false
         val v = s.visitors.firstOrNull { out[it.id] === e } ?: return false
         if (!s.isMember(player.uuid)) return true
-        val n = e.pokemon.species.translatedName.string
+        val n = e.pokemon.getDisplayName(false).string
         val now = level.gameTime
         when {
             !journal && hand.`is`(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon", "berries"))) -> {
