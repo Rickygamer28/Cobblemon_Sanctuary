@@ -256,7 +256,7 @@ class Sanctuary(
     val ownerOff: MutableSet<String> = linkedSetOf()
 
     /** Is [key] on in this valley (as far as its owner is concerned)? */
-    fun on(key: String) = key !in ownerOff
+    fun on(key: String) = if (key in DEFAULT_OFF) "+$key" in ownerOff else key !in ownerOff
 
     /**
      * Members the owner trusts with the valley's everyday care: its looks, repairs, the crowd, the basket and the
@@ -295,6 +295,8 @@ class Sanctuary(
     val dex: MutableSet<String> = linkedSetOf()
     val dexHatched: MutableSet<String> = linkedSetOf()
     val dexEvolved: MutableSet<String> = linkedSetOf()
+    /** Project Fusion: each fusion that has lived here, "body species|soul species" -> its name and look ("name|aspects"). */
+    val dexFusions: MutableMap<String, String> = linkedMapOf()
     /** Other players may visit (without living here). */
     var openToVisitors: Boolean = false
     /** Residents away on an expedition (Cobblemon Expeditions): Pokémon → the trip. */
@@ -447,6 +449,7 @@ class Sanctuary(
         t.put("Dex", ListTag().also { l -> dex.forEach { l.add(StringTag.valueOf(it)) } })
         t.put("DexHatched", ListTag().also { l -> dexHatched.forEach { l.add(StringTag.valueOf(it)) } })
         t.put("DexEvolved", ListTag().also { l -> dexEvolved.forEach { l.add(StringTag.valueOf(it)) } })
+        if (dexFusions.isNotEmpty()) t.put("DexFusions", CompoundTag().also { c -> dexFusions.forEach { (k, v) -> c.putString(k, v) } })
         t.putBoolean("OpenToVisitors", openToVisitors)
         t.putLongArray("DigPos", digs.keys.toLongArray())
         t.putLongArray("CrystalPos", crystals.keys.toLongArray())
@@ -559,6 +562,9 @@ class Sanctuary(
     }
 
     companion object {
+        /** Valley options that start off: the owner turns them on (kept in ownerOff as "+key"). */
+        val DEFAULT_OFF = setOf("fusioneggs")
+
         /** Bump to make existing sanctuaries rebuild their biomes after a generator change. */
         const val DATA_VERSION = 21
 
@@ -602,6 +608,7 @@ class Sanctuary(
             t.getList("Dex", Tag.TAG_STRING.toInt()).forEach { s.dex += it.asString }
             t.getList("DexHatched", Tag.TAG_STRING.toInt()).forEach { s.dexHatched += it.asString }
             t.getList("DexEvolved", Tag.TAG_STRING.toInt()).forEach { s.dexEvolved += it.asString }
+            t.getCompound("DexFusions").let { c -> c.allKeys.forEach { k -> s.dexFusions[k] = c.getString(k) } }
             s.openToVisitors = t.getBoolean("OpenToVisitors")
             t.getLongArray("CrystalPos").forEach { s.crystals[it] = 0L }
             t.getList("TempBlocks", Tag.TAG_COMPOUND.toInt()).forEach { e -> val c = e as CompoundTag; runCatching {

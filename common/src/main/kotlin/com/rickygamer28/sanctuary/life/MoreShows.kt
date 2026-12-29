@@ -46,7 +46,8 @@ import kotlin.math.sqrt
  *  - dragon's den: the Dragon types flying circles over the crags, breathing fire; a dragon's hoard glowing at night;
  *  - haunted tower: a parade of will-o'-wisps spiralling up the tower; a spectral fog with shapes drifting in it;
  *  - flower garden: a petal storm swirling up over it; the moonlit bloom on full-moon nights (pick a glowing flower);
- *  - town: fireworks over the plaza (when the Valley Heart grows), and paper lanterns floating up into the night.
+ *  - town: fireworks over the plaza (when the Valley Heart grows), and paper lanterns floating up into the night;
+ *    with Project Fusion, Helix Night (the fusions gather under a great turning helix of light).
  */
 object MoreShows {
     private fun types(r: LiveResident) = runCatching { TypeLogic.currentTypes(r.pokemon) }.getOrDefault(emptyList())
@@ -600,6 +601,32 @@ object MoreShows {
         return null
     }
 
+    /**
+     * Project Fusion: Helix Night. The valley's fusions gather in the town, each in a little helix of light, under a
+     * great double helix turning slowly over the plaza. On its own it needs two fusions out; [forced] (the command) doesn't.
+     */
+    fun helixNight(level: ServerLevel, s: Sanctuary, forced: Boolean = false): String? {
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        if (!pf.present) return "Project Fusion isn't installed."
+        if (on(s, "helix")) return "Helix Night is already on."
+        val now = time(level)
+        val rt = Residents.runtimeOrNull(s.id)
+        val fusions = rt?.live?.values?.filter { free(it, now) && !it.entity.isRemoved && pf.isFusion(it.pokemon) }?.shuffled()?.take(16) ?: emptyList()
+        if (fusions.size < 2 && !forced) return "Helix Night needs two fusions out in the valley."
+        val c = hubAt(s)
+        val y = if (level.hasChunk(c.x.toInt() shr 4, c.z.toInt() shr 4)) level.getHeight(Heightmap.Types.MOTION_BLOCKING, c.x.toInt(), c.z.toInt()).toDouble() else c.y
+        val end = now + 20L * 150
+        val msg = tag("helix") {
+            putDouble("x", c.x); putDouble("y", y); putDouble("z", c.z); putLong("start", now); putLong("end", end); putLong("seed", level.random.nextLong())
+            putIntArray("ids", fusions.map { it.entity.id }.toIntArray())
+        }
+        begin(Show("helix", s.id, now, end, msg))
+        announce(level, c, 260.0, "🧬 Helix Night: the valley's fusions are gathering under a glowing helix in the town!", ChatFormatting.LIGHT_PURPLE)
+        s.logEvent(if (fusions.isEmpty()) "A glowing helix turned over the town." else "${fusions.size} fusions gathered under the glowing helix in the town.")
+        if (fusions.isNotEmpty()) Migrations.gather(level, s, fusions, ZoneLayout.HUB, now, 20L * 150)
+        return null
+    }
+
     /** The Valley Heart grew: fireworks over the plaza. */
     fun heartGrew(level: ServerLevel, s: Sanctuary) { if (com.rickygamer28.sanctuary.ui.ValleyOptions.showOn(s, "fireworks")) runCatching { fireworks(level, s) } }
 
@@ -725,5 +752,7 @@ object MoreShows {
         once("petals", 5000, 10000, 5, "fairy") { petals(level, s) }
         if (level.moonPhase == 0) once("moonbloom", 14000, 20000, 2, "fairy") { moonBloom(level, s) }
         once("lanterns", 13500, 17000, 7, ZoneLayout.HUB) { lanterns(level, s) }
+        if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present)
+            once("helix", 14500, 20500, 5, ZoneLayout.HUB) { if (!on(s, "lanterns")) helixNight(level, s) }
     }
 }

@@ -148,7 +148,8 @@ object Families {
 
     private fun layEgg(level: ServerLevel, s: Sanctuary, a: Mate, b: Mate) {
         val (mom, dad) = mother(a, b)
-        val baby = makeBaby(mom.pokemon, dad.pokemon, level)
+        val fused = if (fusionEgg(level, s)) fusionBaby(mom.pokemon, dad.pokemon, level) else null
+        val baby = fused ?: makeBaby(mom.pokemon, dad.pokemon, level)
         val momEntity = mom.entity?.takeIf { !it.isRemoved }
         val zone = mom.home ?: momEntity?.let { ZoneLayout.locate(s, it.blockX, it.blockZ)?.zone } ?: ZoneLayout.HUB
         // out in the valley: the nest goes right there; otherwise it's made the next time someone is around
@@ -163,12 +164,33 @@ object Families {
             Effects.play(momEntity, Effects.CRY)
             level.playSound(null, momEntity.blockPosition(), SoundEvents.CHICKEN_EGG, SoundSource.NEUTRAL, 1f, 0.8f)
         }
-        s.logEvent("${mom.name} and ${dad.name} had an egg in the ${Residents.zoneName(zone)}!")
+        val kind = if (fused != null) "a fusion egg" else "an egg"
+        s.logEvent("${mom.name} and ${dad.name} had $kind in the ${Residents.zoneName(zone)}!")
         Sanctuaries.data(level).setDirty()
         level.server.playerList.getPlayer(egg.owner)?.let {
-            it.sendSystemMessage(Component.literal("🥚 ${mom.name} and ${dad.name} had an egg! Open the Nest in your Journal.").withStyle(ChatFormatting.LIGHT_PURPLE))
+            it.sendSystemMessage(Component.literal("🥚 ${mom.name} and ${dad.name} had $kind! Open the Nest in your Journal.").withStyle(ChatFormatting.LIGHT_PURPLE))
         }
     }
+
+    /** Project Fusion: does this egg hatch as a fusion (the owner turned Fusion eggs on, and the server allows them)? */
+    private fun fusionEgg(level: ServerLevel, s: Sanctuary): Boolean {
+        if (!com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present || !s.on("fusioneggs")) return false
+        val chance = runCatching { SanctuaryConfig.fusionEggChance.get() }.getOrDefault(0.0)
+        return chance > 0.0 && level.random.nextDouble() < chance
+    }
+
+    /**
+     * A fusion of both parents' lines: the mother's as the body, the father's as the soul (null: they can't be fused,
+     * a Ditto father or the same line, say; the egg is then an ordinary one).
+     */
+    fun fusionBaby(mother: Pokemon, father: Pokemon, level: ServerLevel): Pokemon? = runCatching {
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        if (father.species.name.equals("ditto", true) || mother.species.name.equals("ditto", true)) return@runCatching null
+        val body = makeBaby(mother, father, level)
+        val soul = makeBaby(father, mother, level)
+        if (body.species == soul.species) return@runCatching null
+        pf.fuse(body, soul)?.also { runCatching { it.setFriendship(120, true) } }
+    }.getOrNull()
 
     /** Eggs laid while nobody was around get their nest once their biome is loaded. */
     private fun placeMissingNests(level: ServerLevel, s: Sanctuary) {

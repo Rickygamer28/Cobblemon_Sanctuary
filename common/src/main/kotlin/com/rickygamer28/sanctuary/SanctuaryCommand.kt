@@ -110,6 +110,7 @@ object SanctuaryCommand {
                         .then(Commands.literal("moonbloom").executes { ctx -> event(ctx, "moonbloom") })
                         .then(Commands.literal("fireworks").executes { ctx -> event(ctx, "fireworks") })
                         .then(Commands.literal("lanterns").executes { ctx -> event(ctx, "lanterns") })
+                        .then(Commands.literal("helix").executes { ctx -> event(ctx, "helix") })
                         .then(Commands.literal("stop").executes { ctx -> event(ctx, "stop") })
                         .then(Commands.literal("heal").executes { ctx -> event(ctx, "heal") }),
                 )
@@ -157,6 +158,7 @@ object SanctuaryCommand {
             "moonbloom" -> M.moonBloom(level, s)
             "fireworks" -> M.fireworks(level, s)
             "lanterns" -> M.lanterns(level, s)
+            "helix" -> M.helixNight(level, s, forced = true)
             "stop" -> { N.stop(s); S.stop(s); null }
             "heal" -> { S.healNow(s); null }
             else -> "Unknown event."
@@ -183,6 +185,7 @@ object SanctuaryCommand {
             "moonbloom" -> "The flower garden is blooming in the moonlight."
             "fireworks" -> "Fireworks over the town!"
             "lanterns" -> "Paper lanterns are rising from the town."
+            "helix" -> "Helix Night: a glowing helix over the town, and the fusions gather under it."
             "stop" -> "Stopped the events going on (what they changed heals on time; /sanctuary event heal for now)."
             else -> "What the events changed is healing now."
         }

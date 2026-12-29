@@ -27,6 +27,9 @@ object ValleyOptions {
         Option("shows", "World events", "Eruptions, auroras, meteor showers and the other events", { true }),
     ) + (if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) listOf(
         Option("trainers", "Trainers", "Trainers visit the town", { on(C.trainerVisits) }),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(
+        Option("fusioneggs", "Fusion eggs", "Some eggs hatch as a fusion of both parents (off until you turn it on)",
+            { on(C.eggsEnabled) && runCatching { C.fusionEggChance.get() > 0.0 }.getOrDefault(false) }),
     ) else emptyList()) }
 
     /** A sky show, and the habitat it happens in (null: anywhere / the town). */
@@ -43,7 +46,7 @@ object ValleyOptions {
         Show("wisps", "Wisps", "ghost"), Show("fog", "Fog", "ghost"),
         Show("petals", "Petal storms", "fairy"), Show("moonbloom", "Moon blooms", "fairy"),
         Show("lanterns", "Lanterns", null), Show("fireworks", "Fireworks", null),
-    )
+    ) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(Show("helix", "Helix Night", null)) else emptyList())
 
     /** May the show [key] happen in this valley (its owner hasn't turned it, or all shows, off)? */
     fun showOn(s: Sanctuary, key: String) = s.on("shows") && s.on("show:$key")
@@ -90,6 +93,8 @@ object ValleyOptions {
     fun toggle(s: Sanctuary, key: String): String? {
         val o = ALL.firstOrNull { it.key == key } ?: return null
         if (!o.server()) return "${o.label} is turned off on this server."
+        if (key in Sanctuary.DEFAULT_OFF)
+            return if (s.ownerOff.remove("+$key")) "${o.label}: off in this valley." else { s.ownerOff += "+$key"; "${o.label}: on in this valley." }
         return if (s.ownerOff.remove(key)) "${o.label}: on in this valley." else { s.ownerOff += key; "${o.label}: off in this valley." }
     }
 }

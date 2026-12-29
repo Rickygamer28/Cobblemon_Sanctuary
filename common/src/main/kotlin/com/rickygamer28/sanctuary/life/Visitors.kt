@@ -177,11 +177,30 @@ object Visitors {
         val level0 = (levels[levels.size / 2] + r.nextInt(11) - 5).coerceIn(1, 100)
         val pk = runCatching { sp.create(level0) }.getOrNull() ?: return null
         if (rollShiny(level, s, pk, if (lv >= Requests.GOLDEN_LEVEL) 64f else 512f)) pk.shiny = true
-        val zone = sp.types.mapNotNull { ZoneLayout.habitatOf(it.name.lowercase()) }.firstOrNull { it in awake } ?: return null
-        val tag = runCatching { pk.saveToNBT(level.registryAccess(), CompoundTag()) }.getOrNull() ?: return null
+        var zone = sp.types.mapNotNull { ZoneLayout.habitatOf(it.name.lowercase()) }.firstOrNull { it in awake } ?: return null
+        // Project Fusion: now and then a wild fusion comes (another of the pool as its soul), to a habitat of its fused types
+        val visitor = fusedVisitor(level, pk, pool, awake)?.also { (f, z) -> zone = z; f.shiny = pk.shiny }?.first ?: pk
+        val tag = runCatching { visitor.saveToNBT(level.registryAccess(), CompoundTag()) }.getOrNull() ?: return null
         // some arrive hungry (a berry wins them over faster) or tired (a bed in their habitat helps)
         val need = when (r.nextInt(10)) { 0, 1, 2, 3 -> "hungry"; 4, 5 -> "tired"; else -> "" }
         return Visitor(UUID.randomUUID(), tag, zone, now, need = need, shiny = pk.shiny)
+    }
+
+    /** A wild fusion made of [body] and another of [pool], and the awake habitat it goes to (null: not this time). */
+    private fun fusedVisitor(level: ServerLevel, body: Pokemon, pool: List<com.cobblemon.mod.common.pokemon.Species>, awake: Set<String>): Pair<Pokemon, String>? {
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        if (!pf.present || !pf.wildFusionsOn(level.server)) return null
+        val chance = runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.fusionVisitorChance.get() }.getOrDefault(0.0)
+        if (chance <= 0.0 || level.random.nextDouble() >= chance) return null
+        return runCatching {
+            val others = pool.filter { it != body.species }
+            if (others.isEmpty()) return@runCatching null
+            val head = others[level.random.nextInt(others.size)].create(body.level)
+            val fused = pf.fuse(body, head) ?: return@runCatching null
+            val zone = com.rickygamer28.sanctuary.world.TypeLogic.zoneTypes(fused).firstOrNull { it in awake }
+                ?: fused.form.types.mapNotNull { ZoneLayout.habitatOf(it.name.lowercase()) }.firstOrNull { it in awake } ?: return@runCatching null
+            fused to zone
+        }.getOrNull()
     }
 
     /** Trust [player] earns: half as much again with the Sanctuary Charm. */

@@ -71,6 +71,8 @@ object Gathering {
                 } else null
                 if (ruled != null) found += ruled else own?.let { found += it }
             }
+            // a fusion (Project Fusion) now and then brings Nucleotides, rarely a DNA Helix
+            fusionFind(pk, random)?.let { found += it }
             // something from its biome
             if (home in LUSH && random.nextDouble() < 0.3) {
                 if (random.nextDouble() < 0.7) { if ("berries" !in s.basketOff) randomFromTag(BERRIES, level)?.let { found += it } }
@@ -84,6 +86,19 @@ object Gathering {
             }
         }
         Sanctuaries.data(level).setDirty()
+    }
+
+    private val NUCLEOTIDE = ResourceLocation.fromNamespaceAndPath("cobblemon_project_fusion", "nucleotide")
+    private val DNA_HELIX = ResourceLocation.fromNamespaceAndPath("cobblemon_project_fusion", "dna_helix")
+
+    /** What a fusion might bring: Nucleotides (a third of the time), now and then a DNA Helix instead. */
+    internal fun fusionFind(pk: com.cobblemon.mod.common.pokemon.Pokemon, random: net.minecraft.util.RandomSource): ItemStack? {
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        if (!pf.present || !runCatching { SanctuaryConfig.fusionBasketFinds.get() }.getOrDefault(false) || !pf.isFusion(pk)) return null
+        if (random.nextDouble() >= 0.33) return null
+        val id = if (random.nextInt(12) == 0) DNA_HELIX else NUCLEOTIDE
+        val item = BuiltInRegistries.ITEM.getOptional(id).orElse(null) ?: return null
+        return ItemStack(item, if (id == NUCLEOTIDE) 1 + random.nextInt(2) else 1)
     }
 
     /** What a grateful resident might bring, by its type. */

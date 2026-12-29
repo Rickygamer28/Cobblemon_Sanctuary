@@ -100,7 +100,21 @@ object ProjectFusionBridge {
         }
     }
 
-    /** For the self test: [body] and [head] fused, with Project Fusion's default choices. */
+    /** Project Fusion's own "wild fusions" switch (its config), read once: wild visitors follow it. */
+    fun wildFusionsOn(server: net.minecraft.server.MinecraftServer): Boolean {
+        if (!present) return false
+        wild?.let { return it }
+        val on = runCatching {
+            val f = server.serverDirectory.resolve("config").resolve("cobblemon_project_fusion.json").toFile()
+            if (!f.isFile) true
+            else com.google.gson.JsonParser.parseString(f.readText()).asJsonObject.getAsJsonObject("wildFusions")?.get("enabled")?.asBoolean ?: true
+        }.getOrDefault(true)
+        wild = on
+        return on
+    }
+    @Volatile private var wild: Boolean? = null
+
+    /** [body] and [head] fused, with Project Fusion's default choices (null: they couldn't be). */
     fun fuse(body: Pokemon, head: Pokemon): Pokemon? = call(null) { a ->
         a.fuse.invoke(null, body, head, a.options.getConstructor().newInstance()) as? Pokemon
     }

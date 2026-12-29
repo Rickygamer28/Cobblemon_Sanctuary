@@ -52,6 +52,10 @@ object Settings {
         Setting("Trainers", "Minutes a trainer stays", C.trainerVisitMinutes, 1.0, 60.0, 1.0),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.CobbreedingBridge.present) listOf(
         Setting("Cobbreeding", "Babies inherit its way", C.familiesCobbreeding),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(
+        Setting("Project Fusion", "Fusion egg chance", C.fusionEggChance, 0.0, 1.0, 0.05),
+        Setting("Project Fusion", "Fusion visitor chance", C.fusionVisitorChance, 0.0, 1.0, 0.05),
+        Setting("Project Fusion", "Basket finds from fusions", C.fusionBasketFinds),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.PastureLootBridge.present) listOf(
         Setting("Pasture Loot", "Its rules for the basket", C.basketPastureLoot),
     ) else emptyList()) }

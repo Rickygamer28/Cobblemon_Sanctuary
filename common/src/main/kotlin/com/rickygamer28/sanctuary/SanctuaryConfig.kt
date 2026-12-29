@@ -274,6 +274,17 @@ object SanctuaryConfig {
         .comment("Seconds per egg cycle in an Incubator.")
         .defineInRange("incubatorSecondsPerCycle", 12, 1, 3600)
 
+    // Cobblemon Project Fusion (only used when it's installed)
+    val fusionEggChance: ModConfigSpec.DoubleValue = builder
+        .comment("Project Fusion: in a valley whose owner turned on Fusion eggs, the chance an egg hatches as a fusion of both parents' lines (the father's as its soul). 0 = never, in any valley.")
+        .defineInRange("fusionEggChance", 0.25, 0.0, 1.0)
+    val fusionVisitorChance: ModConfigSpec.DoubleValue = builder
+        .comment("Project Fusion: the chance a wild visitor arrives as a fusion (when Project Fusion's own wild fusions are on). 0 = never.")
+        .defineInRange("fusionVisitorChance", 0.15, 0.0, 1.0)
+    val fusionBasketFinds: ModConfigSpec.BooleanValue = builder
+        .comment("Project Fusion: fusions living in the valley sometimes leave Nucleotides (now and then a DNA Helix) in the Gathering Basket.")
+        .define("fusionBasketFinds", true)
+
     // ---- growing up in the sanctuary
     val friendshipGrowthMinutes: ModConfigSpec.IntValue = builder
         .comment("Every this many minutes, every Pokémon living in the sanctuary grows a little fonder of its trainer (0 = off).")

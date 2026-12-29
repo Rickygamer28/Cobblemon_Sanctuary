@@ -440,6 +440,54 @@ object SelfTest {
             log("  mega: ${info(m)}; change here ${com.rickygamer28.sanctuary.life.MegaCompat.changeFor(level.server, m)}; " +
                 "taken and put back: ${com.rickygamer28.sanctuary.life.MegaCompat.selfTest(m)}; after: ${info(m)}")
         }.onFailure { log("  mega: FAILED ($it)") }
+        // its home: the fused types first, then both halves' own (its trainer can pick either's habitat)
+        runCatching {
+            val f = fused("charmander", "pidgey", 40)!!
+            log("  home choices: halves ${com.rickygamer28.sanctuary.world.TypeLogic.halvesTypes(f)}, zones ${com.rickygamer28.sanctuary.world.TypeLogic.zoneTypes(f, s)}, " +
+                "home ${com.rickygamer28.sanctuary.world.TypeLogic.homeZone(f, null, ZoneLayout.HABITATS)}, " +
+                "chosen normal -> ${com.rickygamer28.sanctuary.world.TypeLogic.homeZone(f, com.rickygamer28.sanctuary.data.ResidentData(homeChoice = "normal"), ZoneLayout.HABITATS)}")
+        }.onFailure { log("  home choices: FAILED ($it)") }
+        // a fusion egg: both parents' lines, kept through saving (as an egg waits in the Nest)
+        runCatching {
+            val baby = com.rickygamer28.sanctuary.life.Families.fusionBaby(mon("charmander", 40), mon("pidgeot", 40), level)
+            if (baby == null) { log("  fusion egg: none made"); return@runCatching }
+            val back = com.cobblemon.mod.common.pokemon.Pokemon().loadFromNBT(level.registryAccess(), baby.saveToNBT(level.registryAccess(), net.minecraft.nbt.CompoundTag()))
+            log("  fusion egg: ${info(baby)}, level ${baby.level}; saved and loaded: ${info(back)}")
+            val ditto = com.rickygamer28.sanctuary.life.Families.fusionBaby(mon("charmander", 40), mon("ditto", 40), level)
+            log("  fusion egg with a Ditto: ${ditto?.let { info(it) } ?: "none (as it should)"}")
+        }.onFailure { log("  fusion egg: FAILED ($it)") }
+        // the Valley tab's Fusion eggs switch: off until the owner turns it on
+        runCatching {
+            val before = s.on("fusioneggs")
+            val t1 = com.rickygamer28.sanctuary.ui.ValleyOptions.toggle(s, "fusioneggs"); val on1 = s.on("fusioneggs")
+            val t2 = com.rickygamer28.sanctuary.ui.ValleyOptions.toggle(s, "fusioneggs"); val on2 = s.on("fusioneggs")
+            log("  fusion eggs switch: at first $before; \"$t1\" -> $on1; \"$t2\" -> $on2; on the tab ${com.rickygamer28.sanctuary.ui.ValleyOptions.ALL.any { it.key == "fusioneggs" }}, " +
+                "Helix Night on the tab ${com.rickygamer28.sanctuary.ui.ValleyOptions.SHOWS.any { it.key == "helix" }}")
+        }.onFailure { log("  fusion eggs switch: FAILED ($it)") }
+        // wild fusion visitors follow Project Fusion's own switch; basket finds; the Dex; the lab blocks
+        runCatching {
+            log("  wild fusions on (Project Fusion's config): ${pf.wildFusionsOn(level.server)}")
+            val f = fused("bulbasaur", "squirtle", 30)!!
+            val r = net.minecraft.util.RandomSource.create(3)
+            val finds = (0 until 300).mapNotNull { com.rickygamer28.sanctuary.life.Gathering.fusionFind(f, r) }.groupingBy { it.item.toString() }.eachCount()
+            val plain = (0 until 100).mapNotNull { com.rickygamer28.sanctuary.life.Gathering.fusionFind(mon("bulbasaur", 30), r) }.size
+            log("  basket finds from a fusion in 300 tries: $finds; from a plain Pokémon in 100: $plain")
+            val had = s.dexFusions.size
+            com.rickygamer28.sanctuary.life.Dex.hatched(s, f)
+            log("  dex: fusions noted ${had} -> ${s.dexFusions.size} (${s.dexFusions.entries.lastOrNull()})")
+            val lab = listOf("fuser", "mutation_chamber", "fluid_pipe", "mutagenic_terrain").associateWith { id ->
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cobblemon_project_fusion", id))
+                    .map { b -> com.rickygamer28.sanctuary.world.ValleyBlocks.isMods(b.defaultBlockState()) }.orElse(null)
+            }
+            log("  lab blocks the valley lets be (null: no such block): $lab")
+        }.onFailure { log("  finds/dex/lab: FAILED ($it)") }
+        // Helix Night
+        runCatching {
+            val why = com.rickygamer28.sanctuary.life.MoreShows.helixNight(level, s, forced = true)
+            log("  helix night: ${why ?: "started"}, on ${com.rickygamer28.sanctuary.life.MoreShows.on(s, "helix")}, again: ${com.rickygamer28.sanctuary.life.MoreShows.helixNight(level, s, forced = true)}")
+            com.rickygamer28.sanctuary.life.MoreShows.stop(s)
+            log("  helix night stopped: on ${com.rickygamer28.sanctuary.life.MoreShows.on(s, "helix")}")
+        }.onFailure { log("  helix night: FAILED ($it)") }
         // eggs: a fusion mother, and a fusion father
         for ((mom, dad) in listOf(a to mon("charmander", 40), mon("charmander", 40) to a)) runCatching {
             val form = com.rickygamer28.sanctuary.life.Families.babyForm(mom)

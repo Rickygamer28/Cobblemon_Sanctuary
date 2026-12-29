@@ -97,15 +97,19 @@ internal object ShowsFx {
     private val rockets = ArrayList<Rocket>()
     private val pops = ArrayList<Pop>()
     private var lanterns: LanternFx? = null
+    /** Project Fusion's Helix Night: a great double helix over the town, and a little one round each fusion that came. */
+    private class HelixFx(val x: Double, val y: Double, val z: Double, val start: Long, val end: Long, val ids: IntArray)
+    private var helix: HelixFx? = null
     private var nextWhisper = 0L
 
     fun clear() {
         rain = null; drops.clear(); ripples.clear(); whirl = null; slide = null; bloom = null; flight = null; hoard = null
         wisps = null; fog = null; ghosts.clear(); petals = null; moon = null; fireworks = null; rockets.clear(); pops.clear(); lanterns = null
+        helix = null
     }
 
     fun active() = rain != null || drops.isNotEmpty() || ripples.isNotEmpty() || whirl != null || slide != null || bloom != null || flight != null ||
-        hoard != null || wisps != null || fog != null || ghosts.isNotEmpty() || petals != null || moon != null || fireworks != null || rockets.isNotEmpty() || lanterns != null
+        hoard != null || wisps != null || fog != null || ghosts.isNotEmpty() || petals != null || moon != null || fireworks != null || rockets.isNotEmpty() || lanterns != null || helix != null
 
     fun hasRocks() = slide != null
 
@@ -124,6 +128,7 @@ internal object ShowsFx {
             "moonbloom" -> moon = MoonFx(t.getLongArray("at").map { BlockPos.of(it) }, t.getLongArray("picks").toSet(), t.getDouble("x"), t.getDouble("z"), t.getLong("start"), t.getLong("end"))
             "fireworks" -> fireworks = FireworksFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("end"), t.getLong("seed")).also { it.next = max(now, it.start) }
             "lanterns" -> lanterns = LanternFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("r"), t.getLong("start"), t.getLong("end"), t.getLong("seed"))
+            "helix" -> helix = HelixFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getLong("start"), t.getLong("end"), t.getIntArray("ids"))
         }
     }
 
@@ -195,7 +200,33 @@ internal object ShowsFx {
         rocketsTick(now, r)
         val la = lanterns
         if (la != null) { if (now > la.end + 20L * 60) lanterns = null else lanternsTick(la, now, r) }
+        val hx = helix
+        if (hx != null) { if (now > hx.end + 100) helix = null else helixTick(hx, now, r) }
     }
+
+    // Helix Night: motes of light drifting up the great helix, and sparks round the fusions
+    private val HELIX_TOP = 46.0
+    private fun helixTick(h: HelixFx, now: Long, r: RandomSource) {
+        val k = fade(now.toDouble(), h.start, h.end, 100.0, 100.0)
+        if (k < 0.05) return
+        if (r.nextInt(2) == 0) {
+            val a = r.nextDouble() * 6.283
+            val up = r.nextDouble() * HELIX_TOP * helixBuilt(h, now.toDouble())
+            SkyFx.puff(h.x + cos(a) * 4.0, h.y + up, h.z + sin(a) * 4.0, cos(a) * 0.02, 0.04 + r.nextDouble() * 0.04, sin(a) * 0.02, 40 + r.nextInt(30), 0.18, 0.05,
+                if (r.nextBoolean()) 0x60FFE0 else 0xFF70E8, 0xA060FF, 1f, true)
+        }
+        val level = Minecraft.getInstance().level ?: return
+        for (id in h.ids) {
+            val e = level.getEntity(id) ?: continue
+            if (r.nextInt(6) != 0) continue
+            val a = r.nextDouble() * 6.283
+            val w = e.bbWidth * 0.6 + 0.4
+            SkyFx.puff(e.x + cos(a) * w, e.y + r.nextDouble() * e.bbHeight, e.z + sin(a) * w, 0.0, 0.03, 0.0, 30, 0.12, 0.03, 0x80FFF0, 0xFF80F0, 1f, true)
+        }
+    }
+
+    /** How much of the great helix has risen (it climbs up over the first ten seconds). */
+    private fun helixBuilt(h: HelixFx, t: Double) = ((t - h.start) / 200.0).coerceIn(0.0, 1.0)
 
     // the rain: a dark cloud over the lake, rain streaking down from it, rings spreading on the water
     private fun rainTick(f: RainFx, now: Long, r: RandomSource, px: Double, py: Double, pz: Double) {
@@ -642,7 +673,7 @@ internal object ShowsFx {
     // ------------------------------------------------------------------ drawing: glowing
 
     fun drawAdditive(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
-        val needs = rain != null || bloom != null || hoard != null || wisps != null || moon != null || lanterns != null
+        val needs = rain != null || bloom != null || hoard != null || wisps != null || moon != null || lanterns != null || helix != null
         if (!needs) return
         SkyFx.additive()
         val b = SkyFx.texBuffer(SkyFx.GLOW)
@@ -716,7 +747,63 @@ internal object ShowsFx {
                 SkyFx.billboard(b, camera, x, y, z, 0.45f, 0f, 1f, 0.9f, 0.6f, 0.8f * a)
             }
         }
+        helix?.let { drawHelix(b, it, camera, cx, cy, cz, pt, time) }
         SkyFx.draw(b)
+    }
+
+    /**
+     * Helix Night: two strands of glowing beads (teal and pink) winding up over the plaza and turning slowly, joined by
+     * faint rungs, and round each fusion that came a small helix of its own.
+     */
+    private fun drawHelix(b: BufferBuilder, h: HelixFx, camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
+        val k = fade(time, h.start, h.end, 100.0, 100.0).toFloat()
+        if (k <= 0.01f || abs(h.x - cx) > 260 || abs(h.z - cz) > 260) return
+        val built = helixBuilt(h, time)
+        val beads = 64
+        val turn = time * 0.012
+        val radius = 3.6
+        for (i in 0 until beads) {
+            val f = i / (beads - 1.0)
+            if (f > built) break
+            val yy = h.y + 2.0 + f * HELIX_TOP
+            val a = f * 6.283 * 3.2 + turn
+            val pulse = (0.75 + 0.25 * sin(time * 0.15 - f * 12)).toFloat()
+            // the newest beads at the top shine brightest while it's rising
+            val tip = if (built < 1.0) (1 - ((built - f) * 6).coerceIn(0.0, 1.0)).toFloat() else 0f
+            for (strand in 0..1) {
+                val aa = a + strand * PI
+                val x = (h.x + cos(aa) * radius - cx).toFloat(); val y = (yy - cy).toFloat(); val z = (h.z + sin(aa) * radius - cz).toFloat()
+                val (r, g, bl) = if (strand == 0) Triple(0.35f, 1f, 0.85f) else Triple(1f, 0.45f, 0.9f)
+                SkyFx.billboard(b, camera, x, y, z, 1.5f * pulse + tip * 1.2f, 0f, r, g, bl, 0.5f * k)
+                SkyFx.billboard(b, camera, x, y, z, 0.42f + tip * 0.3f, 0f, 1f, 1f, 1f, 0.85f * k)
+            }
+            // a rung between the strands every few beads
+            if (i % 4 == 0) {
+                val p = doubleArrayOf(h.x + cos(a) * radius, yy, h.z + sin(a) * radius)
+                val q = doubleArrayOf(h.x + cos(a + PI) * radius, yy, h.z + sin(a + PI) * radius)
+                SkyFx.ribbon(b, p, q, cx, cy, cz, 0.16, 0.16, 0.8f, 0.7f, 1f, 0.28f * k * pulse, 0.28f * k * pulse)
+            }
+        }
+        // a soft glow on the plaza at its foot
+        SkyFx.billboard(b, camera, (h.x - cx).toFloat(), (h.y + 1.5 - cy).toFloat(), (h.z - cz).toFloat(), 9f, 0f, 0.7f, 0.55f, 1f, 0.22f * k)
+        // each fusion's own little helix
+        val level = Minecraft.getInstance().level ?: return
+        for (id in h.ids) {
+            val e = level.getEntity(id) ?: continue
+            val ex = e.xOld + (e.x - e.xOld) * pt; val ey = e.yOld + (e.y - e.yOld) * pt; val ez = e.zOld + (e.z - e.zOld) * pt
+            if (abs(ex - cx) > 96 || abs(ez - cz) > 96) continue
+            val w = e.bbWidth * 0.6 + 0.45
+            val tall = e.bbHeight + 0.6
+            for (i in 0 until 10) {
+                val f = i / 9.0
+                val a = f * 6.283 * 1.5 + time * 0.08
+                for (strand in 0..1) {
+                    val aa = a + strand * PI
+                    val (r, g, bl) = if (strand == 0) Triple(0.4f, 1f, 0.9f) else Triple(1f, 0.5f, 0.92f)
+                    SkyFx.billboard(b, camera, (ex + cos(aa) * w - cx).toFloat(), (ey + f * tall - cy).toFloat(), (ez + sin(aa) * w - cz).toFloat(), 0.35f, 0f, r, g, bl, 0.75f * k)
+                }
+            }
+        }
     }
 
     /** The rainbow over the lake after the rain: an arc facing you, seven soft bands. */

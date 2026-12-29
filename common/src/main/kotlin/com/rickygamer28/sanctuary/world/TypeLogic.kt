@@ -13,7 +13,7 @@ object TypeLogic {
     const val FLYING = "flying"
     private val finalTypeCache = ConcurrentHashMap<String, List<String>>()
 
-    fun clearCache() = finalTypeCache.clear()
+    fun clearCache() { finalTypeCache.clear(); halves.clear() }
 
     /** The form used for typing: a Mega, a Primal, or a form taken for a while in a play-fight keeps its normal form's typing. */
     private fun baseForm(pokemon: Pokemon): FormData {
@@ -40,6 +40,20 @@ object TypeLogic {
         }
     }
 
+    /** A fusion's two halves' own (final) types, remembered until it changes (Project Fusion makes copies to read them). */
+    private val halves = java.util.concurrent.ConcurrentHashMap<java.util.UUID, Pair<String, List<String>>>()
+
+    fun halvesTypes(pokemon: Pokemon): List<String> {
+        val pf = com.rickygamer28.sanctuary.compat.ProjectFusionBridge
+        if (!pf.present || !pf.isFusion(pokemon)) return emptyList()
+        val key = pokemon.species.name + "|" + pokemon.aspects.sorted().joinToString(",")
+        halves[pokemon.uuid]?.takeIf { it.first == key }?.let { return it.second }
+        val t = runCatching { listOfNotNull(pf.head(pokemon), pf.body(pokemon)).flatMap { finalTypes(it) }.distinct() }.getOrDefault(emptyList())
+        if (halves.size > 4000) halves.clear()
+        halves[pokemon.uuid] = key to t
+        return t
+    }
+
     /** Is [form] one of the species' own forms (not one another mod made for a single Pokémon)? */
     private fun ownForm(pokemon: Pokemon, form: FormData): Boolean = runCatching {
         val sp = pokemon.species
@@ -53,7 +67,8 @@ object TypeLogic {
      * or a Normal type, lives in the town and meadows.
      */
     fun zoneTypes(pokemon: Pokemon, s: com.rickygamer28.sanctuary.data.Sanctuary? = null): List<String> {
-        val types = finalTypes(pokemon).filter { it != FLYING }
+        // a fusion (Project Fusion): its fused types first, then its two halves' own, so its trainer can pick either's habitat
+        val types = (finalTypes(pokemon) + halvesTypes(pokemon)).distinct().filter { it != FLYING }
         // a custom type (another mod's): its own habitat if it has one here, or the habitat that suits it
         val homes = types.map { ZoneLayout.habitatOf(it) ?: CustomTypes.zoneFor(s, it) }.distinct()
         return if (homes.isEmpty() && types.isNotEmpty()) listOf(ZoneLayout.HUB) else homes

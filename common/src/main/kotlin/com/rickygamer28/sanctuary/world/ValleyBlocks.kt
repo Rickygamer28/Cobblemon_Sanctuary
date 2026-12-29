@@ -84,8 +84,18 @@ object ValleyBlocks {
         return isMods(st)
     }
 
-    /** Is [st] one of the mod's own blocks (the core, beds, balls, troughs, nests…)? */
-    fun isMods(st: BlockState): Boolean = BuiltInRegistries.BLOCK.getKey(st.block).namespace == CobblemonSanctuary.MOD_ID
+    /**
+     * Is [st] one of the mod's own blocks (the core, beds, balls, troughs, nests…), or one treated like them: Project
+     * Fusion's lab (its Fuser, Mutation Chamber and pipes), which players may set up in the town. These can be placed and
+     * picked up, and the builder leaves them be.
+     */
+    fun isMods(st: BlockState): Boolean {
+        val id = BuiltInRegistries.BLOCK.getKey(st.block)
+        return id.namespace == CobblemonSanctuary.MOD_ID || (id.namespace == FUSION && id.path in FUSION_LAB)
+    }
+
+    private const val FUSION = "cobblemon_project_fusion"
+    private val FUSION_LAB = setOf("fuser", "mutation_chamber", "fluid_pipe")
 
     /** Takes away a block a player built: anything it held is dropped where it stood. */
     fun remove(level: ServerLevel, p: BlockPos) {

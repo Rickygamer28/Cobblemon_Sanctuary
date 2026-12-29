@@ -23,7 +23,8 @@ import java.util.UUID
  * Nobody builds in a sanctuary: the valley is the Pokémon's, and the builder looks after it. Players can't place or
  * break blocks there, pour or scoop fluids, light fires, change blocks with tools, or put up item frames and armour
  * stands. The mod's own pieces still work (Pokémon beds, bouncy balls, feeding troughs, the egg nest, the incubator,
- * the basket, the bell): those can be placed and picked up. Opening, using and talking to things is all fine.
+ * the basket, the bell), and Project Fusion's lab (Fuser, Mutation Chamber, pipes): those can be placed and picked
+ * up. Opening, using and talking to things is all fine.
  */
 object NoBuilding {
     private val lastTold = HashMap<UUID, Long>()
@@ -53,7 +54,7 @@ object NoBuilding {
         val now = p.level().gameTime
         if (now - (lastTold[p.uuid] ?: -1000L) < 100) return
         lastTold[p.uuid] = now
-        com.rickygamer28.sanctuary.ui.say(p, "You can't build in the sanctuary: the valley belongs to the Pokémon. (Beds, balls, troughs and nests can still be placed.)", ChatFormatting.RED)
+        com.rickygamer28.sanctuary.ui.say(p, "You can't build in the sanctuary: the valley belongs to the Pokémon. (Beds, balls, troughs and nests can still be placed${if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) ", and a fusion lab" else ""}.)", ChatFormatting.RED)
     }
 
     /** Items that change the world without placing a block (fluids, fire, frames, stands, bone meal). */

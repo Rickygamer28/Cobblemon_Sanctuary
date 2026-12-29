@@ -338,6 +338,19 @@ object SanctuaryGuis {
                 for (id in s.dex.sortedBy { byId[it]?.nationalPokedexNumber ?: 9999 }) l.add(StringTag.valueOf(
                     "$id|${byId[id]?.translatedName?.string ?: id.substringAfter(':')}|${byId[id]?.nationalPokedexNumber ?: 0}|${if (id in s.dexHatched) "H" else ""}${if (id in s.dexEvolved) "E" else ""}"))
             })
+            // Project Fusion: the fusions that have lived here
+            if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) t.put("dexFusions", ListTag().also { l ->
+                for ((k, v) in s.dexFusions) {
+                    val (body, soul) = k.split('|').let { it[0] to it.getOrElse(1) { "" } }
+                    val name = v.substringBefore('|')
+                    l.add(CompoundTag().also { c ->
+                        c.putString("b", body); c.putString("n", name)
+                        c.putString("bn", byId[body]?.translatedName?.string ?: body.substringAfter(':'))
+                        c.putString("hn", byId[soul]?.translatedName?.string ?: soul.substringAfter(':'))
+                        c.putString("as", v.substringAfter('|', ""))
+                    })
+                }
+            })
         }
         SanctuaryDimension.level(player.server)?.let { lvl -> t.put("visitorsBoard", com.rickygamer28.sanctuary.life.Visitors.board(lvl, s)) }
         t.putInt("dexCount", s.dex.size)

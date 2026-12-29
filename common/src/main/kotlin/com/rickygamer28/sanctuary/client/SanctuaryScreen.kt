@@ -902,6 +902,17 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         box(g, x, y, bw, 14, if (over(mx, my, x, y, bw, 14)) CARD_HOVER else CARD)
         text(g, back, x + 5, y + 3, SUB)
         hit(x, y, bw, 14) { goTab("goals") }
+        // Project Fusion: the fusions that have lived here, a view of their own
+        val fusions = data.getList("dexFusions", Tag.TAG_COMPOUND.toInt())
+        if (data.contains("dexFusions")) {
+            val label = if (dexFusionView) "Kinds" else "Fusions (${fusions.size})"
+            val fw = font.width(label) + 10
+            val fx = x + w - fw
+            box(g, fx, y, fw, 14, if (over(mx, my, fx, y, fw, 14)) CARD_HOVER else if (dexFusionView) mix(GOLD, 0x182029, 0.6f) else CARD)
+            text(g, label, fx + 5, y + 3, if (dexFusionView) GOLD else SUB)
+            hit(fx, y, fw, 14) { dexFusionView = !dexFusionView; scroll = 0.0 }
+        } else dexFusionView = false
+        if (dexFusionView) { dexFusions(g, x, y, w, h, mx, my, fusions, bw); return }
         val list = data.getList("dex", Tag.TAG_STRING.toInt())
         text(g, "Sanctuary Dex: ${list.size} of ${data.getInt("dexTotal")} kinds", x + bw + 10, y + 3, TEXT, true)
         text(g, "Every kind of Pokémon that has lived here.  H = born here,  E = evolved here.", x, y + 20, SUB)
@@ -930,6 +941,37 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         }
         g.disableScissor()
         if (list.size == 0) text(g, "Nobody yet: residents are noted here a minute after they move in.", x, gy + 4, DIM)
+    }
+
+    private var dexFusionView = false
+
+    /** The Dex's fusions (Project Fusion): each one that has lived here, with its look, body and soul. */
+    private fun dexFusions(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int, list: ListTag, bw: Int) {
+        text(g, "Fusions: ${list.size}", x + bw + 10, y + 3, GOLD, true)
+        text(g, "Every fusion that has lived here (Project Fusion).", x, y + 20, SUB)
+        val gy = y + 34
+        val gh = h - 34
+        val cell = 34
+        val cols = maxOf(1, w / cell)
+        val rows = (list.size + cols - 1) / cols
+        maxScroll = max(0.0, rows * cell - gh.toDouble())
+        scroll = scroll.coerceIn(0.0, maxScroll)
+        g.enableScissor(x - 2, gy, x + w + 2, gy + gh)
+        for (i in 0 until list.size) {
+            val c = list.getCompound(i)
+            val cx = x + (i % cols) * cell
+            val cy = gy + (i / cols) * cell - scroll.toInt()
+            if (cy + cell < gy || cy > gy + gh) continue
+            val hover = over(mx, my, cx, cy, cell - 2, cell - 2) && my in gy until gy + gh
+            box(g, cx, cy, cell - 2, cell - 2, if (hover) CARD_HOVER else CARD)
+            val aspects = c.getString("as").split(',').filter { it.isNotBlank() }.toSet()
+            ResourceLocation.tryParse(c.getString("b"))?.let { item(g, monStack(it, aspects), cx + 7, cy + 5) }
+            if (hover) tooltip = listOf(
+                Component.literal(c.getString("n")).withStyle(net.minecraft.ChatFormatting.GOLD),
+                Component.literal("${c.getString("bn")} body · ${c.getString("hn")} soul").withStyle(net.minecraft.ChatFormatting.GRAY))
+        }
+        g.disableScissor()
+        if (list.size == 0) text(g, "No fusions yet: they're noted here a minute after one moves in.", x, gy + 4, DIM)
     }
 
     /** Choosing the valley's guardian: the owner's legendaries as cards, the guardian marked; click one to name it. */
@@ -2044,24 +2086,30 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val cols = 3
         val gap = 4
         val cellW = (w - gap * (cols - 1)) / cols
-        val cellH = 16
+        val opts = data.getList("valleyOptions", Tag.TAG_COMPOUND.toInt())
+        val shows = data.getList("shows", Tag.TAG_COMPOUND.toInt())
+        // rows of 16 (+4 between) when they fit; closer together when there are many (other mods add switches and events)
+        val rows = (opts.size + cols - 1) / cols + ((shows.size + cols - 1) / cols).coerceAtLeast(1)
+        val step = ((h - 38) / rows.coerceAtLeast(1)).coerceIn(15, 20)
+        val vgap = if (step >= 20) 4 else 3
+        val cellH = step - vgap
+        val ty = (cellH - 8) / 2
         /** One switch in the grid: its label, on or off, and what happens when it's clicked. */
         fun cell(i: Int, top: Int, label: String, on: Boolean, enabled: Boolean, tip: List<Component>, accent: Int, action: () -> Unit) {
             val cx = x + (i % cols) * (cellW + gap)
-            val cy = top + (i / cols) * (cellH + gap)
+            val cy = top + (i / cols) * step
             val hover = over(mx, my, cx, cy, cellW, cellH)
             box(g, cx, cy, cellW, cellH, if (on) mix(accent, 0x182029, if (hover && enabled) 0.5f else 0.66f) else if (hover && enabled) CARD_HOVER else CARD)
             val state = if (!enabled && !care) (if (on) "On" else "Off") else if (on) "On" else "Off"
             val sw = font.width(state)
-            text(g, fit(label, cellW - sw - 16), cx + 6, cy + 4, if (on) TEXT else DIM)
-            text(g, state, cx + cellW - 6 - sw, cy + 4, if (on) accent else DIM)
+            text(g, fit(label, cellW - sw - 16), cx + 6, cy + ty, if (on) TEXT else DIM)
+            text(g, state, cx + cellW - 6 - sw, cy + ty, if (on) accent else DIM)
             if (hover) tooltip = tip
             if (enabled) hit(cx, cy, cellW, cellH) { action() }
         }
         // valley life
         text(g, "Valley life", x, y, TEXT, true)
         text(g, if (care) "Click to turn something off in this valley." else "The owner and caretakers choose these.", x + font.width("Valley life") + 10, y, DIM)
-        val opts = data.getList("valleyOptions", Tag.TAG_COMPOUND.toInt())
         val top1 = y + 14
         for (k in 0 until opts.size) {
             val o = opts.getCompound(k)
@@ -2079,17 +2127,16 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             // (crossed out: the server has it off)
             if (!server) {
                 val cx = x + (k % cols) * (cellW + gap)
-                val cy = top1 + (k / cols) * (cellH + gap)
-                g.fill(cx + 4, cy + 8, cx + cellW - 4, cy + 9, DIM)
+                val cy = top1 + (k / cols) * step
+                g.fill(cx + 4, cy + cellH / 2, cx + cellW - 4, cy + cellH / 2 + 1, DIM)
             }
         }
         val rows1 = (opts.size + cols - 1) / cols
         // world events, one by one
-        val top2 = top1 + rows1 * (cellH + gap) + 10
+        val top2 = top1 + rows1 * step + 10
         val eventsOn = (0 until opts.size).map { opts.getCompound(it) }.firstOrNull { it.getString("k") == "shows" }?.getBoolean("on") ?: true
         text(g, "World events", x, top2, TEXT, true)
         text(g, if (eventsOn) "Those of the habitats that are awake." else "All off: turn \"World events\" on above.", x + font.width("World events") + 10, top2, DIM)
-        val shows = data.getList("shows", Tag.TAG_COMPOUND.toInt())
         val top3 = top2 + 14
         for (k in 0 until shows.size) {
             val o = shows.getCompound(k)
