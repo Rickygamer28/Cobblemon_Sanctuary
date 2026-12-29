@@ -36,6 +36,8 @@ object Evolving {
         repeat(minOf(60, roster.size)) {
             if (i >= roster.size) i = 0
             val pk = roster[i++].pokemon
+            // a fusion that just evolved: Project Fusion may still be finishing it
+            if ((fusionWait[pk.uuid] ?: 0L) > now) return@repeat
             val evo = ready(s, pk)
             if (evo != null && evolve(level, s, rt, pk, evo)) { cursor[s.id] = i; return }
             // a friendship trade: very fond of its trainer, with a best friend here to swap with
@@ -44,6 +46,9 @@ object Evolving {
         }
         cursor[s.id] = i
     }
+
+    /** Fusions that evolved (Project Fusion): when they can be looked at again. */
+    private val fusionWait = java.util.concurrent.ConcurrentHashMap<java.util.UUID, Long>()
 
     private fun everstone(pk: Pokemon) = runCatching { pk.heldItem().item.toString().endsWith("everstone") }.getOrDefault(false)
 
@@ -66,8 +71,9 @@ object Evolving {
         }
     }.getOrNull()
 
-    private fun resultName(e: Evolution): String =
-        runCatching { e.result.species }.getOrNull()?.substringAfter(':')?.replaceFirstChar { it.uppercase() } ?: "its next form"
+    private fun resultName(pk: Pokemon, e: Evolution): String =
+        com.rickygamer28.sanctuary.compat.ProjectFusionBridge.evolutionName(pk, e)
+            ?: runCatching { e.result.species }.getOrNull()?.substringAfter(':')?.replaceFirstChar { it.uppercase() } ?: "its next form"
 
     /** For the resident's page: what it will grow into, and when. */
     fun status(s: Sanctuary, pk: Pokemon): String? {
@@ -78,7 +84,7 @@ object Evolving {
         if (!SanctuaryConfig.evolveInSanctuary.get()) return "Doesn't evolve in the sanctuary on this server"
         if (!s.on("evolve")) return "Evolving is turned off in this valley"
         val e = evos.first()
-        val name = resultName(e)
+        val name = resultName(pk, e)
         val lv: Int? = minLevel(e)
         val need = SanctuaryConfig.evolveFriendship.get()
         return when {
@@ -164,7 +170,7 @@ object Evolving {
         val evos = runCatching { pk.evolutions.toList() }.getOrDefault(emptyList())
         val blocked = s.residents[pk.uuid]?.noEvolve == true || everstone(pk)
         return evos.mapIndexed { i, e ->
-            val name = resultName(e)
+            val name = resultName(pk, e)
             val k = kind(e)
             val t = net.minecraft.nbt.CompoundTag()
             t.putString("name", name)
@@ -231,9 +237,20 @@ object Evolving {
         found?.let { runCatching { it.isAccessible = true }.getOrNull()?.let { _ -> it } }
     }
 
+    /** For the self test: an evolution done the sanctuary's way, and its page's text before. */
+    fun testEvolve(level: ServerLevel, s: Sanctuary, pk: Pokemon, evo: Evolution): String {
+        val player = level.server.playerList.players.firstOrNull()
+        val picker = if (player != null) options(level, s, pk, player, true).map { it.getString("name") }.toString() else "(no player to ask)"
+        val page = status(s, pk)
+        return "page said \"$page\", picker $picker, evolved ${evolve(level, s, Residents.runtime(s), pk, evo)}"
+    }
+
     private fun evolve(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, pk: Pokemon, evo: Evolution, how: String? = null): Boolean {
         val before = pk.getDisplayName(false).string
         val beforeSpecies = pk.species.name
+        // a fusion (Project Fusion) keeps its body's species when its head evolves, and may finish after its animation
+        val fusion = com.rickygamer28.sanctuary.compat.ProjectFusionBridge.isFusion(pk)
+        val target = if (fusion) resultName(pk, evo) else null
         val live = rt.live[pk.uuid]
         live?.entity?.let { e ->
             level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, e.x, e.y + e.bbHeight / 2, e.z, 40, 0.4, 0.6, 0.4, 0.4)
@@ -262,8 +279,10 @@ object Evolving {
             if (!left.isEmpty) live?.entity?.let { e -> e.spawnAtLocation(left) }
             else s.logEvent("${pk.species.translatedName.string} left ${n.coerceAtLeast(1)} ${net.minecraft.world.item.ItemStack(item).hoverName.string} in the Gathering Basket.")
         }
-        if (!ok || pk.species.name == beforeSpecies) return false
-        val after = pk.species.translatedName.string
+        if (!ok) return false
+        if (fusion) fusionWait[pk.uuid] = level.gameTime + 20L * 120
+        else if (pk.species.name == beforeSpecies) return false
+        val after = target ?: pk.species.translatedName.string
         val zone = runCatching { TypeLogic.homeZone(pk, s.residents[pk.uuid], ZoneLayout.ring(s), s) }.getOrNull()
         s.logEvent("$before evolved into $after in the ${Residents.zoneName(zone)}${how?.let { " $it" } ?: ""}!")
         s.stat("evolutions")

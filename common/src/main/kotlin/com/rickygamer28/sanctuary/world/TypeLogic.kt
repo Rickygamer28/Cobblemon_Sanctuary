@@ -17,6 +17,8 @@ object TypeLogic {
 
     /** The form used for typing: a Mega, a Primal, or a form taken for a while in a play-fight keeps its normal form's typing. */
     private fun baseForm(pokemon: Pokemon): FormData {
+        // a fusion: its combined form already is the right one (Project Fusion keeps the fused types through a Mega)
+        if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present && com.rickygamer28.sanctuary.compat.ProjectFusionBridge.isFusion(pokemon)) return pokemon.form
         val name = pokemon.form.name.lowercase()
         if (name.startsWith("mega") || name == "primal") return pokemon.species.standardForm
         if (runCatching { pokemon.persistentData.contains("sanctuary_form_revert") }.getOrDefault(false)) return pokemon.species.standardForm
@@ -29,11 +31,20 @@ object TypeLogic {
     /** Typing of the Pokémon's final evolution; branching lines (Eevee, Tyrogue…) keep their own typing. */
     fun finalTypes(pokemon: Pokemon): List<String> {
         val form = baseForm(pokemon)
+        // a form made for this one Pokémon (a Project Fusion fusion's combined form, with the fused types): its own
+        // types as they are, and never remembered, or every Pokémon of its body's species would share them
+        if (!ownForm(pokemon, form)) return typesOf(form)
         val key = "${pokemon.species.resourceIdentifier}/${form.name}"
         return finalTypeCache.getOrPut(key) {
             runCatching { resolve(form, 0) }.getOrElse { typesOf(form) }
         }
     }
+
+    /** Is [form] one of the species' own forms (not one another mod made for a single Pokémon)? */
+    private fun ownForm(pokemon: Pokemon, form: FormData): Boolean = runCatching {
+        val sp = pokemon.species
+        form === sp.standardForm || sp.forms.any { it === form }
+    }.getOrDefault(true)
 
     /** Types that have a biome (everything except Flying). Empty = a pure Flying "traveler". */
     /**

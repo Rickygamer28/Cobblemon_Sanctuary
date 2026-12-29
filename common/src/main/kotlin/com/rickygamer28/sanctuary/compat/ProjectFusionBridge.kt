@@ -24,6 +24,8 @@ object ProjectFusionBridge {
         val original: Method = choice.getMethod("original")
         val fusionEvolution: Method = choice.getMethod("fusionEvolution")
         val isBody: Method = choice.getMethod("body")
+        val name: Method = choice.getMethod("name")
+        val species: Method = choice.getMethod("species")
         val options: Class<*> = Class.forName("$API\$Options", true, c.classLoader)
         val fuse: Method = c.getMethod("fuse", Pokemon::class.java, Pokemon::class.java, options)
     }
@@ -71,6 +73,16 @@ object ProjectFusionBridge {
                 ?: choices.firstOrNull { it != null && (a.original.invoke(it) as? Evolution)?.id == evo.id }
                 ?: return@call null
             a.evolve.invoke(null, p, c) as Boolean
+        }
+    }
+
+    /** What a fusion's evolution turns it into, by name ("Charmeleon", or the new fusion's name); null: not a fusion's. */
+    fun evolutionName(p: Pokemon, evo: Evolution): String? {
+        if (!present || !evo.id.startsWith("projectfusion_") || !isFusion(p)) return null
+        return call(null) { a ->
+            val choices = a.evolutions.invoke(null, p) as List<*>
+            val c = choices.firstOrNull { it != null && (a.fusionEvolution.invoke(it) === evo || a.original.invoke(it) === evo) } ?: return@call null
+            (a.name.invoke(c) as? String)?.takeIf { it.isNotBlank() } ?: (a.species.invoke(c) as? com.cobblemon.mod.common.pokemon.Species)?.name
         }
     }
 

@@ -422,19 +422,18 @@ object SelfTest {
         if (a == null) { log("fusion: couldn't fuse (${pf.present})"); return }
         log("fusion: Charmander body + Pidgey head: ${info(a)}")
         log("  its evolutions: Cobblemon's list ${runCatching { a.evolutions.map { "${it.id}->${it.result.species}" } }.getOrElse { "FAILED $it" }}; Project Fusion's ${pf.evolutionNames(a)}")
-        // evolving the head both ways: as the sanctuary did before (Cobblemon's forceEvolve), and through Project Fusion
-        for (way in listOf("forceEvolve", "Project Fusion")) runCatching {
-            val f = fused("charmander", "pidgey", 40)!!
-            val headEvo = f.evolutions.firstOrNull { it.result.species?.lowercase()?.contains("pidgeotto") == true }
-            val bodyEvo = f.evolutions.firstOrNull { it.result.species?.lowercase()?.contains("charmeleon") == true }
-            for ((what, evo) in listOf("head" to headEvo, "body" to bodyEvo)) {
-                if (evo == null) { log("  $way, $what: no such evolution in the list"); continue }
-                val g = fused("charmander", "pidgey", 40)!!
-                val e = g.evolutions.first { it.id == evo.id && it.result.species == evo.result.species }
-                val r = if (way == "forceEvolve") { e.forceEvolve(g); "done" } else pf.evolve(g, e)
-                log("  $way, $what evolution: $r -> ${info(g)}")
+        // evolving each half three ways: Cobblemon's forceEvolve, Project Fusion's API, and the sanctuary's own evolving
+        for (way in listOf("forceEvolve", "Project Fusion", "sanctuary")) for (what in listOf("head", "body")) runCatching {
+            val g = fused("charmander", "pidgey", 40)!!
+            val e = g.evolutions.firstOrNull { it.id.startsWith("projectfusion_$what") }
+            if (e == null) { log("  $way, $what: no such evolution in the list"); return@runCatching }
+            val r = when (way) {
+                "forceEvolve" -> { e.forceEvolve(g); "done" }
+                "Project Fusion" -> pf.evolve(g, e).toString()
+                else -> com.rickygamer28.sanctuary.life.Evolving.testEvolve(level, s, g, e)
             }
-        }.onFailure { log("  $way: FAILED ($it)") }
+            log("  $way, $what evolution (${e.id}, ${e.javaClass.superclass.simpleName}): $r -> ${info(g)}")
+        }.onFailure { log("  $way, $what: FAILED ($it)") }
         // a Mega with a fusion body (Charizard), and back
         runCatching {
             val m = fused("charizard", "pidgeot", 50)!!
