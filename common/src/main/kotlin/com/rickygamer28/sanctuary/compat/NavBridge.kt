@@ -91,7 +91,7 @@ object NavBridge {
         val levels = g.members.minOf { it.level }..g.members.maxOf { it.level }
         val swimmer = runCatching { pk.form.behaviour.moving.swim.canBreatheUnderwater && !pk.form.behaviour.moving.walk.canWalk }.getOrDefault(false)
         val position = if (swimmer) "submerged" else "grounded"
-        val data = ctor.newInstance(pk.asRenderablePokemon(), props, levels, null, null, PokedexEntryProgress.CAUGHT, position)
+        val data = ctor.newInstance(pk.asRenderablePokemon(), props, levels, null, null, PokedexEntryProgress.OWNED, position)
         val blocks = Class.forName(P + "BlockConditions")
         val noBlocks = { blocks.getConstructor(MutableSet::class.java).newInstance(mutableSetOf<ResourceLocation>()) }
         val spawnData = Class.forName(P + "SpawnData").constructors.first { it.parameterCount == 10 }
