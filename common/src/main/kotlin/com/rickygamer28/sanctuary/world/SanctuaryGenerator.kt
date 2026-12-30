@@ -434,6 +434,8 @@ object SanctuaryGenerator {
             // (by a landmark: only a bit of a mushroom's cap left in the air, as when the landmark moved and took the
             // middle of a toadstool with it)
             if (atLandmark || upgraded) floatingBits(level, s, x, z, onlyMushrooms = true)
+            // an apricorn left hanging from nothing (its tree came down beside a column that wasn't built again)
+            looseApricorns(level, x, z)
             if (atLandmark || upgraded) continue
             looseBlocks(level, x, z)
             floatingBits(level, s, x, z)
@@ -773,6 +775,15 @@ object SanctuaryGenerator {
             Trace.note(cx, cz, "small hole filled $g->$fillTo")
         }
         return "filled"
+    }
+
+    private fun looseApricorns(level: ServerLevel, x: Int, z: Int) {
+        val ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+        val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
+        for (y in maxOf(ground - 8, level.minBuildHeight)..minOf(top, ground + 24)) {
+            val p = BlockPos(x, y, z)
+            if (BiomeDresser.isLooseApricorn(level, p)) { Trace.note(x, z, "loose apricorn at $y cleared"); level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS) }
+        }
     }
 
     private fun looseBlocks(level: ServerLevel, x: Int, z: Int) {
