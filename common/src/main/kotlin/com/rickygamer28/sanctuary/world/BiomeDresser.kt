@@ -917,11 +917,22 @@ object BiomeDresser {
         var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() + s.looksKey() * 13L +
             (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (Rivers.enabled(s)) 4 else 0) + s.routeStyle * 8L + s.riverStyle * 64L
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong()
+        // (and where the landmarks and the town's buildings stand: a river's banks aren't cut beside them, so when
+        // one is taken down, the heights by it change; remembered from before, its spot was built again too high)
+        k = k * 31 + landmarksKey(s)
         if (k != hcKey || s.id != hcFor) { hcKey = k; hcFor = s.id; stamp++ }
         hcOn = true
     }
 
     fun endHeights() { hcOn = false }
+
+    /** Where the landmarks and the town's buildings stand (and those waiting to be taken down), as one number. */
+    fun landmarksKey(s: Sanctuary): Long {
+        var k = 0L
+        for ((z, v) in s.landmarks) k += z.hashCode() * 1_000_003L xor v
+        for ((z, v) in s.staleLandmarks) k += (z.hashCode() * 7_919L xor v) * 3
+        return k
+    }
 
     fun targetHeight(s: Sanctuary, x: Int, z: Int, ring: List<String>): Int {
         if (!hcOn || s.id != hcFor || Escapes.busy) return computeHeight(s, x, z, ring)
