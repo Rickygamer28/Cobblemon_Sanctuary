@@ -430,7 +430,7 @@ object SanctuaryGenerator {
             // and the water an older river (or an older layout) left where the land is dry now
             if (!atLandmark && !inDen && !upgraded && strandedWater(level, s, x, z) && mayCut(s, idx)) { s.dressed.clear(idx); s.wipe.set(idx); Trace.rebuild("water where land should be", x, z); s.generationDirty = true; continue }
             // (a crown left without its trunk by a piece's footprint is still taken away: the pieces' own leaves stay)
-            if (upgraded && !atLandmark) orphanLeaves(level, s, x, z)
+            if (upgraded && !atLandmark) { orphanLeaves(level, s, x, z); caveWater(level, s, x, z) }
             // (by a landmark: only a bit of a mushroom's cap left in the air, as when the landmark moved and took the
             // middle of a toadstool with it)
             if (atLandmark || upgraded) floatingBits(level, s, x, z, onlyMushrooms = true)
@@ -736,12 +736,16 @@ object SanctuaryGenerator {
                     // more of the hole (its floor isn't quite level)
                     if (!level.getFluidState(BlockPos(nx, g + 1, nz)).isEmpty || Caves.at(s, nx, nz) != null) return "wet or cave beside"
                     seen += nk; cells += nk; heights[nk] = g
-                    if (cells.size > 6) return "bigger than 6"
+                    // (a wider dip is filled too while it's shallow: up to 20 columns, see below)
+                    if (cells.size > 20) return "bigger than 20"
                 } else lowestSide = minOf(lowestSide, g)
             }
         }
         if (lowestSide == Int.MAX_VALUE) return "no sides"
         val fillTo = lowestSide - 1
+        // (more than 6 columns: only a shallow dip, at most 3 blocks deep, as where lowered land meets ground kept
+        // at its old height; a deeper, wider pit is the land's own shape)
+        if (cells.size > 6 && lowestSide - heights.values.min() > 3) return "bigger than 6 and deep"
         for (k in cells) {
             val cx = (k shr 32).toInt()
             val cz = k.toInt()
@@ -891,20 +895,30 @@ object SanctuaryGenerator {
         if (n > 0) Trace.note(x, z, "filled a dry hole in the lake ($n blocks, from $surface)")
     }
 
-    private fun strayWater(level: ServerLevel, s: Sanctuary, x: Int, z: Int) {
-        // in the caves: water left over inside the mountain, with the cave beside or under it, goes too
-        Caves.at(s, x, z)?.let { spot ->
-            val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
-            for (y in spot.ceil + 3 downTo spot.floor - 1) {
-                val p = BlockPos(x, y, z)
-                if (!level.getBlockState(p).`is`(net.minecraft.world.level.block.Blocks.WATER)) continue
-                val open = level.getBlockState(p.below()).isAir || net.minecraft.core.Direction.Plane.HORIZONTAL.any { d ->
-                    val n = p.relative(d)
-                    level.hasChunk(n.x shr 4, n.z shr 4) && level.getBlockState(n).isAir
-                }
-                if (open) level.setBlock(p, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
+    /**
+     * In the caves: water left over inside the mountain (an older river's or lake's, or run in from outside), with
+     * the cave beside or under it, goes. Also where a Valley Heart piece stands (its own water stays).
+     */
+    private fun caveWater(level: ServerLevel, s: Sanctuary, x: Int, z: Int) {
+        val spot = Caves.at(s, x, z) ?: return
+        val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+        var n = 0
+        for (y in spot.ceil + 3 downTo spot.floor - 2) {
+            val p = BlockPos(x, y, z)
+            val st = level.getBlockState(p)
+            if (!st.`is`(net.minecraft.world.level.block.Blocks.WATER) || HabitatUpgrades.isPiece(s, p)) continue
+            // (open to the cave, or a pool lying on its floor: none is meant to be in there)
+            val open = !st.fluidState.isSource || level.getBlockState(p.below()).isAir || y <= spot.floor || net.minecraft.core.Direction.Plane.HORIZONTAL.any { d ->
+                val q = p.relative(d)
+                level.hasChunk(q.x shr 4, q.z shr 4) && level.getBlockState(q).let { it.isAir || it.`is`(net.minecraft.world.level.block.Blocks.WATER) && !it.fluidState.isSource }
             }
+            if (open) { level.setBlock(p, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS); n++ }
         }
+        if (n > 0) Trace.note(x, z, "water in the cave removed ($n)")
+    }
+
+    private fun strayWater(level: ServerLevel, s: Sanctuary, x: Int, z: Int) {
+        caveWater(level, s, x, z)
         val top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1
         val air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
         // over the lake (the ground under the water line, and no pond of its own here), no water stands above the

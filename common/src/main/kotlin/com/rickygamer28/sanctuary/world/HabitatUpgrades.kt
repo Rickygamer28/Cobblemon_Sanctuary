@@ -681,7 +681,9 @@ object HabitatUpgrades {
                     }
                 }
                 WATER_ID -> if (q.y > W || q.y <= target) return broke(s, key, "lake bed now $target")
-                else -> if (q.y > target) return broke(s, key, "land fell to $target")
+                // (the ground all round still that high: the land's just a little over its planned height there,
+                // as where two habitats' land blends; it didn't fall)
+                else -> if (q.y > target && !groundAround(level, q)) return broke(s, key, "land fell to $target")
             }
         }
         for (r in p.rests) {
@@ -736,6 +738,25 @@ object HabitatUpgrades {
         return any
     }
 
+    /** The ground on all four sides of [q] reaches up to its height at least (so a block there is part of the ground). */
+    private fun groundAround(level: ServerLevel, q: BlockPos): Boolean {
+        for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            val nx = q.x + d.stepX
+            val nz = q.z + d.stepZ
+            if (!level.hasChunk(nx shr 4, nz shr 4)) return false
+            var y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, nz) - 1
+            // (the ground, or a whole block set in it such as another piece's paving: not a post or a lamp on it)
+            while (y >= q.y) {
+                val np = BlockPos(nx, y, nz)
+                val st = level.getBlockState(np)
+                if (BiomeDresser.isNatural(st) || st.isCollisionShapeFullBlock(level, np) && !st.`is`(net.minecraft.tags.BlockTags.LOGS)) break
+                y--
+            }
+            if (y < q.y) return false
+        }
+        return true
+    }
+
     /** Takes a piece away: its blocks that are still there go (water first), and what they replaced comes back. */
     private fun takeDown(level: ServerLevel, s: Sanctuary, key: String, p: Piece) {
         // (the ground where it stood is looked at again by the leftover check: holes it leaves are filled)
@@ -750,7 +771,7 @@ object HabitatUpgrades {
             val st = level.getBlockState(q)
             if (p.placed[i] == AIR_ID) {
                 // dug out: the ground comes back if the land is still meant to be that high
-                if (Build.isFree(st) && p.orig[i] != AIR_ID && p.orig[i] != WATER_ID && q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS))
+                if (Build.isFree(st) && p.orig[i] != AIR_ID && p.orig[i] != WATER_ID && (q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS) || groundAround(level, q)))
                     level.setBlock(q, block(p.orig[i]).defaultBlockState(), FLAGS)
                 continue
             }
@@ -760,9 +781,12 @@ object HabitatUpgrades {
                 p.cave -> if (p.orig[i] == AIR_ID) Blocks.AIR.defaultBlockState() else block(p.orig[i]).defaultBlockState()
                 p.orig[i] == WATER_ID -> if (q.y in (target + 1)..W) Blocks.WATER.defaultBlockState() else if (q.y > target) Blocks.AIR.defaultBlockState() else null
                 p.orig[i] == AIR_ID -> if (q.y > target) Blocks.AIR.defaultBlockState() else null
-                else -> if (q.y <= target) block(p.orig[i]).defaultBlockState() else Blocks.AIR.defaultBlockState()
+                // (ground it was set into comes back while the ground all round is still that high: taken away, it
+                // left a hole two blocks deep that nobody could climb out of)
+                else -> if (q.y <= target || groundAround(level, q)) block(p.orig[i]).defaultBlockState() else Blocks.AIR.defaultBlockState()
             } ?: continue
             if (back.isAir) (level.getBlockEntity(q) as? net.minecraft.world.Container)?.let { net.minecraft.world.Containers.dropContents(level, q, it) }
+            if (back.isAir && !p.cave && p.orig[i] != AIR_ID && p.orig[i] != WATER_ID) Trace.note(q.x, q.z, "$key down: ground at y${q.y} not put back (land $target)")
             level.setBlock(q, back, FLAGS)
         }
         // the water still falling from the spring goes at once (not left to drain over the next seconds)
