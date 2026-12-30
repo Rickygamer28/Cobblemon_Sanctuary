@@ -1494,6 +1494,12 @@ object BiomeDresser {
         val extras = phase == Phase.ALL || phase == Phase.EXTRAS
         val (exp, slope) = around(s, x, z, target, ring)
         val ctx = Ctx(level, s, surface, randomFor(s, x, z), variantOf(s, zone), hit, exp, slope).also { it.remix = Remix.of(s, zone) }
+        // (the nature around is done by now: an apricorn left hanging from nothing over this column goes. When the
+        // ground rises under an old tree, its trunk is buried and its leaves cleared, but its fruit could stay up there)
+        if (phase == Phase.EXTRAS) for (yy in surface.y + 1..surface.y + 16) {
+            val p = BlockPos(x, yy, z)
+            if (isLooseApricorn(level, p)) { Trace.note(x, z, "loose apricorn at $yy cleared"); level.setBlock(p, b(Blocks.AIR), BULK) }
+        }
         // a winding route from the town out to the habitat's landmark
         if (target >= WATER_Y + 1 && hit.dist > s.size.hubRadius - 4 && onRoute(s, hit, x, z, ring)) {
             val (top, fill) = routeBlocks(zone, variantOf(s, zone))
