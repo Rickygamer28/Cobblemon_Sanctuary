@@ -1808,6 +1808,9 @@ object BiomeDresser {
         c.ground(b(Blocks.GRASS_BLOCK), b(Blocks.DIRT))
         // a tunnel joining two mountains' caves can pass deep under a meadow
         Caves.at(s, x, z)?.takeIf { it.link && it.ceil < G - 5 && hit.dist < s.size.radius - 2 }?.let { withPhase(Phase.ALL) { carveCave(level, s, x, z, it, G, ring) } }
+        // and an awake mountain's cave mouth that reaches over its border into the meadow is opened, as it is in the
+        // mountain (covered over, its way in was blocked; a small valley's mountains are close enough for that)
+            ?: Caves.at(s, x, z)?.takeIf { it.mouth && hit.dist < s.size.radius - 2 && !Landmarks.near(s, x, z) }?.let { withPhase(Phase.ALL) { carveCave(level, s, x, z, it, h, ring) } }
         when {
             c.chance(0.2) -> c.place(b(Blocks.SHORT_GRASS))
             c.chance(0.01) -> c.place(c.pick(b(Blocks.DANDELION), b(Blocks.POPPY), b(Blocks.OXEYE_DAISY)))

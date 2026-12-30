@@ -459,6 +459,14 @@ object SanctuaryGenerator {
                 run { Trace.rebuild("ground too high", x, z); s.generationDirty = true }
                 continue
             }
+            // a lone pillar of old ground (3 or more over its height, its sides lower): what stood by it went (a town
+            // building taken down, a river's banks moved), and it was left standing
+            if (!inDen && Caves.at(s, x, z) == null && lonePillar(level, s, x, z, top, target) && mayCut(s, idx)) {
+                Trace.note(x, z, "lone pillar $top->$target")
+                s.dressed.clear(idx)
+                run { Trace.rebuild("lone pillar", x, z); s.generationDirty = true }
+                continue
+            }
             // leftovers standing in a lake (an old post, lantern or log from before it was a lake): the floating check
             // leaves alone whatever touches water, so they're looked for here
             if (target < BiomeDresser.WATER_Y && !inDen) {
@@ -1095,6 +1103,39 @@ object SanctuaryGenerator {
         @Suppress("UNUSED_VARIABLE") val r = ring
         @Suppress("UNUSED_VARIABLE") val q = s
         return true
+    }
+
+    /**
+     * A lone pillar: natural ground 3 or more over its height, with at least three of its four sides 2 lower than it
+     * (as the leftover check sees it). Plants on it don't count; anything built doesn't count as ground.
+     */
+    private fun lonePillar(level: ServerLevel, s: Sanctuary, x: Int, z: Int, top: Int, target: Int): Boolean {
+        if (top < target + 3) return false
+        var g = top
+        while (g >= target + 3) {
+            val st = level.getBlockState(BlockPos(x, g, z))
+            if (BiomeDresser.isNatural(st) && st.fluidState.isEmpty) break
+            if (!st.canBeReplaced() && !st.`is`(net.minecraft.world.level.block.Blocks.SNOW)) return false
+            g--
+        }
+        if (g < target + 3) return false
+        val blocks = ArrayList<net.minecraft.world.level.block.Block>()
+        for (y in target + 1..g) {
+            val st = level.getBlockState(BlockPos(x, y, z))
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return false
+            blocks += st.block
+        }
+        // (a habitat's own rock standing on the ground, a boulder or a spire, is meant to be there: as the leftover
+        // check sees it, so nothing it lets be is taken down)
+        if (blocks.all { it in com.rickygamer28.sanctuary.SelfTest.DECOR_ROCK } && (blocks.any { it !in com.rickygamer28.sanctuary.SelfTest.PLAIN_ROCK } || blocks.size <= 3)) return false
+        var lower = 0
+        for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            val nx = x + d.stepX; val nz = z + d.stepZ
+            if (!level.hasChunk(nx shr 4, nz shr 4)) return false
+            if (level.getHeight(Heightmap.Types.OCEAN_FLOOR, nx, nz) - 1 <= g - 2) lower++
+        }
+        @Suppress("UNUSED_VARIABLE") val q = s
+        return lower >= 3
     }
 
     private fun tooTall(level: ServerLevel, s: Sanctuary, x: Int, z: Int, ring: List<String>, top: Int, target: Int): Boolean {

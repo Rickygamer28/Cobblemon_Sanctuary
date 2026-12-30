@@ -792,7 +792,7 @@ object SelfTest {
         try { File("selftest-report.txt").writeText(report.toString()) } catch (_: Exception) {}
     }
 
-    private val DECOR_ROCK = setOf(Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.PACKED_ICE, Blocks.BASALT, Blocks.POLISHED_ANDESITE,
+    internal val DECOR_ROCK = setOf(Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.PACKED_ICE, Blocks.BASALT, Blocks.POLISHED_ANDESITE,
         Blocks.SMOOTH_STONE, Blocks.BONE_BLOCK, Blocks.CALCITE, Blocks.AMETHYST_BLOCK, Blocks.STONE, Blocks.ANDESITE, Blocks.WEATHERED_COPPER,
         Blocks.EXPOSED_COPPER, Blocks.RAW_IRON_BLOCK, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SNOW_BLOCK,
         // (the ruined plateaus' broken pillars)
@@ -803,7 +803,7 @@ object SelfTest {
         com.rickygamer28.sanctuary.world.CustomTypes.DECOR
 
     /** Plain rock alone above the ground could be a leftover, so it isn't excused as a decoration. */
-    private val PLAIN_ROCK = setOf(Blocks.STONE, Blocks.ANDESITE, Blocks.SNOW_BLOCK, Blocks.BLACKSTONE)
+    internal val PLAIN_ROCK = setOf(Blocks.STONE, Blocks.ANDESITE, Blocks.SNOW_BLOCK, Blocks.BLACKSTONE)
 
     private val FIRST = listOf("water", "grass", "fire", "rock")
     /** Two custom types (as Gravelmon's would be), each with a habitat of its own from the start… */
