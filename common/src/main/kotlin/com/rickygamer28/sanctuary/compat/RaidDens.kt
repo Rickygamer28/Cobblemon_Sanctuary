@@ -149,7 +149,9 @@ object RaidDens {
             val here = isCrystal(st)
             val off = !on(s)
             val noBoss = here && now - (s.raidDenUntil - RECOVERY) > 20L * 90 && bossId(level, p) == null
-            if (!here || ((now >= s.raidDenUntil || off || noBoss) && !inProgress(level, p))) {
+            // (and once its raid has been won, Raid Dens puts it out: it goes)
+            val spent = here && st.properties.firstOrNull { it.name == "is_active" }?.let { st.getValue(it) == false } == true
+            if (!here || ((now >= s.raidDenUntil || off || noBoss || spent) && !inProgress(level, p))) {
                 if (here) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)
                 s.raidDenZone = ""
                 Sanctuaries.data(level).setDirty()

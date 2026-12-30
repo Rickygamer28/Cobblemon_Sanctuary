@@ -151,16 +151,19 @@ object CobbleDollars {
         if (!present || !SanctuaryConfig.basketSelling.get()) return "Selling from the basket is off on this server."
         if (api == null) return "CobbleDollars isn't a version the sanctuary knows."
         var n = 0; var total = 0L
+        val sold = ArrayList<Int>()
         for (i in 0 until box.containerSize) {
             val st = box.getItem(i)
             val v = price(player.server, st)
             if (v <= 0) continue
             n += st.count; total += v * st.count
-            box.setItem(i, ItemStack.EMPTY)
+            sold += i
         }
         if (n == 0) return "The bank doesn't buy anything that's in the basket."
+        // (paid first: the items only go once the money is theirs)
+        if (!give(player, total)) return "Couldn't pay you, so nothing was sold."
+        for (i in sold) box.setItem(i, ItemStack.EMPTY)
         box.setChanged()
-        give(player, total)
         return "Sold $n item${if (n == 1) "" else "s"} from the basket for ${format(total)} CobbleDollars."
     }
 
@@ -201,13 +204,31 @@ object CobbleDollars {
 
     private fun merchantOn(s: Sanctuary) = present && runCatching { SanctuaryConfig.townMerchant.get() }.getOrDefault(true) && s.on("merchant")
 
-    /** Where the merchant's stall is: by the berry market once it's up, otherwise by the Gathering Post. */
+    /**
+     * Where the merchant's stall is: in front of the berry market once it's up (on its plaza side), otherwise beside the
+     * Gathering Post; on open ground with room to stand (a few spots round it are tried).
+     */
     fun stall(level: ServerLevel, s: Sanctuary): BlockPos? {
         val market = s.landmarks[TownBuildings.PREFIX + "market"]?.takeIf { it != Landmarks.NONE }?.let { BlockPos.of(it) }
         val post = s.landmarks[TownBuildings.PREFIX + "basket"]?.takeIf { it != Landmarks.NONE }?.let { BlockPos.of(it) } ?: s.basketPos
-        val base = market?.let { it.offset(0, 0, -7) } ?: post?.offset(4, 0, -4) ?: return null
-        if (!level.hasChunk(base.x shr 4, base.z shr 4)) return null
-        return BlockPos(base.x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base.x, base.z), base.z)
+        val (from, out) = if (market != null) market to 8.0 else (post ?: return null) to 5.0
+        // (towards the plaza's middle; beside it when it is the middle)
+        var dx = (s.center.x - from.x).toDouble(); var dz = (s.center.z - from.z).toDouble()
+        val d = kotlin.math.sqrt(dx * dx + dz * dz)
+        if (d < 1.0) { dx = 1.0; dz = 0.0 } else { dx /= d; dz /= d }
+        val bx = from.x + (dx * out).toInt(); val bz = from.z + (dz * out).toInt()
+        if (!level.hasChunk(bx shr 4, bz shr 4)) return null
+        for ((ox, oz) in listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1, 2 to 1, -2 to -1, 1 to 2, -1 to -2)) {
+            val x = bx + ox; val z = bz + oz
+            if (!level.hasChunk(x shr 4, z shr 4)) continue
+            val y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
+            val p = BlockPos(x, y, z)
+            val below = level.getBlockState(p.below())
+            if (!below.fluidState.isEmpty || !below.isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) continue
+            if (!level.getBlockState(p).isAir || !level.getBlockState(p.above()).isAir) continue
+            return p
+        }
+        return null
     }
 
     /** Every half minute with players about: the merchant is at its stall (one of them), or gone when it's off. */
@@ -224,16 +245,25 @@ object CobbleDollars {
         here.drop(1).forEach { it.discard() }
         val m = here.firstOrNull()
         if (m != null) {
-            if (m.distanceToSqr(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5) > 4.0) m.moveTo(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5, 180f, 0f)
+            if (m.distanceToSqr(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5) > 4.0) {
+                val yaw = faceCenter(s, spot)
+                m.moveTo(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5, yaw, 0f)
+                m.yHeadRot = yaw
+            }
             return
         }
         spawnMerchant(level, s, type, spot)
     }
 
+    /** The way from [spot] to the plaza's middle, as a yaw. */
+    private fun faceCenter(s: Sanctuary, spot: BlockPos): Float =
+        (Math.toDegrees(kotlin.math.atan2((s.center.z - spot.z).toDouble(), (s.center.x - spot.x).toDouble())) - 90.0).toFloat()
+
     private fun spawnMerchant(level: ServerLevel, s: Sanctuary, type: EntityType<net.minecraft.world.entity.Entity>, spot: BlockPos): Boolean {
         return runCatching {
             val e = type.create(level) ?: return false
-            e.moveTo(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5, 180f, 0f)
+            val yaw = faceCenter(s, spot)
+            e.moveTo(spot.x + 0.5, spot.y.toDouble(), spot.z + 0.5, yaw, 0f)
             if (e is Mob) {
                 e.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null)
                 e.setPersistenceRequired()
@@ -241,7 +271,7 @@ object CobbleDollars {
             }
             e.isInvulnerable = true
             e.addTag(MERCHANT_TAG); e.addTag("$MERCHANT_TAG:${s.id}")
-            e.yRot = 180f; e.yHeadRot = 180f
+            e.yRot = yaw; e.yHeadRot = yaw
             level.addFreshEntity(e)
         }.onFailure { CobblemonSanctuary.LOGGER.warn("Couldn't put the town merchant up: {}", it.toString()) }.getOrDefault(false)
     }

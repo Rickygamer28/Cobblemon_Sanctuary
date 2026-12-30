@@ -105,18 +105,26 @@ object ShadowedHearts {
             .onFailure { CobblemonSanctuary.LOGGER.warn("Shadowed Hearts test: {}", it.toString()) }.getOrDefault(false)
     }
 
-    /** For the self test: opens its heart as living here for [steps] minutes would. */
+    /** For the self test: opens its heart [steps] chamber steps. */
     fun testSoothe(pk: Pokemon, steps: Int) = soothe(pk, pk.entity, steps)
 
     private fun on(s: Sanctuary) = present && runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.shadowHearts.get() }.getOrDefault(true) && s.on("shadows")
 
+    /** When each Shadow Pokémon was last cared for (care opens a heart once every few minutes, not with every click). */
+    private val caredAt = java.util.concurrent.ConcurrentHashMap<UUID, Long>()
+    private const val CARE_WAIT = 20L * 60 * 3
+
     /**
-     * Petting, playing with or feeding a shadow resident: care, as Shadowed Hearts counts it, and its heart opens a little
-     * (as much as [amount] minutes of living here would open it).
+     * Petting, playing with or feeding a shadow resident: its heart opens a little (one step of Shadowed Hearts'
+     * Purification Chamber, by its own amounts), once every three minutes at most.
      */
     fun cared(s: Sanctuary, player: ServerPlayer, pk: Pokemon, e: PokemonEntity?, amount: Int) {
         if (!on(s) || !isShadow(pk)) return
-        if (!soothe(pk, e, amount * 4)) return
+        val now = player.server.tickCount.toLong()
+        if (now - (caredAt[pk.uuid] ?: Long.MIN_VALUE / 2) < CARE_WAIT) return
+        if (!soothe(pk, e, 1)) return
+        caredAt[pk.uuid] = now
+        if (caredAt.size > 2000) caredAt.entries.removeIf { now - it.value > CARE_WAIT }
         if (e != null && !e.isRemoved) (e.level() as? ServerLevel)?.sendParticles(ParticleTypes.END_ROD, e.x, e.y + e.bbHeight * 0.7, e.z, 4, 0.3, 0.3, 0.3, 0.02)
     }
 
@@ -151,12 +159,20 @@ object ShadowedHearts {
         if (seenShadow.size > 4000) seenShadow.clear()
         if (!on(s)) return
         val shrine = shrine(s)
-        // hearts open slowly living here (as in the Purification Chamber), twice as fast near the Relic Shrine
+        // (the shrine's Relic Stone: back on its plinth if someone took it)
+        if (shrine != null && level.hasChunk(shrine.x shr 4, shrine.z shr 4)) {
+            val top = shrine.above()
+            val stone = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(RELIC_STONE))
+            if (stone != net.minecraft.world.level.block.Blocks.AIR && level.getBlockState(shrine).`is`(net.minecraft.world.level.block.Blocks.CHISELED_DEEPSLATE) && level.getBlockState(top).isAir)
+                level.setBlock(top, stone.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL)
+        }
+        // hearts open slowly living here (a chamber step every six minutes or so: a heart opens in about two hours),
+        // twice as fast near the Relic Shrine
         for (r in rt.live.values) {
             val pk = r.pokemon
             if (!isShadow(pk) || r.entity.isRemoved) continue
             val near = shrine != null && r.entity.blockPosition().distSqr(shrine) < 24.0 * 24.0
-            soothe(pk, r.entity, if (near) 2 else 1)
+            if (level.random.nextInt(if (near) 12 else 24) == 0) soothe(pk, r.entity, 1)
             if (near && level.random.nextInt(3) == 0)
                 level.sendParticles(ParticleTypes.END_ROD, r.entity.x, r.entity.y + r.entity.bbHeight * 0.6, r.entity.z, 2, 0.3, 0.3, 0.3, 0.01)
         }
@@ -171,7 +187,7 @@ object ShadowedHearts {
                 it.entity.distanceToSqr(lonely.entity) < 20.0 * 20.0 && s.relation(it.pokemonId, lonely.pokemonId) >= 20
         }.maxByOrNull { s.relation(it.pokemonId, lonely.pokemonId) } ?: return
         Scenes.start(level, s, rt, friend, lonely, Scenes.Kind.NUZZLE, now)
-        soothe(lonely.pokemon, lonely.entity, 3)
+        soothe(lonely.pokemon, lonely.entity, 1)
         if (level.random.nextInt(4) == 0)
             s.logEvent("${friend.pokemon.getDisplayName(false).string} comforted ${lonely.pokemon.getDisplayName(false).string}, whose heart is still closed.")
     }
@@ -180,12 +196,18 @@ object ShadowedHearts {
      * A Pokémon stopped being a Shadow Pokémon (Shadowed Hearts says so, or a resident is found changed). If it was one
      * of a sanctuary's, the valley celebrates (when its owner has Shadow hearts on), the log tells of it and the Dex marks it.
      */
-    fun stateChanged(pk: Pokemon) {
+    @JvmOverloads
+    fun stateChanged(pk: Pokemon, test: Boolean = false) {
         if (isShadow(pk)) return
         val sid = seenShadow.remove(pk.uuid) ?: return
         val server = com.rickygamer28.sanctuary.CobblemonSanctuary.server ?: return
         val level = runCatching { com.rickygamer28.sanctuary.SanctuaryDimension.level(server) }.getOrNull() ?: return
         val s = Sanctuaries.data(level).sanctuaries[sid] ?: return
+        // (only one purified here: a resident, or one in its trainer's party while they're in this sanctuary)
+        val trainer = pk.getOwnerUUID()?.let { server.playerList.getPlayer(it) }
+        val resident = Residents.runtimeOrNull(s.id)?.roster?.any { it.pokemon.uuid == pk.uuid } == true
+        val withTrainer = trainer != null && trainer.level() === level && Sanctuaries.at(level, trainer.blockPosition())?.id == s.id
+        if (!resident && !withTrainer && !test) return
         val now = level.gameTime
         if ((celebrated[pk.uuid] ?: Long.MIN_VALUE) > now - 20L * 60) return
         celebrated[pk.uuid] = now
@@ -196,7 +218,7 @@ object ShadowedHearts {
         Sanctuaries.data(level).setDirty()
         if (!on(s)) return
         // the light show where it is: out in the valley, or beside its trainer (at the Relic Shrine, say)
-        val owner = pk.getOwnerUUID()?.let { server.playerList.getPlayer(it) }
+        val owner = trainer
         val entity = Residents.runtimeOrNull(s.id)?.live?.get(pk.uuid)?.entity?.takeIf { !it.isRemoved }
             ?: pk.entity?.takeIf { !it.isRemoved && it.level() === level }
         if (entity != null) lightShow(level, entity)
@@ -232,5 +254,5 @@ object ShadowedHearts {
     fun ready(): Boolean = api != null
 
     /** For the self test: [pk] was a shadow of [s]'s (as if seen there), and now it isn't: what follows. */
-    fun testPurified(s: Sanctuary, pk: Pokemon) { seenShadow[pk.uuid] = s.id; celebrated.remove(pk.uuid); stateChanged(pk) }
+    fun testPurified(s: Sanctuary, pk: Pokemon) { seenShadow[pk.uuid] = s.id; celebrated.remove(pk.uuid); stateChanged(pk, test = true) }
 }
