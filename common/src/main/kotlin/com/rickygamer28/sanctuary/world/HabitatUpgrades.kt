@@ -633,6 +633,8 @@ object HabitatUpgrades {
 
     /** Why each piece was last found broken (for the self-test). */
     private val brokeWhy = HashMap<Pair<java.util.UUID, String>, String>()
+    /** For the self-test: what the last heal made of each piece, and when. */
+    private val healSaw = HashMap<Pair<java.util.UUID, String>, String>()
 
     private fun broke(s: Sanctuary, key: String, why: String): Boolean { brokeWhy[s.id to key] = why; return false }
 
@@ -717,7 +719,9 @@ object HabitatUpgrades {
         healFrom = (healFrom + n) % maxOf(1, keys.size)
         for (key in order) {
             val p = s.habitatPieces[key] ?: continue
-            if (intact(level, s, key, p, lv) != false) {
+            val ok = intact(level, s, key, p, lv)
+            if (com.rickygamer28.sanctuary.SelfTest.active) healSaw[s.id to key] = "$ok at ${level.gameTime}"
+            if (ok != false) {
                 // a rebuild forgot the spot (it clears the valley's spots): give it back
                 for (i in p.spots.indices) if (!s.props.containsKey(p.spots[i]) && !level.getBlockState(BlockPos.of(p.spots[i])).isAir) s.props[p.spots[i]] = p.spotKinds[i]
                 continue
@@ -892,7 +896,7 @@ object HabitatUpgrades {
             blocks += p.blocks.size
             val first = BlockPos.of(p.blocks[0])
             when (intact(level, s, key, p, lv)) {
-                false -> find("habitat piece broken", first.x, first.y, first.z, key)
+                false -> find("habitat piece broken", first.x, first.y, first.z, "$key (${brokeWhy[s.id to key] ?: "?"}; mended ${mended[s.id to key] ?: 0}, given up ${key in given[s.id].orEmpty()}, heal saw ${healSaw[s.id to key] ?: "nothing"}, now ${level.gameTime}, settled ${level.gameTime - (settledAt[s.id] ?: level.gameTime)} ticks ago)")
                 null -> find("habitat piece not loaded", first.x, first.y, first.z, key)
                 true -> {}
             }
