@@ -371,6 +371,16 @@ object HabitatUpgrades {
 
     fun busy(s: Sanctuary): Boolean = pending(s) > 0
 
+    /** For the self-test: the chunks of pieces that aren't loaded (so they can't be checked and mended). */
+    fun unloadedChunks(level: ServerLevel, s: Sanctuary): Set<net.minecraft.world.level.ChunkPos> {
+        val out = HashSet<net.minecraft.world.level.ChunkPos>()
+        for (p in s.habitatPieces.values) for (b in p.blocks) {
+            val q = BlockPos.of(b)
+            if (!level.hasChunk(q.x shr 4, q.z shr 4)) out += net.minecraft.world.level.ChunkPos(q.x shr 4, q.z shr 4)
+        }
+        return out
+    }
+
     /** Called every two seconds once the valley is built and checked. */
     fun tick(level: ServerLevel, s: Sanctuary) {
         val lv = Requests.level(s)

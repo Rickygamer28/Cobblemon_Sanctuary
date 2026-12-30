@@ -39,6 +39,8 @@ object SelfTest {
     private var stage = 0
     private var stageStart = 0L
     private var idleSince = -1L
+    /** Chunks loaded for the Valley Heart's pieces (see where it's used). */
+    private val piecesForced = HashSet<net.minecraft.world.level.ChunkPos>()
     private var startedAt = 0L
     private val report = StringBuilder()
     private const val MAX_STAGE_TICKS = 20L * 60 * 12
@@ -86,6 +88,16 @@ object SelfTest {
         val settled = idleSince >= 0 && now - idleSince > 20L * 60 &&
             (!com.rickygamer28.sanctuary.world.HabitatUpgrades.busy(sanctuary) || now - idleSince > 20L * 240)
         if (!settled && !timedOut) return
+        // (the Valley Heart's pieces in chunks that unloaded can't be mended: a player walking there loads them.
+        // So they're loaded now, as by a player, and the pieces get a few more seconds to be seen to)
+        if (!timedOut) {
+            val away = com.rickygamer28.sanctuary.world.HabitatUpgrades.unloadedChunks(level, sanctuary).filter { piecesForced.add(it) }
+            if (away.isNotEmpty()) {
+                for (c in away) level.setChunkForced(c.x, c.z, true)
+                idleSince = now - 20L * 60 + 200
+                return
+            }
+        }
         val secs = (now - stageStart) / 20.0
         when (stage) {
             0 -> {
