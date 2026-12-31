@@ -101,6 +101,8 @@ object RouteDecor {
         val here = level.getBlockState(pos)
         if (!here.isAir && !here.canBeReplaced()) return null
         if (!level.getBlockState(pos.above()).isAir) return null
+        // (nothing of wood by lava: a lava field's pool, a vent)
+        for (dx in -4..4) for (dz in -4..4) for (dy in -2..1) if (level.getFluidState(pos.offset(dx, dy, dz)).`is`(net.minecraft.tags.FluidTags.LAVA)) return null
         return pos
     }
 
