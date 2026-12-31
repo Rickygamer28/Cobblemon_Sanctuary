@@ -683,6 +683,17 @@ object HabitatUpgrades {
     }
 
     private fun commit(ctx: Ctx, key: String, b: Build, info: IntArray, parent: String?): Piece? {
+        // (water put where a cave runs beside or under it would run off into the cave)
+        if (!b.cave) for ((k, st) in b.plan) {
+            if (!st.`is`(Blocks.WATER)) continue
+            val q = BlockPos.of(k)
+            for (d in listOf(Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST)) {
+                val n = q.relative(d)
+                if (b.plan.containsKey(n.asLong()) || Caves.at(ctx.s, n.x, n.z) == null) continue
+                val ns = ctx.level.getBlockState(n)
+                if (ns.isAir || !ns.fluidState.isEmpty) { whyNot[ctx.s.id to key] = "water by a cave"; return null }
+            }
+        }
         val piece = b.commit(info, parent) ?: return null
         val s = ctx.s
         s.habitatPieces[key] = piece
@@ -729,6 +740,17 @@ object HabitatUpgrades {
             // the habitat moved, fell asleep or got another look
             if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return broke(s, key, "habitat moved")
             if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
+        }
+        // its water spills into a cave dug beside or under it since (the water would run on into the cave for ever)
+        if (!p.cave) for (i in p.blocks.indices) {
+            if (p.placed[i] != WATER_ID) continue
+            val q = BlockPos.of(p.blocks[i])
+            for (d in listOf(Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST)) {
+                val n = q.relative(d)
+                if (n.asLong() in cover(s).blocks || Caves.at(s, n.x, n.z) == null || !level.hasChunk(n.x shr 4, n.z shr 4)) continue
+                val ns = level.getBlockState(n)
+                if (ns.isAir || ns.`is`(Blocks.WATER) && !ns.fluidState.isSource) return broke(s, key, "leaks into a cave at y${n.y}")
+            }
         }
         for (i in p.blocks.indices) {
             val q = BlockPos.of(p.blocks[i])
@@ -800,7 +822,7 @@ object HabitatUpgrades {
             val why = brokeWhy[s.id to key].orEmpty()
             val changedLand = why.startsWith("habitat moved") || why.startsWith("river moved") || why.startsWith("new look") || why.startsWith("land ") ||
                 why.startsWith("lake bed") || why.startsWith("ground under") || why.startsWith("feature gone") || why.startsWith("heart level") ||
-                why.startsWith("workers off") || why.startsWith("legend gone")
+                why.startsWith("workers off") || why.startsWith("legend gone") || why.startsWith("leaks into")
             val m = (mended[s.id to key] ?: 0) + (if (changedLand) 0 else 1)
             mended[s.id to key] = m
             if (m > 3) given.getOrPut(s.id) { HashSet() } += key
