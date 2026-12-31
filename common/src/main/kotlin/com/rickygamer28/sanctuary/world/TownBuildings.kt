@@ -155,8 +155,9 @@ object TownBuildings {
             return
         }
         val lv = Requests.level(s)
-        // (one search's worth of time a call, shared: a building with no room left doesn't hold up the others)
-        val deadline = System.nanoTime() + 4_000_000L
+        // (one search's worth of time a call, shared; a building part way through looking keeps its place in line, so
+        // the big ones get first pick, but one that's looked everywhere without luck lets the next one look)
+        val deadline = System.nanoTime() + 8_000_000L
         for ((kind, need) in order()) {
             if (!due(s, kind, lv, need)) continue
             // looking for room takes a little work: at most every half minute per building
@@ -166,9 +167,9 @@ object TownBuildings {
             val budget = Budget(searchedUpTo[key] ?: 0, deadline)
             val spot = find(level, s, kind, budget)
             if (spot == null) {
-                // out of time: on from there in a moment (the others due get their turn in between); looked
-                // everywhere: again in half a minute, and the next one due may look now
-                if (budget.outOfTime) { searchedUpTo[key] = budget.seen - 1; nextTry[key] = level.gameTime + 41L; return }
+                // out of time: on from there next time (still first in line); looked everywhere: again in half a
+                // minute, and the next one due may look now
+                if (budget.outOfTime) { searchedUpTo[key] = budget.seen - 1; nextTry[key] = level.gameTime; return }
                 searchedUpTo.remove(key)
                 continue
             }
