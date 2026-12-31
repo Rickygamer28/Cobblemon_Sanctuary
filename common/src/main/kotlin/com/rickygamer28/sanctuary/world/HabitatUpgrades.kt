@@ -799,12 +799,16 @@ object HabitatUpgrades {
         return any
     }
 
-    /** The ground on all four sides of [q] reaches up to its height at least (so a block there is part of the ground). */
+    /**
+     * The ground on at least two of [q]'s four sides reaches up to its height (so a block there is part of the
+     * ground: taken away, it would leave a pit).
+     */
     private fun groundAround(level: ServerLevel, q: BlockPos): Boolean {
+        var high = 0
         for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
             val nx = q.x + d.stepX
             val nz = q.z + d.stepZ
-            if (!level.hasChunk(nx shr 4, nz shr 4)) return false
+            if (!level.hasChunk(nx shr 4, nz shr 4)) continue
             var y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, nz) - 1
             // (the ground, or a whole block set in it such as another piece's paving: not a post or a lamp on it)
             while (y >= q.y) {
@@ -813,9 +817,9 @@ object HabitatUpgrades {
                 if (BiomeDresser.isNatural(st) || st.isCollisionShapeFullBlock(level, np) && !st.`is`(net.minecraft.tags.BlockTags.LOGS)) break
                 y--
             }
-            if (y < q.y) return false
+            if (y >= q.y) high++
         }
-        return true
+        return high >= 2
     }
 
     /** Takes a piece away: its blocks that are still there go (water first), and what they replaced comes back. */

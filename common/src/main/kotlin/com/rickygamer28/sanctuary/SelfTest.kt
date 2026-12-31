@@ -66,7 +66,7 @@ object SelfTest {
         val level = SanctuaryDimension.level(server)
         Trace.on = true
         Trace.tick = server.tickCount.toLong()
-        if (!announced) { announced = true; CobblemonSanctuary.LOGGER.info("[selftest] active, size {}, dimension {}", sizeArg, if (level == null) "MISSING" else "ok") }
+        if (!announced) { Sampler.start(Thread.currentThread()); announced = true; CobblemonSanctuary.LOGGER.info("[selftest] active, size {}, dimension {}", sizeArg, if (level == null) "MISSING" else "ok") }
         if (level == null) return
         if (sizeArg == "SHOWCASE" || sizeArg == "RIVERS") { riversOff = false; Showcase.tick(server, level, sizeArg); return }
         val data = SanctuaryData.get(server)
@@ -1242,6 +1242,7 @@ object SelfTest {
     private fun scan(level: ServerLevel, s: Sanctuary) {
         log("time spent: ${Perf.report()}")
         Perf.reset()
+        log("server thread: ${Sampler.report()}")
         scanLevel = level
         val f = linkedMapOf<String, Finding>()
         fun find(name: String) = f.getOrPut(name) { Finding(name) }
