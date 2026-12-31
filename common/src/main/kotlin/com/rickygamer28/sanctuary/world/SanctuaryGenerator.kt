@@ -236,15 +236,34 @@ object SanctuaryGenerator {
     /** For the self-test: when each wave of the passes finished (seconds into the pass), and how often a wave stopped to wait for chunks. */
     private val timeline = HashMap<UUID, ArrayList<String>>()
     private val waits = HashMap<UUID, IntArray>()
+    private val passMarks = HashMap<UUID, LinkedHashMap<String, String>>()
+    private val passCount = HashMap<UUID, Int>()
+    private val stageStart = HashMap<UUID, Long>()
     private fun mark(s: Sanctuary, what: String) {
         val t0 = passStart[s.id] ?: return
+        val m = passMarks.getOrPut(s.id) { LinkedHashMap() }
+        if (what !in m) m[what] = "%.1f".format((System.currentTimeMillis() - t0) / 1000.0)
+    }
+    /** A pass begins: the one before goes into the timeline. */
+    private fun passBegins(s: Sanctuary) {
+        if (!com.rickygamer28.sanctuary.SelfTest.active) return
+        val now = System.currentTimeMillis()
+        val st = stageStart.getOrPut(s.id) { now }
+        flushPass(s)
+        passCount[s.id] = (passCount[s.id] ?: 0) + 1
+        passMarks[s.id] = linkedMapOf("start" to "%.0f".format((now - st) / 1000.0))
+    }
+    private fun flushPass(s: Sanctuary) {
+        val m = passMarks.remove(s.id) ?: return
         val l = timeline.getOrPut(s.id) { ArrayList() }
-        if (l.size < 60 && l.lastOrNull()?.startsWith("$what ") != true) l += "$what ${"%.1f".format((System.currentTimeMillis() - t0) / 1000.0)}s"
+        if (l.size < 40) l += m.entries.joinToString(" ") { "${it.key} ${it.value}" }
     }
     fun timeline(s: Sanctuary): String {
+        flushPass(s)
         val w = waits[s.id]
-        val out = timeline[s.id].orEmpty().joinToString(", ") + (w?.let { " | chunk waits: clear ${it[0]}, land ${it[1]}, nature ${it[2]}, extras ${it[3]}" } ?: "")
-        timeline.remove(s.id); waits.remove(s.id)
+        val out = "${passCount[s.id] ?: 0} passes [" + timeline[s.id].orEmpty().joinToString("; ") + "]" +
+            (w?.let { " | chunk waits: clear ${it[0]}, land ${it[1]}, nature ${it[2]}, extras ${it[3]}" } ?: "")
+        timeline.remove(s.id); waits.remove(s.id); passCount.remove(s.id); stageStart.remove(s.id)
         return out
     }
 
@@ -1333,6 +1352,7 @@ object SanctuaryGenerator {
             extrasCursors[s.id] = 0
             deferred.remove(s.id)
             passStart[s.id] = System.currentTimeMillis()
+            passBegins(s)
             passWork[s.id] = 0.0
             missedUnloaded[s.id] = false
             if (s.unlockedChanged) { s.unlockedChanged = false; recheckMeadow += s.id }
