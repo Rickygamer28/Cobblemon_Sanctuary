@@ -86,7 +86,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); Escapes.forget(id); toCheck.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); Escapes.forget(id); HeightPlan.forget(id); toCheck.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -158,10 +158,10 @@ object SanctuaryGenerator {
     private var budgetMs = 0.0
 
     /** Asks for the chunks of the next columns to be loaded. */
-    private fun prefetch(level: ServerLevel, s: Sanctuary, from: Int, total: Int, now: Long) {
+    private fun prefetch(level: ServerLevel, s: Sanctuary, from: Int, total: Int, now: Long, ahead: Int = 12000) {
         if (!loadChunks() || now % 2L != 0L) return
         var last = Long.MIN_VALUE
-        for (idx in from until minOf(total, from + 12000)) {
+        for (idx in from until minOf(total, from + ahead)) {
             val x = s.center.x + ColumnOrder.dx[idx]
             val z = s.center.z + ColumnOrder.dz[idx]
             val k = net.minecraft.world.level.ChunkPos.asLong(x shr 4, z shr 4)
@@ -207,7 +207,7 @@ object SanctuaryGenerator {
         return false
     }
 
-    fun isGrowing(s: Sanctuary) = s.generationDirty || cursors.containsKey(s.id)
+    fun isGrowing(s: Sanctuary) = s.generationDirty || cursors.containsKey(s.id) || (s.planned && s.state == SanctuaryState.ACTIVE && !HeightPlan.isReady(s))
 
     /** A chunk of this sanctuary just loaded: if parts were skipped earlier, try again soon. */
     fun nudge(s: Sanctuary, now: Long) {
@@ -1202,6 +1202,8 @@ object SanctuaryGenerator {
         if (s.state != SanctuaryState.ACTIVE) return
         // the region map is laid out once the residents are counted: wait for it
         if (!s.planned) return
+        // the valley's plan (every column's height) for the land as it is now: worked out first, a slice a tick
+        if (!HeightPlan.ensure(s, buildMillis(level))) return
         val now = level.gameTime
         pocketsMoved(s)
         // while it's being built: bridges go up where the land around a crossing is finished
@@ -1329,6 +1331,11 @@ object SanctuaryGenerator {
         val deadline = started + buildMillis(level) * 1_000_000L
         var scanned = 0
         prefetch(level, s, i, total, now)
+        // (and ahead of the waves after the land, and of the clearing: they used to load each chunk only when they
+        // got to it, and stopped for the tick each time, so the server sat idle most of the time while they waited)
+        clearCursors[s.id]?.takeIf { it < total }?.let { prefetch(level, s, it, total, now, 4000) }
+        natureCursors[s.id]?.takeIf { it < total && i >= total }?.let { prefetch(level, s, it, total, now) }
+        extrasCursors[s.id]?.takeIf { it < total && (natureCursors[s.id] ?: 0) >= total }?.let { prefetch(level, s, it, total, now) }
         val queue = deferred.getOrPut(s.id) { ArrayDeque() }
         /** Builds one column (its chunks are loaded). */
         fun build(idx: Int) {

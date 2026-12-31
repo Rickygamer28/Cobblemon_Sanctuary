@@ -804,6 +804,9 @@ object HabitatUpgrades {
      * ground: taken away, it would leave a pit).
      */
     private fun groundAround(level: ServerLevel, q: BlockPos): Boolean {
+        // (never over air: the land under it is lower now, and it would be left floating)
+        val under = level.getBlockState(q.below())
+        if (Build.isFree(under) || !under.fluidState.isEmpty) return false
         var high = 0
         for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
             val nx = q.x + d.stepX

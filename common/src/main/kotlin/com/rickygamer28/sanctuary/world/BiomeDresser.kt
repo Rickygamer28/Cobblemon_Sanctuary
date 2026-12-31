@@ -913,16 +913,38 @@ object BiomeDresser {
 
     /** Start remembering heights for [s] (only while the generator is working on it). */
     fun beginHeights(s: Sanctuary) {
-        // (the habitats' looks shape their ground too)
-        var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() + s.looksKey() * 13L +
-            (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (Rivers.enabled(s)) 4 else 0) + s.routeStyle * 8L + s.riverStyle * 64L
-        for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong()
-        // (and where the landmarks and the town's buildings stand: a river's banks aren't cut beside them, so when
-        // one is taken down, the heights by it change; remembered from before, its spot was built again too high)
-        k = k * 31 + landmarksKey(s)
+        val k = layoutKey(s)
         if (k != hcKey || s.id != hcFor) { hcKey = k; hcFor = s.id; stamp++ }
         hcOn = true
     }
+
+    /** Everything the shape of the land depends on, as one number (a new one: the heights are worked out again). */
+    fun layoutKey(s: Sanctuary): Long {
+        // (the habitats' looks shape their ground too)
+        var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() + s.looksKey() * 13L +
+            (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (Rivers.enabled(s)) 4 else 0) + s.routeStyle * 8L + s.riverStyle * 64L +
+            s.customSubs.hashCode() * 5L + s.customPockets.hashCode() * 11L + s.caveStyle * 23L + s.pocketStyle * 37L +
+            runCatching { SanctuaryConfig.townPercent.get() }.getOrDefault(0) * 41L
+        for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() + (hb.along * 3).toLong()
+        // (and where the landmarks and the town's buildings stand: a river's banks aren't cut beside them, so when
+        // one is taken down, the heights by it change; remembered from before, its spot was built again too high)
+        return k * 31 + landmarksKey(s)
+    }
+
+    /** The layout key, remembered for a moment (it's asked for with every height outside the builder). */
+    private var keyFor: java.util.UUID? = null
+    private var keyVal = 0L
+    private var keyAt = 0L
+    private fun keyNow(s: Sanctuary): Long {
+        if (hcOn && s.id == hcFor) return hcKey
+        val t = System.nanoTime()
+        if (keyFor == s.id && t - keyAt < 20_000_000L) return keyVal
+        keyFor = s.id; keyVal = layoutKey(s); keyAt = t
+        return keyVal
+    }
+
+    /** A column's height as the land's shape makes it, before the valley's plan puts it right (for the plan). */
+    fun rawHeight(s: Sanctuary, x: Int, z: Int, ring: List<String>): Int = computeHeight(s, x, z, ring)
 
     fun endHeights() { hcOn = false }
 
@@ -935,6 +957,8 @@ object BiomeDresser {
     }
 
     fun targetHeight(s: Sanctuary, x: Int, z: Int, ring: List<String>): Int {
+        // the valley's plan, when it's the plan for the land as it is now
+        if (!HeightPlan.computing && !Escapes.busy) HeightPlan.height(s, x, z, keyNow(s))?.let { return it }
         if (!hcOn || s.id != hcFor || Escapes.busy) return computeHeight(s, x, z, ring)
         val pos = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
         val slot = ((pos * -0x61c8864680b583ebL) ushr (64 - HC_BITS)).toInt()
