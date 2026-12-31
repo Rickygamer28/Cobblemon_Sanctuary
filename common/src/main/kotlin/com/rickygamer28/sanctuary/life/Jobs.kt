@@ -73,8 +73,16 @@ object Jobs {
 
     /** Called when a resident finishes a visit: does its job there if it has one. */
     fun afterVisit(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, r: LiveResident, kind: Props.Kind, at: BlockPos, now: Long) {
+        // a worker (Cobbleworkers / Cobblebase) at a spot where its work is done: that work, in place of a chore's find
+        val worked = com.rickygamer28.sanctuary.compat.Workers.work(level, s, r.pokemon, r.entity, kind.id, at, now)
+        if (worked != null) {
+            val (done, found) = worked
+            if (level.random.nextInt(if (found != null) 3 else 14) == 0)
+                s.logEvent("${r.name} $done" + (found?.let { " and brought ${it.hoverName.string} to the basket" } ?: "") + ".")
+        }
         val types = runCatching { TypeLogic.currentTypes(r.pokemon) }.getOrDefault(emptyList())
         val job = JOBS.firstOrNull { it.type in types && it.fits(kind) } ?: return
+        if (worked != null) { job.effect?.invoke(level, s, r, at); return }
         s.stat("jobs")
         job.effect?.invoke(level, s, r, at)
         var found: ItemStack? = null

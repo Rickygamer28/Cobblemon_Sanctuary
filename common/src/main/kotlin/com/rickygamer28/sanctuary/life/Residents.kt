@@ -166,6 +166,8 @@ object Residents {
         else if (rt.rosterDirty || now - rt.rosterAt > 200) com.rickygamer28.sanctuary.Perf.time("residents.roster") { refreshRoster(level, s, rt, now) }
         com.rickygamer28.sanctuary.Perf.time("residents.cleanUp") { cleanUp(rt) }
         com.rickygamer28.sanctuary.Perf.time("residents.gathering") { Gathering.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.legends") { Legends.tick(level, s, rt, now) }
+        com.rickygamer28.sanctuary.Perf.time("residents.sparkle") { com.rickygamer28.sanctuary.compat.ShinyDays.tick(level, s, rt, now) }
         com.rickygamer28.sanctuary.Perf.time("residents.growth") { Growth.tick(level, s, rt, now) }
         com.rickygamer28.sanctuary.Perf.time("residents.milestones") { Milestones.tick(level, s, rt, now) }
         com.rickygamer28.sanctuary.Perf.time("residents.requests") { Requests.tick(level, s, rt, now) }
@@ -187,6 +189,7 @@ object Residents {
         com.rickygamer28.sanctuary.Perf.time("residents.raids") { com.rickygamer28.sanctuary.compat.RaidDens.tick(level, s, rt, now, players) }
         com.rickygamer28.sanctuary.Perf.time("residents.merchant") { com.rickygamer28.sanctuary.compat.CobbleDollars.merchantTick(level, s, now, players) }
         com.rickygamer28.sanctuary.Perf.time("residents.mapOverlay") { com.rickygamer28.sanctuary.compat.MapOverlay.tick(level, s, now, players) }
+        com.rickygamer28.sanctuary.Perf.time("residents.moon") { com.rickygamer28.sanctuary.compat.MoonEvents.tick(level, s, now, players) }
         if (players.isEmpty()) {
             com.rickygamer28.sanctuary.Perf.time("residents.despawnAll") { despawnAll(rt) }
             Visitors.hideAll(s)

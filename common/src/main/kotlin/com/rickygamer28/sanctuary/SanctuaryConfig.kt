@@ -322,6 +322,29 @@ object SanctuaryConfig {
     val furniture: ModConfigSpec.BooleanValue = builder
         .comment("CobbleFurnies: the valley's benches, tables, lamps and the town's buildings use CobbleFurnies furniture.")
         .define("furniture", true)
+    val workers: ModConfigSpec.BooleanValue = builder
+        .comment("Cobbleworkers / Cobblebase: residents with one of their jobs or skills work at job spots in their habitat and bring what they find to the Gathering Basket.")
+        .define("workers", true)
+    val workerRate: ModConfigSpec.DoubleValue = builder
+        .comment("How often workers bring something back (1 = about once every few minutes each; 0 = they still work, but find nothing).")
+        .defineInRange("workerRate", 1.0, 0.0, 10.0)
+    val moonEvents: ModConfigSpec.BooleanValue = builder
+        .comment("Enhanced Celestials: its moons rise over the sanctuaries too, and stir their world events (a Blood Moon wakes the volcano, a Blue Moon brings the fireflies out).")
+        .define("moonEvents", true)
+    val moonShinyEggs: ModConfigSpec.BooleanValue = builder
+        .comment("Enhanced Celestials: eggs laid under a Blue Moon are more often shiny (twice as often; three times under a Super Blue Moon).")
+        .define("moonShinyEggs", true)
+    val shinyDays: ModConfigSpec.BooleanValue = builder
+        .comment("Cobblemon Shiny Days: on a Shiny Day, the residents it's for sparkle, and their eggs in the valley are a little more often shiny.")
+        .define("shinyDays", true)
+
+    // ---- legendaries living in the valley
+    val legendFinds: ModConfigSpec.BooleanValue = builder
+        .comment("A legendary or mythical resident now and then brings a rare find of its habitat's kind to the Gathering Basket.")
+        .define("legendFinds", true)
+    val legendShrines: ModConfigSpec.BooleanValue = builder
+        .comment("A legendary or mythical resident gets a small shrine in its home habitat (with the Valley Heart's habitat decorations).")
+        .define("legendShrines", true)
 
     // ---- growing up in the sanctuary
     val friendshipGrowthMinutes: ModConfigSpec.IntValue = builder

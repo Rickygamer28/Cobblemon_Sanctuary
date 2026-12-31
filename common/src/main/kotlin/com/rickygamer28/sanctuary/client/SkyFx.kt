@@ -138,6 +138,7 @@ object SkyFx {
         if (k == "news") { PhoneApps.onNews(t); return }
         if (k == "contacts") { NavContacts.onData(t); return }
         if (k == "regions") { ClientRegions.onData(t); return }
+        if (k == "moon") { ShowsFx.lunar = t.getString("m").ifEmpty { null }; return }
         if (k != "bomb" && k != "arc" && k != "strike") CobblemonSanctuary.LOGGER.info("Sanctuary: event effect '{}' (starts {}, now {})", k, t.getLong("start"), now)
         when (t.getString("k")) {
             "aurora" -> {
@@ -184,6 +185,7 @@ object SkyFx {
         val mc = Minecraft.getInstance()
         val level = mc.level
         if (level == null || level !== lastLevel) { clear(); lastLevel = level }
+        if (level == null) ShowsFx.lunar = null
         if (level == null || mc.isPaused) return
         if (level.dimension() != SanctuaryDimension.KEY) { clear(); return }
         val now = level.gameTime

@@ -19,6 +19,7 @@
     "ExpeditionBoardMathMixin",
     "ExpeditionBoardScreenMixin",
     "NavContactsMixin",
-    "NavOsMixin"
+    "NavOsMixin",
+    "XaeroHighlightersMixin"
   ]
 }

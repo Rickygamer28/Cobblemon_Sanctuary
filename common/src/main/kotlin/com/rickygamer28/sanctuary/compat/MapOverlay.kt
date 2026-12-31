@@ -12,18 +12,20 @@ import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
 /**
- * JourneyMap: the valley's region map for its maps. Players in a sanctuary are sent where each awake habitat is (the
- * region map's grid, the habitats' names and colours); the client's JourneyMap plugin draws their borders and names.
+ * JourneyMap and Xaero's World Map: the valley's region map for their maps. Players in a sanctuary are sent where each
+ * awake habitat is (the region map's grid, the habitats' names and colours); the client's JourneyMap plugin draws their
+ * borders and names, and Xaero's World Map (and Minimap, with it) colours the habitats' chunks. Sent whatever the
+ * server has installed, as these map mods are often only on the players' side (it's small, and only sent on changes).
  */
 object MapOverlay {
-    val present: Boolean by lazy { runCatching { Platform.current.isModLoaded("journeymap") }.getOrDefault(false) }
+    val present: Boolean by lazy { runCatching { Platform.current.isModLoaded("journeymap") || Platform.current.isModLoaded("xaeroworldmap") }.getOrDefault(false) }
 
     /** What each player was last sent (the sanctuary, and the map's version). */
     private val sent = HashMap<UUID, Pair<UUID, Int>>()
 
     /** Every few seconds for each sanctuary: anyone in it who hasn't its current map gets it. */
     fun tick(level: ServerLevel, s: Sanctuary, now: Long, players: List<ServerPlayer>) {
-        if (!present || players.isEmpty() || (now / 20L + (s.id.hashCode() and 7)) % 5L != 0L) return
+        if (players.isEmpty() || (now / 20L + (s.id.hashCode() and 7)) % 5L != 0L) return
         val here = players.filter { Sanctuaries.at(level, it.blockPosition())?.id == s.id }
         if (here.isEmpty()) return
         val map = RegionMap.build(s)

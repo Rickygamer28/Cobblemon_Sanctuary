@@ -74,7 +74,18 @@ object Settings {
         Setting("FTB Teams", "Teams can live in sanctuaries", C.ftbTeamMembers),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.Furniture.present) listOf(
         Setting("CobbleFurnies", "Furniture in the valley", C.furniture),
-    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.PastureLootBridge.present) listOf(
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.Workers.present) listOf(
+        Setting(com.rickygamer28.sanctuary.compat.Workers.mods, "Residents work", C.workers),
+        Setting(com.rickygamer28.sanctuary.compat.Workers.mods, "How often they find things", C.workerRate, 0.0, 10.0, 0.25),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.MoonEvents.present) listOf(
+        Setting("Enhanced Celestials", "Moons over the valley", C.moonEvents),
+        Setting("Enhanced Celestials", "Shiny eggs under a Blue Moon", C.moonShinyEggs),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ShinyDays.present) listOf(
+        Setting("Shiny Days", "Shiny Days in the valley", C.shinyDays),
+    ) else emptyList()) + listOf(
+        Setting("Legends", "Rare finds from legendaries", C.legendFinds),
+        Setting("Legends", "Shrines for legendaries", C.legendShrines),
+    ) + (if (com.rickygamer28.sanctuary.compat.PastureLootBridge.present) listOf(
         Setting("Pasture Loot", "Its rules for the basket", C.basketPastureLoot),
     ) else emptyList()) }
 

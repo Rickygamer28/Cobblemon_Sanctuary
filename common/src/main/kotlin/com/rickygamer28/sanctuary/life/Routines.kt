@@ -76,8 +76,11 @@ object Routines {
         if (!night && !r.swimmer && level.random.nextInt((1500 / r.personality.appetite).toInt().coerceAtLeast(100)) == 0) planMeal(level, s, rt, r, now)
         // ---- a visit to one of the biome's spots: a log, a rock, a pool, a campfire… (owls go at night)
         if (PropVisits.going(level, s, rt, r, now)) return true
+        // (workers, Cobbleworkers / Cobblebase, go to their job spots three times as often, by day)
         if ((!night || owl) && !r.swimmer && r.snackSpot == null &&
-            level.random.nextInt((420 / r.personality.props).toInt().coerceAtLeast(60)) == 0 &&
+            level.random.nextInt((140 / r.personality.props).toInt().coerceAtLeast(20)) == 0 &&
+            (level.random.nextInt(3) == 0 || !night && com.rickygamer28.sanctuary.compat.Workers.present &&
+                runCatching { com.rickygamer28.sanctuary.compat.Workers.works(level, s, r.pokemon) }.getOrDefault(false)) &&
             PropVisits.plan(level, s, rt, r, now)) return true
         return false
     }

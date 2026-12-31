@@ -351,6 +351,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             tab == "dex" -> dexPage(g, cx, cy, cw, ch, mouseX, mouseY)
             tab == "settings" -> settingsPage(g, cx, cy, cw, ch, mouseX, mouseY)
             tab == "valley" -> valleyPage(g, cx, cy, cw, ch, mouseX, mouseY)
+            tab == "workers" -> workersPage(g, cx, cy, cw, ch, mouseX, mouseY)
         }
         if (search.visible) search.render(g, mouseX, mouseY, partialTick)
         toast?.takeIf { toastTicks > 0 }?.let { msg ->
@@ -795,7 +796,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             Triple("goals", "Goals", itemOf("cobblemon:rare_candy", Items.NETHER_STAR)),
             Triple("members", "Members", ItemStack(Items.PLAYER_HEAD)),
             Triple("valley", "Valley", ItemStack(Items.OAK_SAPLING)),
-        ) + if (data.getBoolean("canSettings")) listOf(Triple("settings", "Settings", ItemStack(Items.COMPARATOR))) else emptyList()
+        ) + (if (data.getBoolean("workersTab")) listOf(Triple("workers", "Workers", ItemStack(Items.IRON_SHOVEL))) else emptyList()) + if (data.getBoolean("canSettings")) listOf(Triple("settings", "Settings", ItemStack(Items.COMPARATOR))) else emptyList()
         var ty = y + 8
         // (closer together when there are many, so they stay clear of the summary at the bottom)
         val step = minOf(24, (py + ph - 56 - ty) / tabs.size)
@@ -2220,6 +2221,63 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
             ly += rowH
         }
         g.disableScissor()
+    }
+
+    // ------------------------------------------------------------------ workers (Cobbleworkers / Cobblebase)
+
+    private fun workersPage(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int) {
+        val care = data.getBoolean("canCare")
+        val on = data.getBoolean("workersOn")
+        val server = data.getBoolean("workersServer")
+        val mods = data.getString("workersMods")
+        // the valley's own switch for its workers (the owner's or a caretaker's)
+        val label = if (!server) "Workers: off on this server" else if (on) "Workers: On" else "Workers: Off"
+        val bw = font.width(label) + 12
+        val bx = x + w - bw
+        val hover = over(mx, my, bx, y - 3, bw, 13)
+        box(g, bx, y - 3, bw, 13, if (on && server) 0xFF2F6A4C.toInt() else if (hover && care && server) CARD_HOVER else CARD)
+        g.drawCenteredString(font, label, bx + bw / 2, y, if (on && server) 0xFFFFFFFF.toInt() else SUB)
+        if (hover) tooltip = listOf(Component.literal(if (on) "Residents with a job work at the job spots" else "Nobody works here (the job spots are taken down)"),
+            Component.literal(if (!server) "Turned off in the server's settings" else if (care) "Click to turn workers ${if (on) "off" else "on"} in this valley" else "The owner's or a caretaker's choice").withStyle(net.minecraft.ChatFormatting.GRAY))
+        if (care && server) hit(bx, y - 3, bw, 13) { send("workers", page = "workers") }
+        text(g, fit("Residents with a $mods job work at their habitat's job spots.", w - bw - 8), x, y, SUB)
+        val list = data.getList("workers", Tag.TAG_COMPOUND.toInt())
+        val working = (0 until list.size).count { !list.getCompound(it).getBoolean("rest") }
+        text(g, if (list.isEmpty()) "No resident has a job of theirs yet." else "$working of ${list.size} working · finds go to the Gathering Basket", x, y + 12, if (on) DIM else BAD)
+        val gy = y + 28
+        val gh = h - 30
+        val rowH = 26
+        maxScroll = max(0.0, list.size * rowH - gh.toDouble())
+        scroll = scroll.coerceIn(0.0, maxScroll)
+        g.enableScissor(x - 2, gy, x + w + 2, gy + gh)
+        var ly = gy - scroll.toInt()
+        for (i in 0 until list.size) {
+            val m = list.getCompound(i)
+            if (ly + rowH < gy) { ly += rowH; continue }
+            if (ly > gy + gh) break
+            val rest = m.getBoolean("rest")
+            box(g, x, ly, w, rowH - 3, CARD)
+            val sp = ResourceLocation.tryParse(m.getString("sp"))
+            if (sp != null) item(g, monStack(sp, m.getList("as", Tag.TAG_STRING.toInt()).map { it.asString }.toSet()), x + 4, ly + 3)
+            val name = m.getString("n")
+            text(g, fit(name, w / 3), x + 24, ly + 3, if (rest || !on) SUB else TEXT)
+            val zone = m.getString("z")
+            if (zone.isNotEmpty()) pill(g, zone, opaque(m.getInt("c")), x + 28 + font.width(fit(name, w / 3)), ly + 1)
+            val bl = if (rest) "Resting" else "Working"
+            val bbw = 58
+            val jobs = m.getString("j")
+            text(g, fit(jobs, w - 40 - bbw), x + 24, ly + 13, if (rest || !on) DIM else SUB)
+            if (ly + 4 >= gy && ly + 20 <= gy + gh) {
+                if (care) button(g, x + w - bbw - 4, ly + 3, bbw, 16, bl, if (rest) SUB else GOOD, mx, my, filled = !rest) { send("rest", pokemon = m.getUUID("p"), page = "workers") }
+                else pill(g, bl, if (rest) SUB else GOOD, x + w - bbw - 4, ly + 5)
+                if (over(mx, my, x, ly, w - bbw - 8, rowH - 3)) tooltip = listOf<Component>(Component.literal(name)) +
+                    jobs.split(" · ").map { Component.literal(it).withColor(SUB) } +
+                    Component.literal(if (rest) "Resting: doesn't go to the job spots" else "Works at the job spots of its habitat").withColor(DIM)
+            }
+            ly += rowH
+        }
+        g.disableScissor()
+        scrollbar(g, x + w + 4, gy, gh)
     }
 
     private fun membersPage(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int) {

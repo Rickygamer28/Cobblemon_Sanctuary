@@ -52,6 +52,8 @@ dependencies {
     compileOnly "maven.modrinth:rctmod:${rct_neoforge_version}"
     // Cobbreeding: its inheritance for sanctuary babies
     compileOnly "maven.modrinth:cobbreeding:${cobbreeding_neoforge_version}"
+    // Xaero's World Map: its highlight classes, for the sanctuary's habitats on its map (compile only)
+    compileOnly("maven.modrinth:xaeros-world-map:${xaero_worldmap_neoforge_version}") { transitive = false }
     // REI and EMI: the Sanctuary finds tab and info pages; Accessories / Curios: the Sanctuary Charm's slot
     compileOnly "maven.modrinth:rei:${rei_neoforge_version}"
     compileOnly("me.shedaniel.cloth:basic-math:0.6.1") { transitive = false }

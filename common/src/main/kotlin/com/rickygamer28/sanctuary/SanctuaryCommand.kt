@@ -116,6 +116,7 @@ object SanctuaryCommand {
                         .then(Commands.literal("fireworks").executes { ctx -> event(ctx, "fireworks") })
                         .then(Commands.literal("lanterns").executes { ctx -> event(ctx, "lanterns") })
                         .then(Commands.literal("helix").executes { ctx -> event(ctx, "helix") })
+                        .then(Commands.literal("legend").executes { ctx -> event(ctx, "legend") })
                         .then(Commands.literal("raidcrystal").executes { ctx -> event(ctx, "raidcrystal") })
                         .then(Commands.literal("raidnight").executes { ctx -> event(ctx, "raidnight") })
                         .then(Commands.literal("sizecontest").executes { ctx -> event(ctx, "sizecontest") })
@@ -167,6 +168,7 @@ object SanctuaryCommand {
             "fireworks" -> M.fireworks(level, s)
             "lanterns" -> M.lanterns(level, s)
             "helix" -> M.helixNight(level, s, forced = true)
+            "legend" -> M.legendVisit(level, s, forced = true)
             "raidcrystal" -> com.rickygamer28.sanctuary.compat.RaidDens.let { if (!it.present) "Raid Dens isn't installed." else it.place(level, s, null, level.gameTime) }
             "raidnight" -> M.raidNight(level, s, forced = true)
             "sizecontest" -> if (!com.rickygamer28.sanctuary.compat.SizeMods.present) "No size mod is installed." else com.rickygamer28.sanctuary.life.Contests.startSize(level, s, here)
@@ -197,6 +199,7 @@ object SanctuaryCommand {
             "fireworks" -> "Fireworks over the town!"
             "lanterns" -> "Paper lanterns are rising from the town."
             "helix" -> "Helix Night: a glowing helix over the town, and the fusions gather under it."
+            "legend" -> "A legend's aura is passing over its habitat (look up)."
             "raidcrystal" -> "A raid crystal came up in ${com.rickygamer28.sanctuary.life.Residents.zoneName(s.raidDenZone)}."
             "raidnight" -> "Raid Night: the raid crystal's type gathers round it."
             "sizecontest" -> "A size contest is starting at the plaza."

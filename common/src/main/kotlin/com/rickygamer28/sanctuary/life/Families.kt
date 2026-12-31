@@ -209,11 +209,21 @@ object Families {
         if (placed > 0) Sanctuaries.data(level).setDirty()
     }
 
+    /** How much more often an egg laid now is shiny: under a Blue Moon (Enhanced Celestials), on a Shiny Day (Shiny Days). */
+    private fun shinyBoost(level: ServerLevel, baby: Pokemon): Float =
+        runCatching { com.rickygamer28.sanctuary.compat.MoonEvents.shinyBoost(level.server) * com.rickygamer28.sanctuary.compat.ShinyDays.eggBoost(baby) }.getOrDefault(1f)
+
     fun makeBaby(mother: Pokemon, father: Pokemon, level: ServerLevel): Pokemon {
         val form = babyForm(mother)
         // with Cobbreeding installed, it says what the baby inherits (the sanctuary still says who can have one)
         com.rickygamer28.sanctuary.compat.CobbreedingBridge.baby(mother, father, form)?.let { baby ->
             runCatching { baby.setFriendship(120, true) }
+            // (a Blue Moon or a Shiny Day: another chance at a shiny, as big as the boost)
+            val boost = shinyBoost(level, baby)
+            if (!baby.shiny && boost > 1f) {
+                val rate = runCatching { Cobblemon.config.shinyRate }.getOrDefault(8192f).coerceAtLeast(1f)
+                if (level.random.nextFloat() < (boost - 1f) / rate) baby.shiny = true
+            }
             return baby
         }
         val aspects = form.aspects.joinToString(" ")
@@ -227,7 +237,7 @@ object Families {
         }
         val rate = runCatching { Cobblemon.config.shinyRate }.getOrDefault(8192f).coerceAtLeast(1f)
         val odds = if (mother.getOwnerUUID() != father.getOwnerUUID()) rate / 2f else rate // parents from different trainers: luckier
-        baby.shiny = random.nextFloat() < 1f / odds
+        baby.shiny = random.nextFloat() < shinyBoost(level, baby) / odds
         runCatching { baby.setFriendship(120, true) }
         return baby
     }

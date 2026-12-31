@@ -105,6 +105,7 @@ object CobblemonSanctuary {
     fun playerLoggedOut(id: UUID) {
         com.rickygamer28.sanctuary.life.Families.forgetPlayer(id)
         com.rickygamer28.sanctuary.compat.MapOverlay.forget(id)
+        com.rickygamer28.sanctuary.compat.MoonEvents.forget(id)
     }
 
     /**

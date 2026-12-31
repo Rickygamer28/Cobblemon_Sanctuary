@@ -34,6 +34,8 @@ object ValleyOptions {
         Option("shadows", "Shadow hearts", "Shadow residents' hearts open slowly here, they keep to themselves, and the Relic Shrine goes up in the town", { on(C.shadowHearts) }),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.RaidDens.present) listOf(
         Option("raids", "Raid crystals", "Now and then a raid crystal of a habitat's type comes up in it, for a day", { on(C.raidCrystals) }),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.Workers.present) listOf(
+        Option("workers", "Workers", "Residents with a ${com.rickygamer28.sanctuary.compat.Workers.mods} job work at job spots and bring finds to the basket", { on(C.workers) }),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.CobbleDollars.present) listOf(
         Option("merchant", "Town merchant", "A Cobble Merchant keeps a stall in the town", { on(C.townMerchant) }),
     ) else emptyList()) }
@@ -51,7 +53,7 @@ object ValleyOptions {
         Show("flight", "Dragon flights", "dragon"), Show("hoard", "Dragon hoards", "dragon"),
         Show("wisps", "Wisps", "ghost"), Show("fog", "Fog", "ghost"),
         Show("petals", "Petal storms", "fairy"), Show("moonbloom", "Moon blooms", "fairy"),
-        Show("lanterns", "Lanterns", null), Show("fireworks", "Fireworks", null),
+        Show("lanterns", "Lanterns", null), Show("fireworks", "Fireworks", null), Show("legend", "Legend visits", null),
     ) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(Show("helix", "Helix Night", null)) else emptyList()) +
         (if (com.rickygamer28.sanctuary.compat.RaidDens.present) listOf(Show("raidnight", "Raid Nights", null)) else emptyList())
 

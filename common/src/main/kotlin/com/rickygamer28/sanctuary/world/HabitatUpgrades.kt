@@ -269,6 +269,17 @@ object HabitatUpgrades {
 
     private fun awake(s: Sanctuary): List<String> = ZONES.filter { it in s.unlocked && s.habitats.containsKey(it) }
 
+    /** Cobbleworkers / Cobblebase: the job spots each habitat gets, where its workers do their work. */
+    private val WORK_SPOTS: Map<String, List<String>> = mapOf(
+        "water" to listOf("fishing_spot"), "grass" to listOf("harvest_patch", "fishing_spot"), "fairy" to listOf("harvest_patch"),
+        "poison" to listOf("fishing_spot", "forage_cache"), "rock" to listOf("dig_site"), "ground" to listOf("dig_site"),
+        "electric" to listOf("dig_site"), "dragon" to listOf("dig_site", "forage_cache"), "fire" to listOf("dig_site"),
+        "ice" to listOf("forage_cache"), "ghost" to listOf("forage_cache"),
+    )
+    private val WORK_BUILDERS: Map<String, (Build, Int, Int, Random) -> Boolean> by lazy {
+        mapOf("fishing_spot" to ::fishingSpot, "dig_site" to ::digSite, "harvest_patch" to ::harvestPatch, "forage_cache" to ::forageCache)
+    }
+
     private fun details(s: Sanctuary, zone: String): Int = ((s.habitats[zone]?.size() ?: 0.0) / 7.0).toInt().coerceIn(4, 10)
     private fun lights(s: Sanctuary, zone: String): Int = ((s.habitats[zone]?.size() ?: 0.0) / 9.0).toInt().coerceIn(3, 8)
 
@@ -279,6 +290,11 @@ object HabitatUpgrades {
         if (pond in s.habitatPieces || zone in swimmerHomes(s) && hasWater[s.id to zone] == false) add(pond)
         // the volcano's lava channels (at any level of the Heart, as the rivers are)
         if (zone == "fire") for (i in 0 until channels(s)) add("v:fire:$i")
+        // a shrine for each legendary resident living here (the first two), at any level of the Heart
+        if (runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.legendShrines.get() }.getOrDefault(true))
+            for (sp in com.rickygamer28.sanctuary.life.Legends.shrineSpecies(s, System.currentTimeMillis() / 50L).get(zone).orEmpty()) add("m:$zone:$sp")
+        // job spots (at any level of the Heart), while workers work in this valley
+        if (com.rickygamer28.sanctuary.compat.Workers.active(s)) for (k in WORK_SPOTS[zone].orEmpty()) add("w:$zone:$k")
         if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
         if (lv >= Requests.BLOOM_LEVEL) for (f in FEATURES[zone].orEmpty()) add("f:$zone:${f.name}")
         if (lv >= Requests.LANTERNS_LEVEL) {
@@ -531,6 +547,31 @@ object HabitatUpgrades {
         val s = ctx.s
         val kind = key.substringAfterLast(':')
         when (key[0]) {
+            'm' -> {
+                val rs = RandomSource.create(seed(s, key, t))
+                var loaded = 0
+                repeat(20) { n ->
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!ctx.level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    val b = Build(ctx, zone)
+                    if (shrine(b, x, z, Random(seed(s, key, t * 31 + n))) && b.ok && !b.cave) return commit(ctx, key, b, intArrayOf(x, z, 0, 0), null) != null
+                }
+                return if (loaded == 0) null else false
+            }
+            'w' -> {
+                val build = WORK_BUILDERS[kind] ?: return false
+                val rs = RandomSource.create(seed(s, key, t))
+                var loaded = 0
+                repeat(16) { n ->
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!ctx.level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    val b = Build(ctx, zone)
+                    if (build(b, x, z, Random(seed(s, key, t * 31 + n))) && b.ok && !b.cave) return commit(ctx, key, b, intArrayOf(x, z, 0, 0), null) != null
+                }
+                return if (loaded == 0) null else false
+            }
             'd', 'l' -> {
                 val i = kind.toInt()
                 val detail = (if (key[0] == 'd') DETAILS[zone]?.let { it[i % it.size] } else LIGHTS[zone]) ?: return false
@@ -653,8 +694,13 @@ object HabitatUpgrades {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
         if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
-        val need = when (key[0]) { 'p', 'b', 'v', 'r' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        val need = when (key[0]) { 'p', 'b', 'v', 'r', 'w', 'm' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
         if (lv < need) return broke(s, key, "heart level")
+        // a job spot: only while workers work in this valley (the mod is there, and they're on)
+        if (key[0] == 'w' && !com.rickygamer28.sanctuary.compat.Workers.active(s)) return broke(s, key, "workers off")
+        // a legend's shrine: only while that legend lives here (and calls this habitat home)
+        if (key[0] == 'm' && (!runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.legendShrines.get() }.getOrDefault(true) ||
+                key.substringAfterLast(':') !in com.rickygamer28.sanctuary.life.Legends.shrineSpecies(s, level.gameTime)[p.zone].orEmpty())) return broke(s, key, "legend gone")
         val ax = if (p.info.size >= 2) p.info[0] else BlockPos.of(p.blocks[0]).x
         val az = if (p.info.size >= 2) p.info[1] else BlockPos.of(p.blocks[0]).z
         if (key[0] == 'r') {
@@ -742,7 +788,8 @@ object HabitatUpgrades {
             // land changing under it, a new look or the habitat moving just has it built again
             val why = brokeWhy[s.id to key].orEmpty()
             val changedLand = why.startsWith("habitat moved") || why.startsWith("river moved") || why.startsWith("new look") || why.startsWith("land ") ||
-                why.startsWith("lake bed") || why.startsWith("ground under") || why.startsWith("feature gone") || why.startsWith("heart level")
+                why.startsWith("lake bed") || why.startsWith("ground under") || why.startsWith("feature gone") || why.startsWith("heart level") ||
+                why.startsWith("workers off") || why.startsWith("legend gone")
             val m = (mended[s.id to key] ?: 0) + (if (changedLand) 0 else 1)
             mended[s.id to key] = m
             if (m > 3) given.getOrPut(s.id) { HashSet() } += key
@@ -1999,6 +2046,143 @@ object HabitatUpgrades {
             sides++
         }
         return sides >= 1 && b.ok
+    }
+
+    // ------------------------------------------------------------------ a legend's shrine
+
+    /** Its stone, pedestal, corner posts and light, by habitat. */
+    private fun shrineLook(zone: String): List<BlockState> = when (zone) {
+        "water" -> listOf(bs(Blocks.PRISMARINE_BRICKS), bs(Blocks.SEA_LANTERN), bs(Blocks.PRISMARINE_WALL), bs(Blocks.AIR))
+        "grass" -> listOf(bs(Blocks.MOSSY_STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.MOSSY_STONE_BRICK_WALL), bs(Blocks.LANTERN))
+        "rock" -> listOf(bs(Blocks.POLISHED_ANDESITE), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICK_WALL), bs(Blocks.LANTERN))
+        "ground" -> listOf(bs(Blocks.SMOOTH_SANDSTONE), bs(Blocks.CHISELED_SANDSTONE), bs(Blocks.SANDSTONE_WALL), bs(Blocks.LANTERN))
+        "fire" -> listOf(bs(Blocks.POLISHED_BLACKSTONE_BRICKS), bs(Blocks.CHISELED_POLISHED_BLACKSTONE), bs(Blocks.POLISHED_BLACKSTONE_WALL), bs(Blocks.LANTERN))
+        "ice" -> listOf(bs(Blocks.POLISHED_DIORITE), bs(Blocks.PACKED_ICE), bs(Blocks.DIORITE_WALL), bs(Blocks.SEA_LANTERN))
+        "dragon" -> listOf(bs(Blocks.PURPUR_BLOCK), axis(Blocks.PURPUR_PILLAR, Direction.Axis.Y), bs(Blocks.END_STONE_BRICK_WALL), bs(Blocks.END_ROD))
+        "ghost" -> listOf(bs(Blocks.POLISHED_DEEPSLATE), bs(Blocks.CHISELED_DEEPSLATE), bs(Blocks.POLISHED_DEEPSLATE_WALL), bs(Blocks.SOUL_LANTERN))
+        "poison" -> listOf(bs(Blocks.MUD_BRICKS), bs(Blocks.PACKED_MUD), bs(Blocks.MUD_BRICK_WALL), bs(Blocks.SOUL_LANTERN))
+        "fairy" -> listOf(bs(Blocks.QUARTZ_BRICKS), bs(Blocks.CHISELED_QUARTZ_BLOCK), bs(Blocks.DIORITE_WALL), bs(Blocks.END_ROD))
+        "electric" -> listOf(bs(Blocks.WAXED_CUT_COPPER), bs(Blocks.WAXED_CHISELED_COPPER), bs(Blocks.GRANITE_WALL), bs(Blocks.END_ROD))
+        else -> listOf(bs(Blocks.STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICK_WALL), bs(Blocks.LANTERN))
+    }
+
+    /**
+     * A small shrine for a legendary resident: a three-by-three floor of its habitat's stone, a pedestal with a light
+     * on it in the middle, and a candle on a post at each corner.
+     */
+    private fun shrine(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val g = b.dry(x, z) ?: return false
+        // flat ground all round, and room over it
+        for (dx in -2..2) for (dz in -2..2) {
+            if (b.dry(x + dx, z + dz) != g) return false
+            if (abs(dx) <= 1 && abs(dz) <= 1 && !b.canPut(BlockPos(x + dx, g + 1, z + dz))) return false
+        }
+        val (floor, pedestal, post, light) = shrineLook(b.zone)
+        for (dx in -1..1) for (dz in -1..1) b.ground(BlockPos(x + dx, g, z + dz), floor)
+        b.put(BlockPos(x, g + 1, z), pedestal)
+        if (!light.isAir) b.put(BlockPos(x, g + 2, z), light, optional = true)
+        for ((dx, dz) in listOf(-1 to -1, 1 to -1, -1 to 1, 1 to 1)) {
+            val p = BlockPos(x + dx, g + 1, z + dz)
+            if (b.put(p, post, optional = true))
+                b.put(p.above(), bs(Blocks.WHITE_CANDLE).setValue(net.minecraft.world.level.block.CandleBlock.LIT, true), optional = true)
+        }
+        b.spot(BlockPos(x, g + 1, z), "legend_shrine")
+        return b.ok
+    }
+
+    // ------------------------------------------------------------------ job spots (Cobbleworkers / Cobblebase)
+
+    /** A little fishing pond (two by two, a block deep) with a lily pad, and a log beside it to sit on. */
+    private fun fishingSpot(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g = b.dry(x, z) ?: return false
+        if (g > W + 12) return false
+        // the pond and a full ring of the same ground around it (so the water stays in)
+        for (dx in -1..2) for (dz in -1..2) {
+            if (b.dry(x + dx, z + dz) != g) return false
+            if (dx in 0..1 && dz in 0..1) {
+                val under = level.getBlockState(BlockPos(x + dx, g - 1, z + dz))
+                if (under.isAir || !under.fluidState.isEmpty) return false
+            } else if (!b.canPut(BlockPos(x + dx, g + 1, z + dz))) return false
+        }
+        for (dx in 0..1) for (dz in 0..1) b.ground(BlockPos(x + dx, g, z + dz), bs(Blocks.WATER))
+        b.put(BlockPos(x + r.nextInt(2), g + 1, z + r.nextInt(2)), bs(Blocks.LILY_PAD), optional = true)
+        // the log along one side, and a lantern on a post at a corner
+        val side = r.nextInt(4)
+        val seat = when (side) { 0 -> listOf(BlockPos(x, g + 1, z - 1), BlockPos(x + 1, g + 1, z - 1)); 1 -> listOf(BlockPos(x + 2, g + 1, z), BlockPos(x + 2, g + 1, z + 1))
+            2 -> listOf(BlockPos(x, g + 1, z + 2), BlockPos(x + 1, g + 1, z + 2)); else -> listOf(BlockPos(x - 1, g + 1, z), BlockPos(x - 1, g + 1, z + 1)) }
+        val ax = if (side % 2 == 0) Direction.Axis.X else Direction.Axis.Z
+        for (p in seat) b.put(p, axis(Blocks.STRIPPED_SPRUCE_LOG, ax))
+        val corner = listOf(BlockPos(x - 1, g + 1, z - 1), BlockPos(x + 2, g + 1, z - 1), BlockPos(x + 2, g + 1, z + 2), BlockPos(x - 1, g + 1, z + 2))[(side + 1) % 4]
+        if (b.put(corner, bs(Blocks.SPRUCE_FENCE), optional = true)) b.put(corner.above(), bs(Blocks.LANTERN), optional = true)
+        b.spot(seat[0], "fishing_spot")
+        return b.ok
+    }
+
+    /** A dig site: a patch of turned-over ground with a heap of gravel and stones, and a lantern on a post. */
+    private fun digSite(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g = b.dry(x, z) ?: return false
+        if (!b.canPut(BlockPos(x, g + 1, z))) return false
+        var turned = 0
+        for (dx in -2..2) for (dz in -2..2) {
+            if (dx * dx + dz * dz > 5) continue
+            val cg = b.dry(x + dx, z + dz) ?: continue
+            if (cg != g) continue
+            val top = BlockPos(x + dx, g, z + dz)
+            if (level.getBlockState(top).`is`(Blocks.WATER)) continue
+            if (r.nextInt(4) != 0 && b.ground(top, bs(r.pick(Blocks.COARSE_DIRT, Blocks.GRAVEL, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT)))) turned++
+        }
+        if (turned < 5) return false
+        b.put(BlockPos(x, g + 1, z), bs(Blocks.GRAVEL))
+        for (d in HORIZONTAL.shuffled(r).take(2)) if (b.dry(x + d.stepX, z + d.stepZ) == g)
+            b.put(BlockPos(x + d.stepX, g + 1, z + d.stepZ), bs(r.pick(Blocks.COBBLESTONE, Blocks.GRAVEL, Blocks.MOSSY_COBBLESTONE)), optional = true)
+        val post = HORIZONTAL[r.nextInt(4)]
+        val pp = BlockPos(x + post.stepX * 2, g + 1, z + post.stepZ * 2)
+        if (b.dry(pp.x, pp.z) == g && b.put(pp, bs(Blocks.SPRUCE_FENCE), optional = true)) b.put(pp.above(), bs(Blocks.LANTERN), optional = true)
+        b.spot(BlockPos(x, g + 1, z), "dig_site")
+        return b.ok
+    }
+
+    /** A harvest patch: berry bushes on the soil around a bale of hay. */
+    private fun harvestPatch(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g = b.dry(x, z) ?: return false
+        if (!level.getBlockState(BlockPos(x, g, z)).`is`(net.minecraft.tags.BlockTags.DIRT) || !b.canPut(BlockPos(x, g + 1, z))) return false
+        b.put(BlockPos(x, g + 1, z), axis(Blocks.HAY_BLOCK, Direction.Axis.Y))
+        var bushes = 0
+        for (dx in -2..2) for (dz in -2..2) {
+            if (dx == 0 && dz == 0 || dx * dx + dz * dz > 5 || r.nextInt(3) == 0) continue
+            val cg = b.dry(x + dx, z + dz) ?: continue
+            if (abs(cg - g) > 1) continue
+            if (!level.getBlockState(BlockPos(x + dx, cg, z + dz)).`is`(net.minecraft.tags.BlockTags.DIRT)) continue
+            if (b.put(BlockPos(x + dx, cg + 1, z + dz), bs(Blocks.SWEET_BERRY_BUSH).setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 2 + r.nextInt(2)), optional = true)) bushes++
+        }
+        if (bushes < 3) return false
+        b.spot(BlockPos(x, g + 1, z), "harvest_patch")
+        return b.ok
+    }
+
+    /** A forager's cache: a stack of hay and a stone with mushrooms and flowers around it, where finds are sorted. */
+    private fun forageCache(b: Build, x: Int, z: Int, r: Random): Boolean {
+        val level = b.level
+        val g = b.dry(x, z) ?: return false
+        val d = HORIZONTAL[r.nextInt(4)]
+        if (b.dry(x + d.stepX, z + d.stepZ) != g) return false
+        if (!b.canPut(BlockPos(x, g + 1, z)) || !b.canPut(BlockPos(x + d.stepX, g + 1, z + d.stepZ))) return false
+        b.put(BlockPos(x, g + 1, z), axis(Blocks.HAY_BLOCK, Direction.Axis.Y))
+        b.put(BlockPos(x + d.stepX, g + 1, z + d.stepZ), bs(r.pick(Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE)))
+        var n = 0
+        for (dd in HORIZONTAL.shuffled(r)) {
+            if (n >= 2) break
+            val p = BlockPos(x - d.stepX + dd.stepX, 0, z - d.stepZ + dd.stepZ)
+            val cg = b.dry(p.x, p.z) ?: continue
+            if (abs(cg - g) > 1) continue
+            val soil = level.getBlockState(BlockPos(p.x, cg, p.z)).`is`(net.minecraft.tags.BlockTags.DIRT)
+            if (b.put(BlockPos(p.x, cg + 1, p.z), bs(if (soil) r.pick(Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM, Blocks.DANDELION) else Blocks.BROWN_MUSHROOM), optional = true)) n++
+        }
+        b.spot(BlockPos(x, g + 1, z), "forage_cache")
+        return b.ok
     }
 
     private fun rubble(b: Build, x: Int, z: Int, r: Random): Boolean {

@@ -720,6 +720,53 @@ object MoreShows {
         return true
     }
 
+    // ------------------------------------------------------------------ a legend's visit
+
+    /** The colour of a habitat's legend's aura. */
+    private fun auraColor(zone: String): Int = when (zone) {
+        "fire" -> 0xFF8A3C; "water" -> 0x4FB4FF; "grass" -> 0x7CF08A; "electric" -> 0xFFE45C; "ice" -> 0xA8EEFF
+        "rock" -> 0xD8B47A; "ground" -> 0xE2B866; "dragon" -> 0x9A7CFF; "ghost" -> 0xB27CFF; "poison" -> 0xD06CFF
+        "fairy" -> 0xFF9AD8; "psychic" -> 0xFF7CC0; "steel" -> 0xC8D8E8; "dark" -> 0x8A70C0; else -> 0xFFF0B0
+    }
+
+    /**
+     * A Legend Visit: a legendary resident's aura passes over its habitat, a great glow drifting slowly across the sky
+     * with a long trail, a shaft of light under it and sparkles falling round it; the habitat's residents gather to
+     * watch. ([forced]: from the command; with no legend living here, a legend of a habitat's type passes by.)
+     */
+    fun legendVisit(level: ServerLevel, s: Sanctuary, forced: Boolean = false): String? {
+        if (on(s, "legend")) return "A legend is already passing over the valley."
+        val legends = Legends.legends(s).filter { it.second != null && s.habitats.containsKey(it.second) && it.second in s.unlocked }
+        val pick = legends.randomOrNull()
+        val zone = pick?.second ?: if (forced) ZoneLayout.HABITATS.filter { it in s.unlocked && s.habitats.containsKey(it) }.randomOrNull() else null
+        zone ?: return if (forced) "No habitat is awake yet." else "No legendary or mythical Pokémon lives in this valley."
+        val h = s.habitats[zone] ?: return "That habitat isn't here."
+        val now = time(level)
+        val end = now + 20L * 120
+        val ext = max(h.radial, h.along) * 1.1
+        // across the habitat, through its middle, from one side to the other
+        val a = level.random.nextDouble() * 6.283
+        val x0 = h.x - cos(a) * ext; val z0 = h.z - sin(a) * ext
+        val x1 = h.x + cos(a) * ext; val z1 = h.z + sin(a) * ext
+        val ground = if (level.hasChunk(h.x shr 4, h.z shr 4)) level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, h.x, h.z).toDouble() else s.center.y.toDouble()
+        // the legend itself, if it's out (it gets an aura of its own)
+        val ids = pick?.let { (pk, _) -> Residents.runtime(s).live[pk.uuid]?.entity?.id }?.let { intArrayOf(it) } ?: IntArray(0)
+        val name = pick?.first?.getDisplayName(false)?.string
+        val msg = tag("legend") {
+            mask(s, h, zone, ext, this)
+            putDouble("x0", x0); putDouble("z0", z0); putDouble("x1", x1); putDouble("z1", z1)
+            putDouble("y", ground + 38); putDouble("ground", ground); putInt("c", auraColor(zone))
+            putLong("start", now); putLong("end", end); putIntArray("ids", ids)
+        }
+        begin(Show("legend", s.id, now, end, msg))
+        val where = Residents.zoneName(zone)
+        announce(level, Vec3(h.x.toDouble(), ground, h.z.toDouble()), ext + 200,
+            if (name != null) "✦ $name's aura is passing over the $where! Look up." else "✦ A legend's aura is passing over the $where! Look up.", ChatFormatting.LIGHT_PURPLE)
+        s.logEvent(if (name != null) "$name's aura passed over the $where." else "A legend's aura passed over the $where.")
+        gather(level, s, zone, null, 10, 20L * 120)
+        return null
+    }
+
     // ------------------------------------------------------------------ running them
 
     fun tick(level: ServerLevel, now: Long) {
@@ -789,6 +836,10 @@ object MoreShows {
         once("petals", 5000, 10000, 5, "fairy") { petals(level, s) }
         if (level.moonPhase == 0) once("moonbloom", 14000, 20000, 2, "fairy") { moonBloom(level, s) }
         once("lanterns", 13500, 17000, 7, ZoneLayout.HUB) { lanterns(level, s) }
+        // a legend's visit: over the habitat of one of the valley's legendary residents
+        Legends.legends(s).mapNotNull { it.second }.filter { it in s.unlocked }.distinct().let { zones ->
+            if (zones.isNotEmpty()) once("legend", 12000, 21000, 6, zones[(level.dayTime / 24000L).toInt().mod(zones.size)]) { legendVisit(level, s) }
+        }
         if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present)
             once("helix", 14500, 20500, 5, ZoneLayout.HUB) { if (!on(s, "lanterns")) helixNight(level, s) }
         if (com.rickygamer28.sanctuary.compat.RaidDens.present && s.raidDenZone.isNotEmpty())

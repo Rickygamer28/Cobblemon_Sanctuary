@@ -327,6 +327,35 @@ object SanctuaryGuis {
         t.putBoolean("eggsOn", com.rickygamer28.sanctuary.SanctuaryConfig.eggsEnabled.get() && s.on("eggs"))
         t.put("eggs", eggs(player, s, ring))
 
+        // Cobbleworkers / Cobblebase: the Workers tab
+        t.putBoolean("workersTab", com.rickygamer28.sanctuary.compat.Workers.present)
+        if (page == "workers" && com.rickygamer28.sanctuary.compat.Workers.present) SanctuaryDimension.level(player.server)?.let { level ->
+            t.putBoolean("workersOn", s.on("workers"))
+            t.putBoolean("workersServer", runCatching { com.rickygamer28.sanctuary.SanctuaryConfig.workers.get() }.getOrDefault(true))
+            t.putString("workersMods", com.rickygamer28.sanctuary.compat.Workers.mods)
+            t.put("workers", ListTag().also { l ->
+                val rows = ArrayList<Pair<String, CompoundTag>>()
+                for (e in rt.roster) {
+                    val pk = e.pokemon
+                    val jobs = runCatching { com.rickygamer28.sanctuary.compat.Workers.describe(level, pk) }.getOrDefault(emptyList())
+                    if (jobs.isEmpty()) continue
+                    val zone = runCatching { com.rickygamer28.sanctuary.world.TypeLogic.homeZone(pk, s.residents[pk.uuid], ring, s) }.getOrNull()
+                    val name = pk.getDisplayName(false).string
+                    rows += "${zone ?: "~"}|$name" to CompoundTag().also {
+                        it.putUUID("p", pk.uuid)
+                        it.putString("n", name)
+                        it.putString("sp", pk.species.resourceIdentifier.toString())
+                        it.put("as", ListTag().also { a -> pk.aspects.forEach { x -> a.add(StringTag.valueOf(x)) } })
+                        it.putString("z", if (zone != null) Residents.zoneName(zone) else "")
+                        it.putInt("c", typeColor(zone))
+                        it.putString("j", jobs.joinToString(" · "))
+                        it.putBoolean("rest", pk.uuid in s.resting)
+                    }
+                    if (rows.size >= 600) break
+                }
+                rows.sortedBy { it.first }.forEach { l.add(it.second) }
+            })
+        }
         if (page == "residents") residentsWindow(player, s, rt, ring, t)
         if (page == "guardian") com.rickygamer28.sanctuary.life.Guardian.page(player, s, SanctuaryDimension.level(player.server), t)
         if (page == "dex") {
@@ -749,6 +778,22 @@ object ScreenActions {
                 SanctuaryGuis.send(player, s, "nest")
             }
             "guardian" -> { SanctuaryGuis.close(player); com.rickygamer28.sanctuary.life.Guardian.list(player, s) }
+            "rest" -> {
+                // a worker told to rest (or to work again)
+                if (careOnly() && pokemon != null) {
+                    if (!s.resting.remove(pokemon)) s.resting += pokemon
+                    Sanctuaries.data(level).setDirty()
+                }
+                refresh("workers")
+            }
+            "workers" -> {
+                // workers on or off in this valley
+                if (careOnly()) ValleyOptions.toggle(s, "workers")?.let {
+                    say(player, it, if (it.endsWith("server.")) ChatFormatting.RED else ChatFormatting.GREEN)
+                    Sanctuaries.data(level).setDirty()
+                }
+                refresh("workers")
+            }
             "visitors" -> {
                 if (s.owner == player.uuid) { s.openToVisitors = !s.openToVisitors; Sanctuaries.data(player.server).setDirty() }
                 SanctuaryGuis.send(player, s, "members")

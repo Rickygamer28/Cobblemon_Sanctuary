@@ -268,6 +268,12 @@ object Props {
         },
         // not built: residents can pick a berry tree as their favourite spot too (and Grass and Water types tend them)
         Kind("berry_tree", "a berry tree", Action.SNIFF, false, setOf("grass", "bug", "normal", "fairy", "water")),
+        // job spots (Cobbleworkers / Cobblebase), and a legendary resident's shrine: built by HabitatUpgrades too
+        Kind("fishing_spot", "a fishing spot", Action.SIT, true, setOf("water", "normal")),
+        Kind("dig_site", "a dig site", Action.DIG, false, setOf("ground", "rock", "steel")),
+        Kind("harvest_patch", "a harvest patch", Action.SNIFF, false, setOf("grass", "bug", "fairy")),
+        Kind("forage_cache", "a forager's cache", Action.SNIFF, false, setOf("normal", "dark", "psychic", "ghost")),
+        Kind("legend_shrine", "a legend's shrine", Action.NAP, false, emptySet(), gathering = true),
         // decorations players place
         Kind("player_bed", "a Pokémon bed", Action.NAP, true, emptySet(), bed = true, placed = true),
         Kind("player_bed_large", "a large Pokémon bed", Action.NAP, true, emptySet(), bed = true, size = 2, placed = true),

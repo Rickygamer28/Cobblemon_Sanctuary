@@ -107,17 +107,33 @@ internal object ShowsFx {
     /** Raid Dens' Raid Night: rings of the boss's colour turning round its crystal, columns of light rising from them. */
     private class RaidFx(val x: Double, val y: Double, val z: Double, val color: Int, val start: Long, val end: Long, val ids: IntArray)
     private var raid: RaidFx? = null
+    /** A Legend Visit: a legend's aura drifting slowly across its habitat's sky (see life.MoreShows.legendVisit). */
+    private class LegendFx(val area: SkyFx.Area, val x0: Double, val z0: Double, val x1: Double, val z1: Double, val y: Double, val ground: Double,
+                           val color: Int, val start: Long, val end: Long, val ids: IntArray)
+    private var legend: LegendFx? = null
+    /**
+     * Enhanced Celestials' moon over the valley ("blood", "blue", "harvest", "super", "super_blood"…), as the server
+     * last said; kept while you travel (it's told again only when it changes), and drawn while it's up.
+     */
+    @Volatile var lunar: String? = null
+    private fun lunarUp(): Boolean = lunar != null && (Minecraft.getInstance().level?.let { lv -> moonDir(lv, 0f)[1] > -0.1 } ?: false)
+
+    /** Which way the moon is (the vanilla sky's: it turns with the time of day, rising in the east). */
+    private fun moonDir(level: net.minecraft.client.multiplayer.ClientLevel, pt: Float): DoubleArray {
+        val th = level.getTimeOfDay(pt) * 2 * PI
+        return doubleArrayOf(sin(th), -cos(th), 0.0)
+    }
     private var nextWhisper = 0L
 
     fun clear() {
         rain = null; drops.clear(); ripples.clear(); whirl = null; slide = null; bloom = null; flight = null; hoard = null
         wisps = null; fog = null; ghosts.clear(); petals = null; moon = null; fireworks = null; rockets.clear(); pops.clear(); lanterns = null
-        helix = null; purifies.clear(); raid = null
+        helix = null; purifies.clear(); raid = null; legend = null
     }
 
     fun active() = rain != null || drops.isNotEmpty() || ripples.isNotEmpty() || whirl != null || slide != null || bloom != null || flight != null ||
         hoard != null || wisps != null || fog != null || ghosts.isNotEmpty() || petals != null || moon != null || fireworks != null || rockets.isNotEmpty() || lanterns != null || helix != null ||
-        purifies.isNotEmpty() || raid != null
+        purifies.isNotEmpty() || raid != null || legend != null || lunarUp()
 
     fun hasRocks() = slide != null
 
@@ -140,6 +156,8 @@ internal object ShowsFx {
             "purify" -> { if (purifies.size < 8) purifies += PurifyFx(t.getInt("id"), t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getDouble("h"), t.getLong("start")) }
             "raidnight" -> raid = RaidFx(t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getInt("c"), t.getLong("start"), t.getLong("end"), t.getIntArray("ids"))
             "raidnight_end" -> raid?.let { raid = RaidFx(it.x, it.y, it.z, it.color, it.start, min(it.end, now), it.ids) }
+            "legend" -> legend = LegendFx(SkyFx.Area(t), t.getDouble("x0"), t.getDouble("z0"), t.getDouble("x1"), t.getDouble("z1"), t.getDouble("y"), t.getDouble("ground"),
+                t.getInt("c"), t.getLong("start"), t.getLong("end"), t.getIntArray("ids"))
         }
     }
 
@@ -217,6 +235,41 @@ internal object ShowsFx {
         for (pu in purifies) purifyTick(pu, now, r)
         val rd = raid
         if (rd != null) { if (now > rd.end + 100) raid = null else raidTick(rd, now, r) }
+        val lg = legend
+        if (lg != null) { if (now > lg.end + 60) legend = null else legendTick(lg, now, r) }
+    }
+
+    /** Where the legend's aura is at [time]: x, y, z, and how far along its way (0 to 1). */
+    private fun legendAt(l: LegendFx, time: Double): DoubleArray {
+        val f = ((time - l.start) / (l.end - l.start)).coerceIn(0.0, 1.0)
+        // (it slows over the middle of the habitat, as if looking down at it)
+        val e = f + 0.08 * sin(f * 2 * PI)
+        val x = l.x0 + (l.x1 - l.x0) * e; val z = l.z0 + (l.z1 - l.z0) * e
+        return doubleArrayOf(x, l.y + 5 * sin(f * PI) + 1.2 * sin(time * 0.05), z, f)
+    }
+
+    // a Legend Visit: sparkles falling under the aura onto its habitat, and motes rising where it passes
+    private fun legendTick(l: LegendFx, now: Long, r: RandomSource) {
+        val k = fade(now.toDouble(), l.start, l.end, 120.0, 160.0)
+        if (k < 0.05) return
+        val p = legendAt(l, now.toDouble())
+        val c = l.color
+        repeat(3) {
+            if (r.nextDouble() > k) return@repeat
+            val a = r.nextDouble() * 6.283; val d = sqrt(r.nextDouble()) * 16
+            SkyFx.puff(p[0] + cos(a) * d, p[1] - 2 - r.nextDouble() * 6, p[2] + sin(a) * d, r.s() * 0.02, -0.12 - r.nextDouble() * 0.1, r.s() * 0.02,
+                120 + r.nextInt(80), 0.16, 0.05, c, 0xFFFFFF, 1f, true, drop = true, bound = l.area)
+        }
+        if (r.nextInt(2) == 0) {
+            val a = r.nextDouble() * 6.283; val d = 3 + r.nextDouble() * 10
+            SkyFx.puff(p[0] + cos(a) * d, l.ground + 0.4, p[2] + sin(a) * d, 0.0, 0.05 + r.nextDouble() * 0.06, 0.0, 50 + r.nextInt(40), 0.22, 0.05, c, 0xFFFFFF, k.toFloat(), true, bound = l.area)
+        }
+        // round the legend itself (if it's out): a glow rising off it
+        val level = Minecraft.getInstance().level ?: return
+        for (id in l.ids) {
+            val e = level.getEntity(id) ?: continue
+            if (r.nextInt(3) == 0) SkyFx.puff(e.x + r.s() * e.bbWidth * 0.6, e.y + r.nextDouble() * e.bbHeight, e.z + r.s() * e.bbWidth * 0.6, 0.0, 0.04, 0.0, 40, 0.2, 0.04, c, 0xFFFFFF, 1f, true)
+        }
     }
 
     /** Where a purified Pokémon is now (it may walk about while its light plays). */
@@ -725,7 +778,7 @@ internal object ShowsFx {
 
     fun drawAdditive(camera: Camera, cx: Double, cy: Double, cz: Double, pt: Float, time: Double) {
         val needs = rain != null || bloom != null || hoard != null || wisps != null || moon != null || lanterns != null || helix != null ||
-            purifies.isNotEmpty() || raid != null
+            purifies.isNotEmpty() || raid != null || legend != null || lunarUp()
         if (!needs) return
         SkyFx.additive()
         val b = SkyFx.texBuffer(SkyFx.GLOW)
@@ -802,8 +855,91 @@ internal object ShowsFx {
         helix?.let { drawHelix(b, it, camera, cx, cy, cz, pt, time) }
         for (pu in purifies) drawPurify(b, pu, camera, cx, cy, cz, pt, time)
         raid?.let { drawRaid(b, it, camera, cx, cy, cz, time) }
+        legend?.let { drawLegend(b, it, camera, cx, cy, cz, time) }
+        if (lunarUp()) drawLunar(b, camera, pt, time)
         SkyFx.draw(b)
     }
+
+    /**
+     * Enhanced Celestials' moon: the moon in its colour (red for a Blood Moon, blue for a Blue Moon, amber for a
+     * Harvest Moon), with a glow round it and a faint wash of its colour over that side of the sky. Super Moons are
+     * bigger and brighter.
+     */
+    private fun drawLunar(b: BufferBuilder, camera: Camera, pt: Float, time: Double) {
+        val level = Minecraft.getInstance().level ?: return
+        val m = lunar ?: return
+        val d = moonDir(level, pt)
+        val up = ((d[1] + 0.1) / 0.3).coerceIn(0.0, 1.0).toFloat()
+        if (up <= 0f) return
+        val big = if (m == "super" || m.startsWith("super_")) 1.35f else 1f
+        val (r, g, bl) = when (m.removePrefix("super_")) {
+            "blood" -> Triple(1f, 0.16f, 0.1f); "blue" -> Triple(0.38f, 0.58f, 1f); "harvest" -> Triple(1f, 0.6f, 0.2f); else -> Triple(1f, 0.97f, 0.88f)
+        }
+        val dist = 260.0
+        val x = (d[0] * dist).toFloat(); val y = (d[1] * dist).toFloat(); val z = (d[2] * dist).toFloat()
+        val pulse = (0.92 + 0.08 * sin(time * 0.02)).toFloat()
+        SkyFx.billboard(b, camera, x, y, z, 210f * big, 0f, r, g, bl, 0.07f * up)
+        SkyFx.billboard(b, camera, x, y, z, 95f * big * pulse, 0f, r, g, bl, 0.28f * up)
+        SkyFx.billboard(b, camera, x, y, z, 44f * big, 0f, r, g, bl, 0.55f * up)
+        SkyFx.billboard(b, camera, x, y, z, 20f * big, 0f, mixF(r, 1f, 0.55f), mixF(g, 1f, 0.55f), mixF(bl, 1f, 0.55f), 0.8f * up)
+    }
+
+    /**
+     * A Legend Visit: a great soft glow in the aura's colour with a bright heart, drifting across the sky and leaving a
+     * long fading trail; a faint shaft of light under it, and a slow ring of light sweeping the ground beneath.
+     */
+    private fun drawLegend(b: BufferBuilder, l: LegendFx, camera: Camera, cx: Double, cy: Double, cz: Double, time: Double) {
+        val k = fade(time, l.start, l.end, 120.0, 160.0).toFloat()
+        if (k <= 0.01f) return
+        val p = legendAt(l, time)
+        if (abs(p[0] - cx) > 420 || abs(p[2] - cz) > 420) return
+        val r = col(l.color, 16); val g = col(l.color, 8); val bl = col(l.color, 0)
+        val pulse = (0.85 + 0.15 * sin(time * 0.09)).toFloat()
+        // the trail: where it was over the last few seconds, smaller and fainter the further back
+        for (i in 1..28) {
+            val q = legendAt(l, time - i * 5.0)
+            if (q[3] <= 0.0) break
+            val f = 1 - i / 29f
+            val wob = sin(time * 0.1 + i * 0.7) * 0.8
+            SkyFx.billboard(b, camera, (q[0] - cx).toFloat(), (q[1] + wob - cy).toFloat(), (q[2] - cz).toFloat(), 7f * f + 1f, 0f, r, g, bl, 0.22f * k * f * f)
+            if (i % 3 == 0) SkyFx.billboard(b, camera, (q[0] - cx).toFloat(), (q[1] + wob - cy).toFloat(), (q[2] - cz).toFloat(), 1.2f * f, 0f, 1f, 1f, 1f, 0.5f * k * f)
+        }
+        val x = (p[0] - cx).toFloat(); val y = (p[1] - cy).toFloat(); val z = (p[2] - cz).toFloat()
+        // the aura: a wide halo, the glow, and its bright heart
+        SkyFx.billboard(b, camera, x, y, z, 30f * pulse, 0f, r, g, bl, 0.10f * k)
+        SkyFx.billboard(b, camera, x, y, z, 13f * pulse, (time * 0.004).toFloat(), r, g, bl, 0.38f * k)
+        SkyFx.billboard(b, camera, x, y, z, 5.5f, 0f, mixF(r, 1f, 0.5f), mixF(g, 1f, 0.5f), mixF(bl, 1f, 0.5f), 0.7f * k)
+        SkyFx.billboard(b, camera, x, y, z, 2.2f, 0f, 1f, 1f, 1f, 0.95f * k)
+        // motes circling it
+        for (i in 0 until 10) {
+            val a = i * 6.283 / 10 + time * 0.03
+            val rr = 8 + 2 * sin(time * 0.05 + i)
+            SkyFx.billboard(b, camera, (p[0] + cos(a) * rr - cx).toFloat(), (p[1] + sin(a * 2 + time * 0.02) * 2 - cy).toFloat(), (p[2] + sin(a) * rr - cz).toFloat(), 0.9f, 0f, r, g, bl, 0.6f * k)
+        }
+        // the shaft of light down to the ground, and the ring sweeping round under it
+        SkyFx.ribbon(b, doubleArrayOf(p[0], p[1] - 2, p[2]), doubleArrayOf(p[0], l.ground, p[2]), cx, cy, cz, 2.5, 7.0, r, g, bl, 0.16f * k, 0.03f * k)
+        val gy = (l.ground + 0.3 - cy).toFloat()
+        for (i in 0 until 40) {
+            val a = i * 6.283 / 40 - time * 0.015
+            val rr = 9.0 + 1.2 * sin(time * 0.06 + i * 0.5)
+            SkyFx.billboard(b, camera, (p[0] + cos(a) * rr - cx).toFloat(), gy, (p[2] + sin(a) * rr - cz).toFloat(), 0.8f, 0f, r, g, bl, 0.45f * k)
+        }
+        SkyFx.billboard(b, camera, (p[0] - cx).toFloat(), gy + 0.6f, (p[2] - cz).toFloat(), 16f, 0f, r, g, bl, 0.12f * k)
+        // round the legend itself, if it's out
+        val level = Minecraft.getInstance().level ?: return
+        for (id in l.ids) {
+            val e = level.getEntity(id) ?: continue
+            if (abs(e.x - cx) > 96 || abs(e.z - cz) > 96) continue
+            val w = e.bbWidth * 0.8f + 0.6f
+            SkyFx.billboard(b, camera, (e.x - cx).toFloat(), (e.y + e.bbHeight * 0.5 - cy).toFloat(), (e.z - cz).toFloat(), w * 2.4f * pulse, 0f, r, g, bl, 0.3f * k)
+            for (i in 0 until 12) {
+                val a = i * 6.283 / 12 + time * 0.06
+                SkyFx.billboard(b, camera, (e.x + cos(a) * w - cx).toFloat(), (e.y + 0.2 + (i % 4) * e.bbHeight / 4 - cy).toFloat(), (e.z + sin(a) * w - cz).toFloat(), 0.3f, 0f, r, g, bl, 0.7f * k)
+            }
+        }
+    }
+
+    private fun mixF(a: Float, b: Float, t: Float) = a + (b - a) * t
 
     /**
      * A purification: three strands of light spiralling up round the Pokémon and gathering above it, a ring of light

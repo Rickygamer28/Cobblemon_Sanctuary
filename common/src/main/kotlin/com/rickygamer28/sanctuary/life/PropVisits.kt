@@ -66,6 +66,12 @@ object PropVisits {
         // a spot nearby, preferring the kinds its types love (and the ones its trainer placed)
         var total = 0.0
         val options = ArrayList<Triple<Long, String, Double>>()
+        // (a worker goes to where its work is done far more often: Cobbleworkers / Cobblebase)
+        val work = runCatching {
+            if (com.rickygamer28.sanctuary.compat.Workers.works(level, s, r.pokemon))
+                com.rickygamer28.sanctuary.compat.Workers.jobs(level, r.pokemon).flatMap { it.kind.spots }.toSet() else emptySet()
+        }.getOrDefault(emptySet())
+        val legend = Legends.isLegend(r.pokemon)
         fun consider(p: Long, kind: Props.Kind) {
             val pos = BlockPos.of(p)
             if (abs(pos.x - here.x) > RANGE || abs(pos.z - here.z) > RANGE) return
@@ -78,13 +84,16 @@ object PropVisits {
                 Props.Action.EAT -> r.personality.appetite
                 else -> 1.0
             }
+            if (kind.id in work) w *= 6.0
+            // (a legend likes resting at a shrine best)
+            if (kind.id == "legend_shrine" && legend) w *= 8.0
             total += w
             options += Triple(p, kind.id, w)
         }
         for ((p, kindId) in s.props) kindOf(kindId)?.let { consider(p, it) }
         // berry trees: Grass and Water types tend them, Bug types visit their flowers
         val tree = kindOf("berry_tree")
-        if (tree != null && likes(r, tree)) for (p in s.berrySpots) consider(p, tree)
+        if (tree != null && (likes(r, tree) || "berry_tree" in work)) for (p in s.berrySpots) consider(p, tree)
         if (options.isEmpty()) return false
         var roll = level.random.nextDouble() * total
         val pick = options.firstOrNull { roll -= it.third; roll <= 0 } ?: options.last()
