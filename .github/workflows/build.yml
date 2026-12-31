@@ -163,16 +163,16 @@ jobs:
           ( fabric_test ) &
           wait
 
-      - name: Extra mods check (real servers with the newest Gravelmon [gravel], Project Fusion [fusion], or the lokopack's mods [loko])
-        # only when the commit message asks for it with [gravel], [fusion] or [loko]
-        if: steps.build.outputs.status == '0' && (contains(github.event.head_commit.message, '[gravel]') || contains(github.event.head_commit.message, '[fusion]') || contains(github.event.head_commit.message, '[loko]'))
+      - name: Extra mods check (real servers with the newest Gravelmon [gravel], Project Fusion [fusion], the lokopack's mods [loko], or workers, moons and maps [workers])
+        # only when the commit message asks for it with [gravel], [fusion], [loko] or [workers]
+        if: steps.build.outputs.status == '0' && (contains(github.event.head_commit.message, '[gravel]') || contains(github.event.head_commit.message, '[fusion]') || contains(github.event.head_commit.message, '[loko]') || contains(github.event.head_commit.message, '[workers]'))
         timeout-minutes: 65
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           set +e
           ROOT=$PWD
-          case "$MSG" in *"[gravel]"*) WHAT=gravel ;; *"[loko]"*) WHAT=loko ;; *) WHAT=fusion ;; esac
+          case "$MSG" in *"[gravel]"*) WHAT=gravel ;; *"[loko]"*) WHAT=loko ;; *"[workers]"*) WHAT=workers ;; *) WHAT=fusion ;; esac
           G=$ROOT/ci-out/$WHAT; mkdir -p "$G"
           cfjar() { # $1 = loader, $2 = CurseForge slug, $3 = file name: its newest build for the loader, into mods/
             curl -fsSL "https://api.cfwidget.com/minecraft/mc-mods/$2" -o "cf-$2.json" || { echo "$2: cfwidget FAILED" >> "$G/$1-versions.txt"; return; }
@@ -207,6 +207,15 @@ jobs:
               ls mods >> "$G/$1-versions.txt"
               return
             fi
+            if [ "$WHAT" = workers ]; then
+              python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" cobbleworkers cobblebase enhanced-celestials cobblemon-shiny-days xaeros-world-map xaeros-minimap > "$G/$1-fetch.log" 2>&1
+              if [ "$1" = fabric ]; then
+                U=$(curl -fsSL 'https://api.modrinth.com/v2/project/fabric-language-kotlin/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')
+                [ -n "$U" ] && [ "$U" != null ] && curl -fsSL -o mods/fabric-language-kotlin.jar "$U" && echo "fabric-language-kotlin: $U" >> "$G/$1-versions.txt"
+              fi
+              ls mods >> "$G/$1-versions.txt"
+              return
+            fi
             python3 "$ROOT/.ci/gravel.py" "$1" mods "$G" cobblemon-mega-showdown > "$G/$1-fetch.log" 2>&1
             curl -fsSL "https://api.cfwidget.com/minecraft/mc-mods/cobblemon-project-fusion" -o cf.json
             MOD=$(jq -r '.id' cf.json)
@@ -224,7 +233,7 @@ jobs:
           }
           keep() { # $1 = server dir, $2 = name
             cp "$1/server.log" "$G/$2-server.log" 2>/dev/null
-            grep -E "selftest|Sanctuary|sanctuary|ERROR|Exception|Caused by|gravel|Gravel|GEB|fusion|Fusion|mega_showdown|Mixin|mixin|shadowed|raiddens|cobbledollars|cobblenav|smartphone|journeymap|ftb|cobblefurnies|scale" "$1/server.log" | head -800 > "$G/$2-highlights.txt"
+            grep -E "selftest|Sanctuary|sanctuary|ERROR|Exception|Caused by|gravel|Gravel|GEB|fusion|Fusion|mega_showdown|Mixin|mixin|shadowed|raiddens|cobbledollars|cobblenav|smartphone|journeymap|ftb|cobblefurnies|scale|cobbleworkers|cobblebase|celestial|shinydays|xaero" "$1/server.log" | head -800 > "$G/$2-highlights.txt"
             cp "$1/selftest-report.txt" "$G/$2-selftest-report.txt" 2>/dev/null
             ls -la "$1/mods" > "$G/$2-mods.txt"; find "$1/config" -maxdepth 2 2>/dev/null | head -100 > "$G/$2-configs.txt"
             for f in $(grep -rli "gravel\|selection" "$1/config" 2>/dev/null | head -5); do echo "== $f"; head -c 4000 "$f"; echo; done > "$G/$2-gravel-config.txt"

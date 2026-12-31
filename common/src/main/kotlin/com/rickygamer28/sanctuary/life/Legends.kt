@@ -39,6 +39,9 @@ object Legends {
     /** Which legends get a shrine in each habitat (the first two by species; worked out again every ten seconds). */
     fun shrineSpecies(s: Sanctuary, now: Long): Map<String, List<String>> {
         shrines[s.id]?.let { if (now - it.at in 0..200) return it.keys }
+        // (the self-test has no residents: it has a few legends' shrines built, to see them go up)
+        if (com.rickygamer28.sanctuary.SelfTest.active)
+            return mapOf("fire" to listOf("moltres"), "water" to listOf("suicune"), "ice" to listOf("articuno"), "electric" to listOf("zapdos")).filterKeys { it in s.unlocked }
         val out = LinkedHashMap<String, MutableList<String>>()
         for ((pk, zone) in legends(s)) {
             zone ?: continue

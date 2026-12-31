@@ -528,6 +528,48 @@ object SelfTest {
      * Smartphone, Cobblenav, a size mod, FTB Teams and Chunks, JourneyMap and CobbleFurnies. Each one's part, as far as
      * a server without players can show it.
      */
+    /**
+     * Cobbleworkers and Cobblebase (residents' jobs and their finds, the job spots), the legends (finds, shrines, a
+     * Legend Visit), Enhanced Celestials' moon, Shiny Days and Xaero's World Map.
+     */
+    private fun workersChecks(level: ServerLevel, s: Sanctuary) {
+        fun mon(name: String, lv: Int) = com.cobblemon.mod.common.api.pokemon.PokemonProperties.parse("species=$name level=$lv").create()
+        val ids = listOf("cobbleworkers", "cobblebase", "enhancedcelestials", "cobblemonshinydays", "xaeroworldmap", "xaerominimap")
+        log("== workers, moons and maps: " + ids.joinToString(", ") { "$it=${Platform.current.isModLoaded(it)}" })
+        val W = com.rickygamer28.sanctuary.compat.Workers
+        if (W.present) {
+            log("workers: active here ${W.active(s)} (${W.mods})")
+            val at = s.center.above()
+            for (name in listOf("squirtle", "geodude", "sandshrew", "oddish", "meowth", "combee", "pikachu", "bulbasaur", "machop")) runCatching {
+                val pk = mon(name, 30)
+                val jobs = W.jobs(level, pk)
+                log("  $name (${pk.types.joinToString("/") { it.name }}, ${pk.ability.name}): " + if (jobs.isEmpty()) "no job" else jobs.joinToString { j ->
+                    val finds = runCatching { j.roll(level, null, at) }.getOrElse { listOf(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BARRIER)) }
+                    "${j.name} [${j.kind}, every ${j.cooldown / 20}s] -> ${finds.joinToString { "${it.count} ${net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.item).path}" }.ifEmpty { "nothing this time" }}"
+                })
+            }.onFailure { log("  $name: FAILED $it") }
+            val spots = s.habitatPieces.keys.filter { it.startsWith("w:") }
+            log("workers: job spots ${spots.size} ${spots.sorted()}; their spots in the valley's list: ${s.props.values.count { it in setOf("fishing_spot", "dig_site", "harvest_patch", "forage_cache") }}")
+        }
+        // ---- legends
+        val L = com.rickygamer28.sanctuary.life.Legends
+        log("legends: mewtwo is one ${L.isLegend(mon("mewtwo", 70))}, pikachu ${L.isLegend(mon("pikachu", 10))}; rare finds by habitat: " +
+            com.rickygamer28.sanctuary.world.ZoneLayout.HABITATS.joinToString { z -> "$z=${L.findFor(z, level.random)?.let { net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.item).path } ?: "none"}" })
+        val shrines = s.habitatPieces.keys.filter { it.startsWith("m:") }
+        log("legends: shrines ${shrines.sorted()}; their spots ${s.props.values.count { it == "legend_shrine" }}")
+        val visit = com.rickygamer28.sanctuary.life.MoreShows.legendVisit(level, s, forced = true)
+        log("legends: a Legend Visit ${visit ?: "started"}")
+        // ---- Enhanced Celestials
+        val M = com.rickygamer28.sanctuary.compat.MoonEvents
+        if (M.present) log("moons: the moon now ${M.current(level.server) ?: "an ordinary one (or day)"}; shiny boost ${M.shinyBoost(level.server)}")
+        // ---- Shiny Days
+        val SD = com.rickygamer28.sanctuary.compat.ShinyDays
+        if (SD.present) log("shiny days: today (${java.time.LocalDateTime.now().dayOfWeek}) " +
+            listOf("pikachu", "squirtle", "charmander", "eevee", "gastly").joinToString { "$it ×${SD.multiplier(mon(it, 10))} (eggs ×${SD.eggBoost(mon(it, 10))})" })
+        // ---- Xaero's World Map (its highlights are drawn on the players' side; here only that its classes are there)
+        if (Platform.current.isModLoaded("xaeroworldmap")) log("xaero: highlighter registry there ${runCatching { Class.forName("xaero.map.highlight.HighlighterRegistry"); true }.getOrDefault(false)}")
+    }
+
     private fun lokoChecks(level: ServerLevel, s: Sanctuary) {
         fun mon(name: String, lv: Int) = com.cobblemon.mod.common.api.pokemon.PokemonProperties.parse("species=$name level=$lv").create()
         val ids = listOf("shadowedhearts", "cobblemonraiddens", "cobbledollars", "cobblemon_smartphone", "cobblenav", "cobblemon_scale_variants",
@@ -712,6 +754,7 @@ object SelfTest {
         if (Platform.current.isModLoaded("gravelmon")) runCatching { gravelChecks(level) }
             .onFailure { log("gravelmon: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] gravelmon", it) }
         runCatching { lokoChecks(level, s) }.onFailure { log("lokopack: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] lokopack", it) }
+        runCatching { workersChecks(level, s) }.onFailure { log("workers: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] workers", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
         runCatching {
             val swimmers = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }
