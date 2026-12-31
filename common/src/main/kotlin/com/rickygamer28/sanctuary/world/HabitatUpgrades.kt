@@ -1804,7 +1804,7 @@ object HabitatUpgrades {
                 val p = BlockPos.of(c)
                 if (level.getBlockState(p).block is DoublePlantBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS)
             }
-            for (c in wipes) level.setBlock(BlockPos.of(c), Blocks.AIR.defaultBlockState(), FLAGS)
+            for (c in wipes) { val q = BlockPos.of(c); Trace.note(q.x, q.z, "$zone piece wiped y${q.y}"); level.setBlock(q, Blocks.AIR.defaultBlockState(), FLAGS) }
             // solid blocks first, from the bottom up; water and lava next, once what holds them is there; and last the
             // plants that need that water (lily pads on it, reeds beside it), which would pop off before it's there
             val order = plan.entries.sortedWith(compareBy<Map.Entry<Long, BlockState>>({ when (it.value.block) { is LiquidBlock -> 1; is WaterlilyBlock, is SugarCaneBlock -> 2; else -> 0 } }, { BlockPos.of(it.key).y }))
@@ -1819,6 +1819,7 @@ object HabitatUpgrades {
                     isWater(cur) -> WATER_ID
                     else -> id(cur)
                 }
+                if (st.isAir && orig.last() != AIR_ID) Trace.note(p.x, p.z, "${zone} piece dug y${p.y} (${orig.last().substringAfter(':')})")
                 level.setBlock(p, st, FLAGS)
                 pos += k
                 placed += if (st.isAir) AIR_ID else id(st)
