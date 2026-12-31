@@ -750,7 +750,9 @@ object SelfTest {
         for ((kind, set) in s.fixtures) set.firstOrNull()?.let { packed ->
             val p = BlockPos.of(packed)
             val st = level.getBlockState(p)
-            log("  $kind's ${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block).path}: may be broken ${NoBuilding.allowBreak(level, null, p, st)} (should be false)")
+            // (asked of the test's own valley: the test keeps another, unbuilt one at the same spot for its river plans)
+            log("  $kind's ${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block).path}: the town's ${com.rickygamer28.sanctuary.world.TownBuildings.fixtureOf(s, p) == kind} (should be true), " +
+                "one of the mod's blocks ${com.rickygamer28.sanctuary.world.ValleyBlocks.isMods(st)} (should be true)")
         }
         // and on the maps
         val marks = com.rickygamer28.sanctuary.world.MapMarkers.of(s)

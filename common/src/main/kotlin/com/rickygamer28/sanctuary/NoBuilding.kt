@@ -80,7 +80,7 @@ object NoBuilding {
         if (!inSanctuary(level)) return true
         if (ValleyBlocks.isMods(state)) {
             val s = (level as? net.minecraft.server.level.ServerLevel)?.let { Sanctuaries.at(it, pos) } ?: return true
-            val kind = s.fixtures.entries.firstOrNull { pos.asLong() in it.value }?.key ?: return true
+            val kind = com.rickygamer28.sanctuary.world.TownBuildings.fixtureOf(s, pos) ?: return true
             (player as? ServerPlayer)?.let { p ->
                 val now = p.level().gameTime
                 if (now - (lastTold[p.uuid] ?: -1000L) >= 40) {

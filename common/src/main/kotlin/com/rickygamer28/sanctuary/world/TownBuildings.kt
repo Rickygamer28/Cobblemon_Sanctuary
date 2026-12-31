@@ -80,6 +80,9 @@ object TownBuildings {
     /** How far round the landmark or building stored as [key] the land is its own (the builder leaves it be). */
     fun reachOf(key: String): Int = if (key in BIG) 12 else Landmarks.RADIUS
 
+    /** The building whose machine stands at [pos] (it belongs to the town), if any. */
+    fun fixtureOf(s: Sanctuary, pos: BlockPos): String? = pos.asLong().let { p -> s.fixtures.entries.firstOrNull { p in it.value }?.key }
+
     /** A building's own name ("Fusion Lab", "Rest House"). */
     fun name(kind: String): String = MapMarkers.title(kind)
 
@@ -292,11 +295,20 @@ object TownBuildings {
         }
         grid.sortBy { (x, z) -> (x - s.center.x) * (x - s.center.x) + (z - s.center.z) * (z - s.center.z) }
         spots += grid
-        return search(level, s, kind, ZoneLayout.HUB, spots, maxSlope = 4, budget)
+        val town = search(level, s, kind, ZoneLayout.HUB, spots, maxSlope = 4, budget)
+        if (town != null || budget.outOfTime || kind !in OUT_OF_TOWN) return town
+        // the town and its meadows are full: out in a habitat, the nearest spot that's all one habitat's
+        return search(level, s, kind, null, spots, maxSlope = 4, budget)
     }
 
-    /** The first of [spots] that's flat and dry enough, all in [zone], off its paths and away from everything else. */
-    private fun search(level: ServerLevel, s: Sanctuary, kind: String, zone: String, spots: List<Pair<Int, Int>>, maxSlope: Int, budget: Budget): Pair<BlockPos, Direction>? {
+    /** The buildings that may go out into a habitat when there's no room left in the town and its meadows. */
+    private val OUT_OF_TOWN = setOf("tower", "market", "hatchery", "rest") + ModBuildings.KINDS
+
+    /**
+     * The first of [spots] that's flat and dry enough, all in [zone] (null: all in one awake habitat, the one its
+     * middle is in), off its paths and away from everything else.
+     */
+    private fun search(level: ServerLevel, s: Sanctuary, kind: String, zone: String?, spots: List<Pair<Int, Int>>, maxSlope: Int, budget: Budget): Pair<BlockPos, Direction>? {
         val half = HALF[kind] ?: 4
         val ring = ZoneLayout.ring(s)
         for ((cx, cz) in spots) {
@@ -310,6 +322,8 @@ object TownBuildings {
             // clear of the rivers and their banks (and far enough that the rivers never need to move for it)
             // (the rivers keep clear of the buildings when they're laid out again: see Rivers)
             if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 6) { budget.no("by a river"); continue }
+            val want = zone ?: ZoneLayout.locate(s, cx, cz, ring)?.zone?.takeIf { it != ZoneLayout.HUB && it in s.unlocked && it in s.habitats }
+            if (want == null) { budget.no("out of the area"); continue }
             var why: String? = null
             val heights = ArrayList<Int>()
             var looked = 0
@@ -323,9 +337,12 @@ object TownBuildings {
                 val inside = kotlin.math.abs(dx) <= half && kotlin.math.abs(dz) <= half
                 why = when {
                     idx < 0 || !s.dressed.get(idx) -> "not built yet"
-                    ZoneLayout.locate(s, x, z, ring)?.zone != zone -> "out of the area"
+                    ZoneLayout.locate(s, x, z, ring)?.zone != want -> "out of the area"
                     inside && BiomeDresser.pathAt(s, x, z, ring) -> "on a path"
                     Caves.at(s, x, z)?.mouth == true -> "a cave mouth"
+                    // (out in a habitat: its own pieces and dens are left be)
+                    HabitatUpgrades.covers(s, x, z) -> "a habitat piece"
+                    Dens.covers(s, x, z) -> "a den"
                     else -> null
                 }
                 if (why != null) break@loop
