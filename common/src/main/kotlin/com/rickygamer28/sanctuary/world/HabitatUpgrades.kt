@@ -405,17 +405,17 @@ object HabitatUpgrades {
         try { pass(level, s, lv) } finally { BiomeDresser.endHeights() }
     }
 
-    /** When the valley last settled (this is only called while it's built and checked, every two seconds). */
+    /** When the valley last settled (this is only called while it's built and checked, every half to two seconds). */
     private val settledAt = HashMap<java.util.UUID, Long>()
     private val lastCall = HashMap<java.util.UUID, Long>()
 
     private fun pass(level: ServerLevel, s: Sanctuary, lv: Int) {
-        // a gap since the last call: the valley was being built in between. Wait half a minute after it settles
+        // a gap since the last call: the valley was being built in between. Wait ten seconds after it settles
         // (a change of looks or a rebuild comes in several passes: nothing goes up between two of them)
         val now = level.gameTime
         if (now - (lastCall[s.id] ?: Long.MIN_VALUE / 2) > 80L) settledAt[s.id] = now
         lastCall[s.id] = now
-        if (now - (settledAt[s.id] ?: now) < 600L) return
+        if (now - (settledAt[s.id] ?: now) < 200L) return
         if (heal(level, s, lv)) Sanctuaries.data(level).setDirty()
         bulbs(level, s, lv)
         sparks(level, s)

@@ -80,6 +80,7 @@ object Landmarks {
     fun tick(level: ServerLevel, s: Sanctuary) {
         val ring = ZoneLayout.ring(s)
         if (s.staleLandmarks.isNotEmpty()) return
+        var built = 0
         for (zone in landmarkZones(s, ring)) {
             if (zone !in s.unlocked || s.landmarks.containsKey(zone) || s.staleLandmarks.containsKey(zone)) continue
             val (ax, az) = ZoneLayout.anchor(s, zone, ring)
@@ -91,7 +92,8 @@ object Landmarks {
             runCatching { build(level, s, zone, variant, base, random) }.onFailure { com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: landmark {} failed: {}", zone, it.toString()) }
             s.landmarks[zone] = base.asLong()
             NAMES[zone]?.let { s.logEvent("${it.replaceFirstChar { c -> c.uppercase() }} rose in the ${com.rickygamer28.sanctuary.life.Residents.zoneName(zone)}.") }
-            return
+            // (a few in one go, so the valley's landmarks don't trickle in one every two seconds)
+            if (++built >= 3) return
         }
     }
 

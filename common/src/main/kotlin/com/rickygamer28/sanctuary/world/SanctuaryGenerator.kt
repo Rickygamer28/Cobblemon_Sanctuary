@@ -1326,7 +1326,8 @@ object SanctuaryGenerator {
             if (com.rickygamer28.sanctuary.Perf.time("repair") { repair(level, s) }) return
             mark(s, "checked")
             // what the Valley Heart adds to the habitats: once the valley is built and checked
-            if (now % 40L == 35L) com.rickygamer28.sanctuary.Perf.time("habitatUpgrades") { HabitatUpgrades.tick(level, s) }
+            // (four times as often while some are still to go up)
+            if (now % 40L == 35L || now % 10L == 5L && HabitatUpgrades.busy(s)) com.rickygamer28.sanctuary.Perf.time("habitatUpgrades") { HabitatUpgrades.tick(level, s) }
             repairAgainAt[s.id]?.let { at ->
                 if (now >= at && level.players().isNotEmpty()) { repairAgainAt.remove(s.id); scheduleCheck(s.id, full = checkFull[s.id] != false) }
             }
