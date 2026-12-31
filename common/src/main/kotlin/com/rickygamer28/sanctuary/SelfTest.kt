@@ -742,6 +742,7 @@ object SelfTest {
                 line += "; pipe at the port ${pst?.block?.let { net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(it).path } ?: "-"} (link to the Fuser: $link), chambers piped $piped"
             }
             log(line)
+            runCatching { picture(level, at, "selftest-build-$kind.png") }
             if (keepFix == null) s.fixtures.remove(kind) else s.fixtures[kind] = keepFix
         }
         s.props.keys.removeIf { BlockPos.of(it).x > s.center.x + 3000 }
@@ -755,6 +756,37 @@ object SelfTest {
         val marks = com.rickygamer28.sanctuary.world.MapMarkers.of(s)
         val region = com.rickygamer28.sanctuary.ui.RegionMap.build(s).getList("mapMarks", 10).let { l -> (0 until l.size).count { l.getCompound(it).getString("k") == "building" } }
         log("buildings on the map: ${marks.size} (${marks.joinToString { it.name }}); on the Region page $region")
+    }
+
+    /** A rough picture of a building (each block a little cube in its map colour, seen from the south-east corner). */
+    private fun picture(level: ServerLevel, at: BlockPos, file: String) {
+        val r = 9
+        val w = 560; val h = 520
+        val img = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.color = java.awt.Color(0x2B3A4A); g.fillRect(0, 0, w, h)
+        val u = 13 // half a cube's width
+        fun shade(c: Int, f: Double) = java.awt.Color(((c shr 16 and 255) * f).toInt().coerceIn(0, 255), ((c shr 8 and 255) * f).toInt().coerceIn(0, 255), ((c and 255) * f).toInt().coerceIn(0, 255))
+        // back to front: far corner first, low before high
+        for (sum in -2 * r..2 * r) for (y in -1..13) for (x in -r..r) {
+            val z = sum - x
+            if (z !in -r..r) continue
+            val p = at.offset(x, y, z)
+            val st = level.getBlockState(p)
+            if (st.isAir) continue
+            val col = runCatching { st.getMapColor(level, p).col }.getOrDefault(0x888888).let { if (it == 0) 0x9AA4AE else it }
+            // (seen from the south-east: x goes right and down, z goes left and down)
+            val sx = w / 2 + (x - z) * u
+            val sy = h / 2 + 40 + (x + z) * u / 2 - y * u
+            val top = java.awt.Polygon(intArrayOf(sx, sx + u, sx, sx - u), intArrayOf(sy - u, sy - u / 2, sy, sy - u / 2), 4)
+            val left = java.awt.Polygon(intArrayOf(sx - u, sx, sx, sx - u), intArrayOf(sy - u / 2, sy, sy + u, sy + u / 2), 4)
+            val right = java.awt.Polygon(intArrayOf(sx, sx + u, sx + u, sx), intArrayOf(sy, sy - u / 2, sy + u / 2, sy + u), 4)
+            g.color = shade(col, 1.08); g.fillPolygon(top)
+            g.color = shade(col, 0.82); g.fillPolygon(left)
+            g.color = shade(col, 0.64); g.fillPolygon(right)
+        }
+        g.dispose()
+        javax.imageio.ImageIO.write(img, "png", File(file))
     }
 
     /** Gravelmon (and Gravel's Extended Battles): its Pokémon, its types and where they live, its forms and Megas. */
@@ -1305,6 +1337,14 @@ object SelfTest {
         scanLevel = level
         val f = linkedMapOf<String, Finding>()
         fun find(name: String) = f.getOrPut(name) { Finding(name) }
+        // the town's buildings that are due go up now (as they would over the next few minutes), so they're looked at too;
+        // a mod's building that finds no room in the town or its meadows is a problem
+        runCatching {
+            val settled = com.rickygamer28.sanctuary.world.TownBuildings.settle(level, s)
+            if (settled.isNotEmpty()) log("town buildings settled: ${settled.joinToString("; ")}")
+            for (line in settled) if (" no room" in line && com.rickygamer28.sanctuary.world.ModBuildings.KINDS.any { line.startsWith("$it:") })
+                find("mod building with no room").add(s, s.center.x, s.center.y, s.center.z, line.substringBefore(':'))
+        }.onFailure { log("town buildings settled: FAILED ($it)") }
         val r = s.size.radius - 3
         var columns = 0
         var unloaded = 0

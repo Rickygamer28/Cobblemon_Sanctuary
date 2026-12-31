@@ -235,6 +235,7 @@ jobs:
             cp "$1/server.log" "$G/$2-server.log" 2>/dev/null
             grep -E "selftest|Sanctuary|sanctuary|ERROR|Exception|Caused by|gravel|Gravel|GEB|fusion|Fusion|mega_showdown|Mixin|mixin|shadowed|raiddens|cobbledollars|cobblenav|smartphone|journeymap|ftb|cobblefurnies|scale|cobbleworkers|cobblebase|celestial|shinydays|xaero" "$1/server.log" | head -800 > "$G/$2-highlights.txt"
             cp "$1/selftest-report.txt" "$G/$2-selftest-report.txt" 2>/dev/null
+            for f in "$1"/selftest-build-*.png; do [ -f "$f" ] && cp "$f" "$G/$2-$(basename "$f")"; done
             ls -la "$1/mods" > "$G/$2-mods.txt"; find "$1/config" -maxdepth 2 2>/dev/null | head -100 > "$G/$2-configs.txt"
             for f in $(grep -rli "gravel\|selection" "$1/config" 2>/dev/null | head -5); do echo "== $f"; head -c 4000 "$f"; echo; done > "$G/$2-gravel-config.txt"
             find "$1" -maxdepth 3 -ipath "*gravelmon*" 2>/dev/null | head -50 > "$G/$2-gravel-files.txt"

@@ -1685,15 +1685,19 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 "cave" -> { box(g, px - 2, pz - 2, 5, 5, 0xFFB8A890.toInt()); box(g, px - 1, pz - 1, 3, 3, 0xFF0E0A08.toInt()) }
                 "hall" -> { g.fill(px - 3, pz, px + 4, pz + 1, 0xFF0E0A08.toInt()); g.fill(px, pz - 3, px + 1, pz + 4, 0xFF0E0A08.toInt()) }
                 "building" -> { // a little round badge in the building's colour (its icon when you point at it)
+                    // (small: the town's buildings stand close together on the map)
                     val bc = opaque(m.getInt("c"))
-                    val rows = intArrayOf(2, 1, 0, 0, 0, 0, 0, 1, 2)
-                    for ((i, inset) in rows.withIndex()) g.fill(px - 4 + inset, pz - 4 + i, px + 5 - inset, pz - 3 + i, 0xFF1A1A1A.toInt())
-                    for ((i, inset) in intArrayOf(2, 1, 1, 1, 1, 1, 2).withIndex()) g.fill(px - 3 + inset, pz - 3 + i, px + 4 - inset, pz - 2 + i, bc)
-                    g.fill(px - 1, pz - 1, px + 2, pz + 2, mix(bc, 0xFFFFFF, 0.75f))
-                    if (over(mx, my, px - 4, pz - 4, 9, 9)) pop = Triple(m.getString("i"), px, pz)
+                    for ((i, inset) in intArrayOf(1, 0, 0, 0, 0, 0, 1).withIndex()) g.fill(px - 3 + inset, pz - 3 + i, px + 4 - inset, pz - 2 + i, 0xFF1A1A1A.toInt())
+                    for ((i, inset) in intArrayOf(1, 0, 0, 0, 1).withIndex()) g.fill(px - 2 + inset, pz - 2 + i, px + 3 - inset, pz - 1 + i, bc)
+                    g.fill(px, pz, px + 1, pz + 1, mix(bc, 0xFFFFFF, 0.8f))
                 }
             }
-            if (tooltip == null && over(mx, my, px - 4, pz - 4, 9, 9)) tooltip = listOf(Component.literal(m.getString("n")).withColor(zc))
+            if (tooltip == null && over(mx, my, px - 4, pz - 4, 9, 9)) {
+                // (a building's own colour, and its icon popped out over the map)
+                val building = m.getString("k") == "building"
+                tooltip = listOf(Component.literal(m.getString("n")).withColor(if (building) mix(opaque(m.getInt("c")), 0xFFFFFF, 0.35f) else zc))
+                if (building) pop = Triple(m.getString("i"), px, pz)
+            }
         }
         // the building pointed at: its icon, popped out over the map
         pop?.let { (icon, px, pz) ->

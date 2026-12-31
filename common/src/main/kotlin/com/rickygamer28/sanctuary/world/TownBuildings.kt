@@ -95,7 +95,12 @@ object TownBuildings {
      * A search for room spread over several calls (a few milliseconds each, so it never stalls the server): the
      * spots already looked at are skipped next time, and the result is the same as looking at them all at once.
      */
-    private class Budget(val skip: Int, val deadline: Long) { var seen = 0; var outOfTime = false }
+    private class Budget(val skip: Int, val deadline: Long) {
+        var seen = 0; var outOfTime = false
+        /** (the self test: why each spot wasn't it) */
+        var why: HashMap<String, Int>? = null
+        fun no(reason: String) { why?.merge(reason, 1, Int::plus) }
+    }
     private val searchedUpTo = HashMap<Pair<java.util.UUID, String>, Int>()
 
     /** The town is being rebuilt: its buildings come down and go up again on the new ground. */
@@ -147,37 +152,71 @@ object TownBuildings {
             return
         }
         val lv = Requests.level(s)
+        // (one search's worth of time a call, shared: a building with no room left doesn't hold up the others)
+        val deadline = System.nanoTime() + 4_000_000L
         for ((kind, need) in Requests.BUILDINGS) {
-            if (lv < need || built(s, kind) || s.staleLandmarks.containsKey(PREFIX + kind)) continue
-            SITES[kind]?.let { z -> if (z !in s.unlocked || z !in s.habitats) continue }
-            // (the Relic Shrine is for Shadowed Hearts, when the valley's owner leaves Shadow hearts on; the other mods'
-            // buildings for their mods)
-            if (!ModBuildings.wanted(s, kind)) continue
+            if (!due(s, kind, lv, need)) continue
             // looking for room takes a little work: at most every half minute per building
             val key = s.id to kind
             if (level.gameTime < (nextTry[key] ?: 0L)) continue
             nextTry[key] = level.gameTime + 600L
-            val budget = Budget(searchedUpTo[key] ?: 0, System.nanoTime() + 4_000_000L)
+            val budget = Budget(searchedUpTo[key] ?: 0, deadline)
             val spot = find(level, s, kind, budget)
             if (spot == null) {
-                // (out of time: on from there next time; looked everywhere: again in half a minute)
-                if (budget.outOfTime) { searchedUpTo[key] = budget.seen - 1; nextTry[key] = level.gameTime } else searchedUpTo.remove(key)
-                return
+                // out of time: on from there in a moment (the others due get their turn in between); looked
+                // everywhere: again in half a minute, and the next one due may look now
+                if (budget.outOfTime) { searchedUpTo[key] = budget.seen - 1; nextTry[key] = level.gameTime + 41L; return }
+                searchedUpTo.remove(key)
+                continue
             }
             searchedUpTo.remove(key)
             nextTry.remove(key)
-            runCatching { build(level, s, kind, spot.first, spot.second) }.onFailure {
-                com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't build the town's $kind", it)
-            }
-            s.landmarks[PREFIX + kind] = spot.first.asLong()
-            if (need > 0 || kind in ModBuildings.KINDS) {
-                s.logEvent("${NAMES[kind]?.replaceFirstChar { it.uppercase() }} went up in the town!")
-                for (p in level.players()) if (s.isMember(p.uuid)) (p as? net.minecraft.server.level.ServerPlayer)?.displayClientMessage(
-                    Component.literal("♥ ${NAMES[kind]?.replaceFirstChar { it.uppercase() }} went up in the town!").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), false)
-            }
-            Sanctuaries.data(level).setDirty()
+            put(level, s, kind, need, spot)
             return
         }
+    }
+
+    /** Is [kind] due to go up (its level reached, not up or coming down, its habitat awake, its mod in)? */
+    private fun due(s: Sanctuary, kind: String, lv: Int, need: Int): Boolean {
+        if (lv < need || built(s, kind) || s.staleLandmarks.containsKey(PREFIX + kind)) return false
+        SITES[kind]?.let { z -> if (z !in s.unlocked || z !in s.habitats) return false }
+        // (the Relic Shrine is for Shadowed Hearts, when the valley's owner leaves Shadow hearts on; the other mods'
+        // buildings for their mods)
+        return ModBuildings.wanted(s, kind)
+    }
+
+    /** Puts [kind] up at [spot] and tells the valley. */
+    private fun put(level: ServerLevel, s: Sanctuary, kind: String, need: Int, spot: Pair<BlockPos, Direction>) {
+        runCatching { build(level, s, kind, spot.first, spot.second) }.onFailure {
+            com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't build the town's $kind", it)
+        }
+        s.landmarks[PREFIX + kind] = spot.first.asLong()
+        if (need > 0 || kind in ModBuildings.KINDS) {
+            s.logEvent("${NAMES[kind]?.replaceFirstChar { it.uppercase() }} went up in the town!")
+            for (p in level.players()) if (s.isMember(p.uuid)) (p as? net.minecraft.server.level.ServerPlayer)?.displayClientMessage(
+                Component.literal("♥ ${NAMES[kind]?.replaceFirstChar { it.uppercase() }} went up in the town!").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), false)
+        }
+        Sanctuaries.data(level).setDirty()
+    }
+
+    /**
+     * For the self test: every building that's due goes up now, however long the looking takes (as they would over
+     * the next few minutes). Returns what happened to each, and for one with no room, why each spot wasn't it.
+     */
+    fun settle(level: ServerLevel, s: Sanctuary): List<String> {
+        if (s.staleLandmarks.isNotEmpty()) return listOf("waiting for old buildings to come down: ${s.staleLandmarks.keys}")
+        val out = ArrayList<String>()
+        val lv = Requests.level(s)
+        for ((kind, need) in Requests.BUILDINGS) {
+            if (!due(s, kind, lv, need)) continue
+            val budget = Budget(0, Long.MAX_VALUE).also { it.why = HashMap() }
+            val spot = find(level, s, kind, budget)
+            searchedUpTo.remove(s.id to kind); nextTry.remove(s.id to kind)
+            if (spot == null) { out += "$kind: no room (${budget.why})"; continue }
+            put(level, s, kind, need, spot)
+            out += "$kind: built at ${spot.first.x}, ${spot.first.z}"
+        }
+        return out
     }
 
     /** The kinds of building (for the showcase pictures). */
@@ -255,10 +294,10 @@ object TownBuildings {
             // (15 blocks between middles; more for a big one, so neither's ground runs into the other's)
             if (s.landmarks.any { (k, v) -> v != Landmarks.NONE && BlockPos.of(v).let { p ->
                     val apart = maxOf(15, half + (if (isBuilding(k)) HALF[k.removePrefix(PREFIX)] ?: 4 else 6) + 5)
-                    (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < apart * apart } }) continue
+                    (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < apart * apart } }) { budget.no("near another"); continue }
             // clear of the rivers and their banks (and far enough that the rivers never need to move for it)
-            if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 14) continue
-            var ok = true
+            if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 14) { budget.no("by a river"); continue }
+            var why: String? = null
             val heights = ArrayList<Int>()
             var looked = 0
             loop@ for (dx in -half - 1..half + 1) for (dz in -half - 1..half + 1) {
@@ -266,17 +305,24 @@ object TownBuildings {
                 if ((++looked and 15) == 0 && System.nanoTime() > budget.deadline) { budget.outOfTime = true; return null }
                 val x = cx + dx
                 val z = cz + dz
-                if (!level.hasChunk(x shr 4, z shr 4)) { ok = false; break@loop }
+                if (!level.hasChunk(x shr 4, z shr 4)) { why = "not loaded"; break@loop }
                 val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
                 val inside = kotlin.math.abs(dx) <= half && kotlin.math.abs(dz) <= half
-                if (idx < 0 || !s.dressed.get(idx) || ZoneLayout.locate(s, x, z, ring)?.zone != zone ||
-                    (inside && BiomeDresser.pathAt(s, x, z, ring)) || Caves.at(s, x, z)?.mouth == true) { ok = false; break@loop }
-                val y = groundY(level, x, z) ?: run { ok = false; null } ?: break@loop
-                if (!level.getBlockState(BlockPos(x, y + 1, z)).fluidState.isEmpty) { ok = false; break@loop }
+                why = when {
+                    idx < 0 || !s.dressed.get(idx) -> "not built yet"
+                    ZoneLayout.locate(s, x, z, ring)?.zone != zone -> "out of the area"
+                    inside && BiomeDresser.pathAt(s, x, z, ring) -> "on a path"
+                    Caves.at(s, x, z)?.mouth == true -> "a cave mouth"
+                    else -> null
+                }
+                if (why != null) break@loop
+                val y = groundY(level, x, z) ?: run { why = "no ground"; null } ?: break@loop
+                if (!level.getBlockState(BlockPos(x, y + 1, z)).fluidState.isEmpty) { why = "water"; break@loop }
                 heights += y
             }
             // (some slope is fine: the floor is levelled, cut into the high side and filled under the low side)
-            if (!ok || heights.isEmpty() || heights.max() - heights.min() > maxSlope) continue
+            if (why == null && heights.isNotEmpty() && heights.max() - heights.min() > maxSlope) why = "too steep"
+            if (why != null || heights.isEmpty()) { budget.no(why ?: "nothing"); continue }
             val floor = heights.sorted()[heights.size / 2]
             val toMiddle = Direction.getNearest((s.center.x - cx).toDouble(), 0.0, (s.center.z - cz).toDouble())
             return BlockPos(cx, floor, cz) to toMiddle
