@@ -41,14 +41,18 @@ object TownBuildings {
         "ghost" to Blocks.PURPLE_WOOL, "dragon" to Blocks.CYAN_WOOL, "dark" to Blocks.BLACK_WOOL, "steel" to Blocks.LIGHT_GRAY_WOOL,
         "fairy" to Blocks.PINK_WOOL, "normal" to Blocks.WHITE_WOOL,
     )
-    private const val FLAGS = Block.UPDATE_CLIENTS
+    internal const val FLAGS = Block.UPDATE_CLIENTS
 
     private val NAMES = mapOf("basket" to "the Gathering Post", "shrine" to "the Heart Shrine", "tower" to "a lookout tower",
         "market" to "a berry market", "hatchery" to "a hatchery", "rest" to "a rest house", "rise" to "the Guardian's Rise", "garden" to "the Berry Garden",
-        "spring" to "a hot spring", "ruins" to "the desert ruins", "relic" to "the Relic Shrine")
+        "spring" to "a hot spring", "ruins" to "the desert ruins", "relic" to "the Relic Shrine",
+        // the other mods' buildings (ModBuildings)
+        "lab" to "the Fusion Lab", "observatory" to "the Observatory", "yard" to "the Workers' Yard", "arena" to "the Battle Arena",
+        "outpost" to "the Expedition Outpost", "stall" to "the Merchant's Stall")
     /** Buildings that belong in a habitat rather than the town. */
     private val SITES = mapOf("spring" to "fire", "ruins" to "ground")
-    private val HALF = mapOf("basket" to 3, "shrine" to 4, "tower" to 4, "market" to 5, "hatchery" to 5, "rest" to 5, "rise" to 4, "garden" to 4, "spring" to 4, "ruins" to 5, "relic" to 4)
+    private val HALF = mapOf("basket" to 3, "shrine" to 4, "tower" to 4, "market" to 5, "hatchery" to 5, "rest" to 5, "rise" to 4, "garden" to 4, "spring" to 4, "ruins" to 5, "relic" to 4) +
+        ModBuildings.KINDS.associateWith { ModBuildings.half(it) }
 
     /** Every block the buildings are made of (so the valley's cleanup leaves them alone). */
     val BLOCKS: Set<Block> = setOf(
@@ -66,9 +70,18 @@ object TownBuildings {
         Blocks.STONE_BRICK_STAIRS, Blocks.SMOOTH_STONE, Blocks.SEA_LANTERN, Blocks.OAK_FENCE_GATE, Blocks.FARMLAND, Blocks.WHEAT,
         Blocks.CARROTS, Blocks.POTATOES, Blocks.CARVED_PUMPKIN, Blocks.DIRT_PATH, Blocks.POLISHED_BASALT, Blocks.SMOOTH_BASALT,
         Blocks.CUT_SANDSTONE, Blocks.CHISELED_SANDSTONE, Blocks.SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.CHEST,
-    ) + TYPE_WOOL.values.toSet() + GuardianRise.BLOCKS
+    ) + TYPE_WOOL.values.toSet() + GuardianRise.BLOCKS + ModBuildings.BLOCKS
 
     fun isBuilding(key: String) = key.startsWith(PREFIX)
+
+    /** The big buildings (the Fusion Lab, the Battle Arena: 15 blocks across), kept clear further out than the rest. */
+    private val BIG = HALF.filterValues { it >= 7 }.keys.map { PREFIX + it }.toSet()
+
+    /** How far round the landmark or building stored as [key] the land is its own (the builder leaves it be). */
+    fun reachOf(key: String): Int = if (key in BIG) 12 else Landmarks.RADIUS
+
+    /** A building's own name ("Fusion Lab", "Rest House"). */
+    fun name(kind: String): String = MapMarkers.title(kind)
 
     /** Takes a building down so it goes up again (the Rise, when the guardian changes). */
     fun restyle(s: Sanctuary, kind: String) {
@@ -107,8 +120,18 @@ object TownBuildings {
             val standing = if (kind == "rise") there.block in GuardianRise.BLOCKS else if (kind == "ruins") true else there.`is`(floorBlock(kind))
             if (level.hasChunk(p.x shr 4, p.z shr 4) && !standing) {
                 s.landmarks.remove(k); s.staleLandmarks[k] = v
-                return
+                        return
             }
+        }
+        // a building whose mod (or its part of valley life) is off comes down again
+        for (kind in listOf("relic") + ModBuildings.KINDS) {
+            val v = s.landmarks[PREFIX + kind] ?: continue
+            if (ModBuildings.wanted(s, kind)) continue
+            s.landmarks.remove(PREFIX + kind)
+            if (v != Landmarks.NONE) s.staleLandmarks[PREFIX + kind] = v
+                s.logEvent("${NAMES[kind]?.replaceFirstChar { it.uppercase() }} was taken down.")
+            Sanctuaries.data(level).setDirty()
+            return
         }
         // the Guardian's Rise follows its guardian's home habitat
         s.landmarks[PREFIX + "rise"]?.takeIf { it != Landmarks.NONE }?.let { packed ->
@@ -127,8 +150,9 @@ object TownBuildings {
         for ((kind, need) in Requests.BUILDINGS) {
             if (lv < need || built(s, kind) || s.staleLandmarks.containsKey(PREFIX + kind)) continue
             SITES[kind]?.let { z -> if (z !in s.unlocked || z !in s.habitats) continue }
-            // (the Relic Shrine is for Shadowed Hearts, when the valley's owner leaves Shadow hearts on)
-            if (kind == "relic" && !com.rickygamer28.sanctuary.compat.ShadowedHearts.shrineOn(s)) continue
+            // (the Relic Shrine is for Shadowed Hearts, when the valley's owner leaves Shadow hearts on; the other mods'
+            // buildings for their mods)
+            if (!ModBuildings.wanted(s, kind)) continue
             // looking for room takes a little work: at most every half minute per building
             val key = s.id to kind
             if (level.gameTime < (nextTry[key] ?: 0L)) continue
@@ -146,7 +170,7 @@ object TownBuildings {
                 com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Couldn't build the town's $kind", it)
             }
             s.landmarks[PREFIX + kind] = spot.first.asLong()
-            if (need > 0) {
+            if (need > 0 || kind in ModBuildings.KINDS) {
                 s.logEvent("${NAMES[kind]?.replaceFirstChar { it.uppercase() }} went up in the town!")
                 for (p in level.players()) if (s.isMember(p.uuid)) (p as? net.minecraft.server.level.ServerPlayer)?.displayClientMessage(
                     Component.literal("♥ ${NAMES[kind]?.replaceFirstChar { it.uppercase() }} went up in the town!").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), false)
@@ -165,6 +189,7 @@ object TownBuildings {
     private fun floorBlock(kind: String): Block = when (kind) {
         "tower" -> Blocks.STONE_BRICKS; "market" -> Blocks.POLISHED_ANDESITE; "basket" -> Blocks.SPRUCE_PLANKS; "shrine" -> Blocks.CHISELED_QUARTZ_BLOCK
         "rise" -> Blocks.SMOOTH_STONE; "garden" -> Blocks.DIRT_PATH; "spring" -> Blocks.WATER; "relic" -> Blocks.CHISELED_DEEPSLATE
+        in ModBuildings.KINDS -> ModBuildings.floorBlock(kind)
         else -> Blocks.OAK_PLANKS
     }
 
@@ -227,7 +252,10 @@ object TownBuildings {
             if (budget.seen++ < budget.skip) continue
             if (System.nanoTime() > budget.deadline) { budget.outOfTime = true; return null }
             // apart from the landmarks and the other buildings
-            if (s.landmarks.values.any { it != Landmarks.NONE && BlockPos.of(it).let { p -> (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < 15 * 15 } }) continue
+            // (15 blocks between middles; more for a big one, so neither's ground runs into the other's)
+            if (s.landmarks.any { (k, v) -> v != Landmarks.NONE && BlockPos.of(v).let { p ->
+                    val apart = maxOf(15, half + (if (isBuilding(k)) HALF[k.removePrefix(PREFIX)] ?: 4 else 6) + 5)
+                    (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < apart * apart } }) continue
             // clear of the rivers and their banks (and far enough that the rivers never need to move for it)
             if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 14) continue
             var ok = true
@@ -257,11 +285,18 @@ object TownBuildings {
     }
 
     /** Places blocks in the building's own frame (its door on the north side), turned to face the town's middle. */
-    private class B(val level: ServerLevel, val base: BlockPos, facing: Direction) {
+    internal class B(val level: ServerLevel, val base: BlockPos, facing: Direction) {
         val rot: Rotation = when (facing) { Direction.EAST -> Rotation.CLOCKWISE_90; Direction.SOUTH -> Rotation.CLOCKWISE_180; Direction.WEST -> Rotation.COUNTERCLOCKWISE_90; else -> Rotation.NONE }
         fun pos(dx: Int, dy: Int, dz: Int): BlockPos {
             val (x, z) = when (rot) { Rotation.CLOCKWISE_90 -> -dz to dx; Rotation.CLOCKWISE_180 -> -dx to -dz; Rotation.COUNTERCLOCKWISE_90 -> dz to -dx; else -> dx to dz }
             return base.offset(x, dy, z)
+        }
+        /** The other way: where a block in the world is in the building's own frame (dx, dy, dz). */
+        fun frame(p: BlockPos): Triple<Int, Int, Int> {
+            val x = p.x - base.x
+            val z = p.z - base.z
+            val (dx, dz) = when (rot) { Rotation.CLOCKWISE_90 -> z to -x; Rotation.CLOCKWISE_180 -> -x to -z; Rotation.COUNTERCLOCKWISE_90 -> -z to x; else -> x to z }
+            return Triple(dx, p.y - base.y, dz)
         }
         fun set(dx: Int, dy: Int, dz: Int, st: BlockState) { level.setBlock(pos(dx, dy, dz), st.rotate(rot), FLAGS) }
         fun set(dx: Int, dy: Int, dz: Int, b: Block) = set(dx, dy, dz, b.defaultBlockState())
@@ -272,7 +307,7 @@ object TownBuildings {
      * CobbleFurnies: puts the piece [name] at (dx, dy, dz), its front to [facing] (turned with the building), and
      * makes it a spot residents use ([spot]: a Props kind). False when furniture isn't in use (the plain blocks stay).
      */
-    private fun furn(c: B, s: Sanctuary?, dx: Int, dy: Int, dz: Int, name: String, facing: Direction? = null, spot: String? = null): Boolean {
+    internal fun furn(c: B, s: Sanctuary?, dx: Int, dy: Int, dz: Int, name: String, facing: Direction? = null, spot: String? = null): Boolean {
         val f = com.rickygamer28.sanctuary.compat.Furniture
         val st = f.state(name, facing?.let { c.rot.rotate(it) }) ?: return false
         val p = c.pos(dx, dy, dz)
@@ -312,8 +347,14 @@ object TownBuildings {
             "hatchery" -> hatchery(c)
             "garden" -> garden(c)
             "spring" -> hotSpring(c)
-            "relic" -> relicShrine(c)
+            "relic" -> {
+                relicShrine(c)
+                // (its Relic Stone belongs to the town: it can't be taken away)
+                val stone = c.pos(0, 1, 0)
+                if (BuiltInRegistries.BLOCK.getKey(level.getBlockState(stone).block).namespace == "shadowedhearts") s.fixtures["relic"] = hashSetOf(stone.asLong())
+            }
             "ruins" -> { ruins(c); s.stats["ruinStage"] = 0; s.stats["ruinDay"] = -1 }
+            in ModBuildings.KINDS -> ModBuildings.build(c, s, kind)
             else -> restHouse(c, s)
         }
     }
@@ -323,7 +364,8 @@ object TownBuildings {
      * high side, no ledge on the low side). Only natural ground is moved; it keeps its own top (grass, sand, snow…).
      */
     private fun blend(level: ServerLevel, base: BlockPos, half: Int) {
-        val r = Landmarks.RADIUS
+        // (out to the edge of what's kept for it: a big building's further)
+        val r = if (half >= 7) half + 4 else Landmarks.RADIUS
         val inner = half + 1
         if (inner >= r) return
         for (dx in -r..r) for (dz in -r..r) {
@@ -358,7 +400,7 @@ object TownBuildings {
         }
     }
 
-    private fun sign(c: B, dx: Int, dy: Int, dz: Int, lines: List<String>) {
+    internal fun sign(c: B, dx: Int, dy: Int, dz: Int, lines: List<String>) {
         c.set(dx, dy, dz, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8))
         (c.level.getBlockEntity(c.pos(dx, dy, dz)) as? SignBlockEntity)?.let { be ->
             var text = SignText()
@@ -367,9 +409,9 @@ object TownBuildings {
         }
     }
 
-    private fun stairs(b: Block, facing: Direction, top: Boolean = false): BlockState = b.defaultBlockState().setValue(StairBlock.FACING, facing)
+    internal fun stairs(b: Block, facing: Direction, top: Boolean = false): BlockState = b.defaultBlockState().setValue(StairBlock.FACING, facing)
         .setValue(StairBlock.HALF, if (top) net.minecraft.world.level.block.state.properties.Half.TOP else net.minecraft.world.level.block.state.properties.Half.BOTTOM)
-    private fun hanging(): BlockState = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true)
+    internal fun hanging(): BlockState = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true)
     private fun abs(i: Int) = kotlin.math.abs(i)
 
     /** A square hipped roof: a ring of stairs facing in at each height, filled with [fill], up to a point. */

@@ -53,12 +53,19 @@ object Landmarks {
     const val NONE = Long.MIN_VALUE
 
     /** Is (x, z) on a landmark? The terrain builder leaves those columns alone. */
-    fun near(s: Sanctuary, x: Int, z: Int): Boolean = (s.landmarks.values + s.staleLandmarks.values).any {
-        if (it == NONE) return@any false
-        val p = BlockPos.of(it)
-        val dx = p.x - x
-        val dz = p.z - z
-        dx * dx + dz * dz <= RADIUS * RADIUS
+    fun near(s: Sanctuary, x: Int, z: Int): Boolean = within(s.landmarks, x, z) || within(s.staleLandmarks, x, z)
+
+    private fun within(marks: Map<String, Long>, x: Int, z: Int): Boolean {
+        for ((k, v) in marks) {
+            if (v == NONE) continue
+            val p = BlockPos.of(v)
+            val dx = p.x - x
+            val dz = p.z - z
+            // (a big town building keeps more ground round it)
+            val r = TownBuildings.reachOf(k)
+            if (dx * dx + dz * dz <= r * r) return true
+        }
+        return false
     }
 
     /** Builds at most one missing landmark whose area is loaded. */
@@ -132,8 +139,10 @@ object Landmarks {
             val dx = (p.x - ax).toDouble()
             val dz = (p.z - az).toDouble()
             if (!stale && zone in landmarkZones(s, ring) && dx * dx + dz * dz <= 12.0 * 12.0) continue
-            val r = RADIUS + 2
+            val r = maxOf(RADIUS, TownBuildings.reachOf(zone)) + 2
             if (!loadedAround(level, p.x, p.z, r)) continue
+            // a town building's machines (the Fusion Lab's Fuser and chambers…) go quietly first: no parts left about
+            if (TownBuildings.isBuilding(zone)) ModBuildings.removeMachines(level, s.fixtures.remove(zone.removePrefix(TownBuildings.PREFIX)).orEmpty(), p, r)
             // take down everything built above the landmark's floor, and turn the floor back into plain ground
             // (trees as a whole; the leaves of trees standing outside stay, so they aren't cut in half)
             BiomeDresser.removeTreesIn(level, p, r, p.y + 1, minOf(level.maxBuildHeight - 1, p.y + 120))

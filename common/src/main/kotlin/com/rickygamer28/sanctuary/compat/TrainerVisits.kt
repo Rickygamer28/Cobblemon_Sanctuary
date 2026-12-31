@@ -113,8 +113,11 @@ object TrainerVisits {
         try { return f() } finally { placing = false }
     }
 
-    /** Open ground in the town, a little way from the middle. */
+    /** In the Battle Arena's red box when it's up; otherwise open ground in the town, a little way from the middle. */
     private fun spot(level: ServerLevel, s: Sanctuary): BlockPos? {
+        com.rickygamer28.sanctuary.world.ModBuildings.arenaSpot(level, s)?.let { p ->
+            if (level.hasChunk(p.x shr 4, p.z shr 4) && level.getBlockState(p).isAir && level.getBlockState(p.above()).isAir) return p
+        }
         val r = level.random
         repeat(16) {
             val a = r.nextDouble() * Math.PI * 2

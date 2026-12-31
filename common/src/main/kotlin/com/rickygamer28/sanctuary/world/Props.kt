@@ -274,6 +274,12 @@ object Props {
         Kind("harvest_patch", "a harvest patch", Action.SNIFF, false, setOf("grass", "bug", "fairy")),
         Kind("forage_cache", "a forager's cache", Action.SNIFF, false, setOf("normal", "dark", "psychic", "ghost")),
         Kind("legend_shrine", "a legend's shrine", Action.NAP, false, emptySet(), gathering = true),
+        // the other mods' town buildings (ModBuildings)
+        Kind("fusion_lab", "the Fusion Lab", Action.SHIMMER, false, setOf("psychic", "steel", "electric"), gathering = true),
+        Kind("observatory", "the observatory's telescope", Action.SIT, false, setOf("psychic", "fairy", "dark", "ghost")),
+        Kind("work_yard", "the workers' hay bales", Action.NAP, true, emptySet()),
+        Kind("arena", "the battle arena", Action.TRAIN, true, setOf("fighting", "normal", "dragon"), gathering = true),
+        Kind("outpost", "the outpost's campfire", Action.WARM, false, setOf("fire", "flying", "normal"), gathering = true),
         // decorations players place
         Kind("player_bed", "a Pokémon bed", Action.NAP, true, emptySet(), bed = true, placed = true),
         Kind("player_bed_large", "a large Pokémon bed", Action.NAP, true, emptySet(), bed = true, size = 2, placed = true),

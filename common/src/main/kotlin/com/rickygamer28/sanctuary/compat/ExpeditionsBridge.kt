@@ -175,7 +175,7 @@ internal object ExpeditionsBridge {
         for (id in ids) map[id] = Homecoming(trip, outcome?.name, now + 20L * 60)
     }
 
-    /** Back from the trip: it appears at the town's Core, and its friends come to welcome it. */
+    /** Back from the trip: it appears at the Expedition Outpost (or the town's Core), and its friends come to welcome it. */
     private fun welcome(level: ServerLevel, s: Sanctuary, rt: SanctuaryRuntime, now: Long) {
         val map = homecomings[s.id] ?: return
         val it = map.entries.iterator()
@@ -184,7 +184,10 @@ internal object ExpeditionsBridge {
             if (now > h.until) { it.remove(); continue }
             val r = rt.live[id] ?: continue
             it.remove()
-            val gate = Residents.surface(level, s.center.x + level.random.nextInt(9) - 4, s.center.z + 6 + level.random.nextInt(4))
+            // (by the Expedition Outpost's campfire when it's up, otherwise at the town's Core)
+            val camp = com.rickygamer28.sanctuary.world.ModBuildings.outpostSpot(level, s)?.takeIf { level.hasChunk(it.x shr 4, it.z shr 4) }
+            val gate = if (camp != null) Residents.surface(level, camp.x + level.random.nextInt(3) - 1, camp.z + level.random.nextInt(3) - 1)
+                else Residents.surface(level, s.center.x + level.random.nextInt(9) - 4, s.center.z + 6 + level.random.nextInt(4))
             r.entity.teleportTo(gate.x + 0.5, gate.y.toDouble(), gate.z + 0.5)
             r.busyUntil = now + 20L * 15
             r.waypoints.clear()

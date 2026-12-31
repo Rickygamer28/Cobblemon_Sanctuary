@@ -701,6 +701,62 @@ object SelfTest {
         }.onFailure { log("furniture: FAILED ($it)") }
     }
 
+    /**
+     * The other mods' town buildings: which are up in the test's valley, each built again out of the way to see what
+     * it's made of (the Fusion Lab's Fuser, chambers and pipes joined up), the town's hold on their machines, and the
+     * buildings' map markers.
+     */
+    private fun buildingsChecks(level: ServerLevel, s: Sanctuary) {
+        val W = com.rickygamer28.sanctuary.world.ModBuildings
+        val T = com.rickygamer28.sanctuary.world.TownBuildings
+        val kinds = W.KINDS.filter { W.modHere(it) }
+        log("buildings: mods' buildings here ${kinds.ifEmpty { listOf("none") }}; in the valley: " +
+            kinds.joinToString { k -> "$k ${if (!W.wanted(s, k)) "not wanted" else if (T.built(s, k)) "built" else if (s.staleLandmarks.containsKey(T.PREFIX + k)) "being rebuilt" else "not built yet"}" })
+        val base = BlockPos(s.center.x + 4600, SanctuaryDimension.GROUND_Y + 10, s.center.z + 4600)
+        for ((i, kind) in kinds.withIndex()) {
+            val at = base.offset(i * 32, 0, 0)
+            for (dx in -1..1) for (dz in -1..1) level.getChunk((at.x shr 4) + dx, (at.z shr 4) + dz)
+            val keepFix = s.fixtures[kind]?.toHashSet()
+            val props = s.props.size
+            T.showcase(level, s, kind, at)
+            val made = HashMap<String, Int>()
+            for (dx in -8..8) for (dz in -8..8) for (dy in 0..11) {
+                val st = level.getBlockState(at.offset(dx, dy, dz))
+                if (st.isAir) continue
+                val id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block)
+                if (id.namespace != "minecraft") made.merge(id.path, 1, Int::plus) else made.merge("vanilla", 1, Int::plus)
+            }
+            var line = "  $kind: blocks $made, spots added ${s.props.size - props}, the town's machines ${s.fixtures[kind]?.size ?: 0}"
+            if (kind == "lab") {
+                // the pipe at the Fuser's port joins it, and the chambers see their pipes
+                val anchor = at.offset(0, 1, -1)
+                val port = runCatching { W.pipePos(anchor, net.minecraft.core.Direction.NORTH) }.getOrNull()
+                val pst = port?.let { level.getBlockState(it) }
+                val toFuser = port?.let { p -> net.minecraft.core.Direction.entries.firstOrNull { d ->
+                    level.getBlockState(p.relative(d)).block.let { net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(it).path == "fuser" } } }
+                val link = if (pst == null || toFuser == null) "none" else pst.block.stateDefinition.getProperty(toFuser.serializedName)?.let { pst.values[it].toString() } ?: "?"
+                val piped = listOf(at.offset(-3, 2, 5), at.offset(3, 2, 5)).map { p ->
+                    val st = level.getBlockState(p)
+                    st.block.stateDefinition.getProperty("piped")?.let { st.values[it].toString() } ?: "no chamber"
+                }
+                line += "; pipe at the port ${pst?.block?.let { net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(it).path } ?: "-"} (link to the Fuser: $link), chambers piped $piped"
+            }
+            log(line)
+            if (keepFix == null) s.fixtures.remove(kind) else s.fixtures[kind] = keepFix
+        }
+        s.props.keys.removeIf { BlockPos.of(it).x > s.center.x + 3000 }
+        // the town's machines can't be taken away
+        for ((kind, set) in s.fixtures) set.firstOrNull()?.let { packed ->
+            val p = BlockPos.of(packed)
+            val st = level.getBlockState(p)
+            log("  $kind's ${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block).path}: may be broken ${NoBuilding.allowBreak(level, null, p, st)} (should be false)")
+        }
+        // and on the maps
+        val marks = com.rickygamer28.sanctuary.world.MapMarkers.of(s)
+        val region = com.rickygamer28.sanctuary.ui.RegionMap.build(s).getList("mapMarks", 10).let { l -> (0 until l.size).count { l.getCompound(it).getString("k") == "building" } }
+        log("buildings on the map: ${marks.size} (${marks.joinToString { it.name }}); on the Region page $region")
+    }
+
     /** Gravelmon (and Gravel's Extended Battles): its Pokémon, its types and where they live, its forms and Megas. */
     private fun gravelChecks(level: ServerLevel) {
         val all = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.species
@@ -755,6 +811,7 @@ object SelfTest {
             .onFailure { log("gravelmon: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] gravelmon", it) }
         runCatching { lokoChecks(level, s) }.onFailure { log("lokopack: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] lokopack", it) }
         runCatching { workersChecks(level, s) }.onFailure { log("workers: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] workers", it) }
+        runCatching { buildingsChecks(level, s) }.onFailure { log("buildings: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] buildings", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
         runCatching {
             val swimmers = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }

@@ -72,6 +72,11 @@ object PropVisits {
                 com.rickygamer28.sanctuary.compat.Workers.jobs(level, r.pokemon).flatMap { it.kind.spots }.toSet() else emptySet()
         }.getOrDefault(emptySet())
         val legend = Legends.isLegend(r.pokemon)
+        // (the town's mod buildings: fusions come to look at the lab, resting workers lie in the yard's hay, and on a
+        // moon's night everyone wants a look through the observatory's telescope)
+        val fusion = com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present && runCatching { com.rickygamer28.sanctuary.compat.ProjectFusionBridge.isFusion(r.pokemon) }.getOrDefault(false)
+        val resting = r.pokemon.uuid in s.resting
+        val moonNight = com.rickygamer28.sanctuary.compat.MoonEvents.present && runCatching { com.rickygamer28.sanctuary.compat.MoonEvents.current(level.server) != null }.getOrDefault(false)
         fun consider(p: Long, kind: Props.Kind) {
             val pos = BlockPos.of(p)
             if (abs(pos.x - here.x) > RANGE || abs(pos.z - here.z) > RANGE) return
@@ -87,6 +92,11 @@ object PropVisits {
             if (kind.id in work) w *= 6.0
             // (a legend likes resting at a shrine best)
             if (kind.id == "legend_shrine" && legend) w *= 8.0
+            when (kind.id) {
+                "fusion_lab" -> if (fusion) w *= 8.0
+                "work_yard" -> w *= if (resting) 8.0 else if (work.isNotEmpty()) 1.5 else 0.5
+                "observatory" -> if (moonNight) w *= 6.0
+            }
             total += w
             options += Triple(p, kind.id, w)
         }

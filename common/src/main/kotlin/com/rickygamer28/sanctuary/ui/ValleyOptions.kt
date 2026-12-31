@@ -38,6 +38,9 @@ object ValleyOptions {
         Option("workers", "Workers", "Residents with a ${com.rickygamer28.sanctuary.compat.Workers.mods} job work at job spots and bring finds to the basket", { on(C.workers) }),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.CobbleDollars.present) listOf(
         Option("merchant", "Town merchant", "A Cobble Merchant keeps a stall in the town", { on(C.townMerchant) }),
+    ) else emptyList()) + (if (com.rickygamer28.sanctuary.world.ModBuildings.anyMod) listOf(
+        Option("modbuildings", "Mod buildings", "Ready-made buildings for your mods go up in the town: " +
+            com.rickygamer28.sanctuary.world.ModBuildings.names().joinToString(", "), { true }),
     ) else emptyList()) }
 
     /** A sky show, and the habitat it happens in (null: anywhere / the town). */

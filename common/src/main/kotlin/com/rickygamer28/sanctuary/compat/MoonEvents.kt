@@ -106,6 +106,9 @@ object MoonEvents {
             "harvest" -> { ripen(level, s); null }
             else -> "nothing"
         }
+        // (with the Observatory up, the residents gather there to watch: see PropVisits)
+        if (com.rickygamer28.sanctuary.world.TownBuildings.built(s, "observatory"))
+            Spectacles.tell(here, "🔭 The residents are gathering at the Observatory to watch the moon.", ChatFormatting.BLUE)
         if (why == null) {
             val text = when (kind) {
                 "blood" -> "🌕 The Blood Moon has woken the volcano!"

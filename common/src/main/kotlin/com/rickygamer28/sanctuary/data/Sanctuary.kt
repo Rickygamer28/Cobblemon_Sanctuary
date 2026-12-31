@@ -308,6 +308,8 @@ class Sanctuary(
     val guests: MutableSet<UUID> = linkedSetOf()
     /** Cobbleworkers / Cobblebase: residents told to rest (they don't work at the job spots). */
     val resting: MutableSet<UUID> = linkedSetOf()
+    /** Other mods' blocks a town building put down (the Fusion Lab's Fuser, the Relic Stone…), by building: they belong to the town. */
+    val fixtures: MutableMap<String, MutableSet<Long>> = linkedMapOf()
     /** Raid Dens: the raid crystal that came up in a habitat (its position, the habitat, and when it goes), if one is up. */
     var raidDen: Long = 0L
     var raidDenZone: String = ""
@@ -476,6 +478,7 @@ class Sanctuary(
         if (owed.isNotEmpty()) t.put("Owed", CompoundTag().also { c -> owed.forEach { (k, v) -> c.putLong(k.toString(), v) } })
         if (guests.isNotEmpty()) t.put("Guests", ListTag().also { l -> guests.forEach { l.add(StringTag.valueOf(it.toString())) } })
         if (resting.isNotEmpty()) t.put("Resting", ListTag().also { l -> resting.forEach { l.add(StringTag.valueOf(it.toString())) } })
+        if (fixtures.isNotEmpty()) t.put("Fixtures", CompoundTag().also { c -> fixtures.forEach { (k, v) -> c.putLongArray(k, v.toLongArray()) } })
         if (raidDenZone.isNotEmpty()) { t.putLong("RaidDen", raidDen); t.putString("RaidDenZone", raidDenZone); t.putLong("RaidDenUntil", raidDenUntil) }
         if (ftbTeam) t.putBoolean("FtbTeam", true)
         if (ftbAdded.isNotEmpty()) t.put("FtbAdded", ListTag().also { l -> ftbAdded.forEach { l.add(StringTag.valueOf(it.toString())) } })
@@ -644,6 +647,7 @@ class Sanctuary(
             t.getCompound("Owed").let { c -> c.allKeys.forEach { k -> runCatching { s.owed[UUID.fromString(k)] = c.getLong(k) } } }
             t.getList("Guests", Tag.TAG_STRING.toInt()).forEach { e -> runCatching { s.guests += UUID.fromString(e.asString) } }
             t.getList("Resting", Tag.TAG_STRING.toInt()).forEach { e -> runCatching { s.resting += UUID.fromString(e.asString) } }
+            t.getCompound("Fixtures").let { c -> c.allKeys.forEach { k -> s.fixtures[k] = c.getLongArray(k).toHashSet() } }
             if (t.contains("RaidDenZone")) { s.raidDen = t.getLong("RaidDen"); s.raidDenZone = t.getString("RaidDenZone"); s.raidDenUntil = t.getLong("RaidDenUntil") }
             s.ftbTeam = t.getBoolean("FtbTeam")
             t.getList("FtbAdded", Tag.TAG_STRING.toInt()).forEach { e -> runCatching { s.ftbAdded += UUID.fromString(e.asString) } }

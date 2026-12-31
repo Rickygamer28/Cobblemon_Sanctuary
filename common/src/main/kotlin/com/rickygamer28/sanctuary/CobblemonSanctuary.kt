@@ -227,7 +227,7 @@ object CobblemonSanctuary {
         if (com.rickygamer28.sanctuary.life.Activities.onBreak(level, player, pos)) return false
         if (level is ServerLevel && player is net.minecraft.server.level.ServerPlayer && SanctuaryDimension.isSanctuary(level) &&
             com.rickygamer28.sanctuary.life.Spectacles.onBreak(level, player, pos)) return false
-        val ok = NoBuilding.allowBreak(level, player, state) && coreBreak(level, player, pos, state)
+        val ok = NoBuilding.allowBreak(level, player, pos, state) && coreBreak(level, player, pos, state)
         if (!ok) NoBuilding.resync(level, player, pos)
         return ok
     }

@@ -83,6 +83,8 @@ object ValleyBlocks {
         if (id.namespace == "minecraft" && id.path.startsWith("dead_") && id.path.contains("coral")) return true
         // CobbleFurnies furniture the valley put out (benches, tables, lamps in the town's buildings)
         if (id.namespace == "cobblefurnies") return true
+        // other mods' blocks a town building is made of (the Fusion Lab's splicestone)
+        if (ModBuildings.isBuiltOf(id)) return true
         return isMods(st)
     }
 

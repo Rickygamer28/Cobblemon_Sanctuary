@@ -202,13 +202,18 @@ object CobbleDollars {
         BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.fromNamespaceAndPath("cobbledollars", "cobble_merchant")).orElse(null) as EntityType<net.minecraft.world.entity.Entity>?
     }
 
-    private fun merchantOn(s: Sanctuary) = present && runCatching { SanctuaryConfig.townMerchant.get() }.getOrDefault(true) && s.on("merchant")
+    fun merchantOn(s: Sanctuary) = present && runCatching { SanctuaryConfig.townMerchant.get() }.getOrDefault(true) && s.on("merchant")
 
     /**
-     * Where the merchant's stall is: in front of the berry market once it's up (on its plaza side), otherwise beside the
-     * Gathering Post; on open ground with room to stand (a few spots round it are tried).
+     * Where the merchant's stall is: behind the Merchant's Stall's counter once it's up; else in front of the berry market
+     * once that's up (on its plaza side), otherwise beside the Gathering Post; on open ground with room to stand (a few
+     * spots round it are tried).
      */
     fun stall(level: ServerLevel, s: Sanctuary): BlockPos? {
+        // (behind the counter of the Merchant's Stall, once it's up)
+        com.rickygamer28.sanctuary.world.ModBuildings.stallSpot(level, s)?.let { p ->
+            if (level.hasChunk(p.x shr 4, p.z shr 4) && level.getBlockState(p).isAir && level.getBlockState(p.above()).isAir) return p
+        }
         val market = s.landmarks[TownBuildings.PREFIX + "market"]?.takeIf { it != Landmarks.NONE }?.let { BlockPos.of(it) }
         val post = s.landmarks[TownBuildings.PREFIX + "basket"]?.takeIf { it != Landmarks.NONE }?.let { BlockPos.of(it) } ?: s.basketPos
         val (from, out) = if (market != null) market to 8.0 else (post ?: return null) to 5.0
@@ -235,7 +240,8 @@ object CobbleDollars {
     fun merchantTick(level: ServerLevel, s: Sanctuary, now: Long, players: List<ServerPlayer>) {
         if (!present || (now / 20L + (s.id.hashCode() and 31)) % 30L != 0L) return
         val type = merchantType ?: return
-        val box = AABB(s.center).inflate(s.size.hubRadius + 40.0, 200.0, s.size.hubRadius + 40.0)
+        // (the whole valley: the Merchant's Stall can stand out in the meadows when the town is full)
+        val box = AABB(s.center).inflate(s.size.radius + 8.0, 200.0, s.size.radius + 8.0)
         val here = level.getEntities(type) { it.tags.contains(MERCHANT_TAG) && it.tags.contains("$MERCHANT_TAG:${s.id}") }.filter { box.contains(it.position()) }
         if (!merchantOn(s)) { here.forEach { it.discard() }; return }
         if (players.isEmpty()) return

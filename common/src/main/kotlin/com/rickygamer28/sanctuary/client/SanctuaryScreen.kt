@@ -368,7 +368,8 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (homeType != null) homePicker(g, mouseX, mouseY)
         if (homeFor != null) residentHomePicker(g, mouseX, mouseY)
         if (introFor != null) introPicker(g, mouseX, mouseY)
-        tooltip?.let { g.renderComponentTooltip(font, it, mouseX, mouseY) }
+        // (a long line wraps, so a tooltip never runs off the screen)
+        tooltip?.let { lines -> g.renderTooltip(font, lines.flatMap { font.split(it, 280) }, mouseX, mouseY) }
     }
 
     /** Picking a habitat's look (the owner): the looks with a line each; Apply rebuilds only that habitat. */
@@ -1660,6 +1661,7 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (over(mx, my, cx - 4, cy - 4, 8, 8)) tooltip = listOf(Component.literal("The town").withColor(TEXT), Component.literal("Where the routes start").withColor(SUB))
         // markers
         val marks = data.getList("mapMarks", 10)
+        var pop: Triple<String, Int, Int>? = null
         for (k in 0 until marks.size) {
             val m = marks.getCompound(k)
             val px = cx + (m.getFloat("x") * size / 2).toInt()
@@ -1682,8 +1684,23 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 }
                 "cave" -> { box(g, px - 2, pz - 2, 5, 5, 0xFFB8A890.toInt()); box(g, px - 1, pz - 1, 3, 3, 0xFF0E0A08.toInt()) }
                 "hall" -> { g.fill(px - 3, pz, px + 4, pz + 1, 0xFF0E0A08.toInt()); g.fill(px, pz - 3, px + 1, pz + 4, 0xFF0E0A08.toInt()) }
+                "building" -> { // a little round badge in the building's colour (its icon when you point at it)
+                    val bc = opaque(m.getInt("c"))
+                    val rows = intArrayOf(2, 1, 0, 0, 0, 0, 0, 1, 2)
+                    for ((i, inset) in rows.withIndex()) g.fill(px - 4 + inset, pz - 4 + i, px + 5 - inset, pz - 3 + i, 0xFF1A1A1A.toInt())
+                    for ((i, inset) in intArrayOf(2, 1, 1, 1, 1, 1, 2).withIndex()) g.fill(px - 3 + inset, pz - 3 + i, px + 4 - inset, pz - 2 + i, bc)
+                    g.fill(px - 1, pz - 1, px + 2, pz + 2, mix(bc, 0xFFFFFF, 0.75f))
+                    if (over(mx, my, px - 4, pz - 4, 9, 9)) pop = Triple(m.getString("i"), px, pz)
+                }
             }
             if (tooltip == null && over(mx, my, px - 4, pz - 4, 9, 9)) tooltip = listOf(Component.literal(m.getString("n")).withColor(zc))
+        }
+        // the building pointed at: its icon, popped out over the map
+        pop?.let { (icon, px, pz) ->
+            val tex = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.rickygamer28.sanctuary.CobblemonSanctuary.MOD_ID, "textures/map/$icon.png")
+            g.pose().pushPose(); g.pose().translate(0f, 0f, 50f)
+            g.blit(tex, px - 8, pz - 8, 0f, 0f, 16, 16, 16, 16)
+            g.pose().popPose()
         }
         // where you are, and which way you're looking
         if (data.contains("mapX")) {

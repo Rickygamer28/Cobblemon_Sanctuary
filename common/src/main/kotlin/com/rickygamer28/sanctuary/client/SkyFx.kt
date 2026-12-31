@@ -186,6 +186,7 @@ object SkyFx {
         val level = mc.level
         if (level == null || level !== lastLevel) { clear(); lastLevel = level }
         if (level == null) ShowsFx.lunar = null
+        runCatching { XaeroWaypoints.tick() }
         if (level == null || mc.isPaused) return
         if (level.dimension() != SanctuaryDimension.KEY) { clear(); return }
         val now = level.gameTime

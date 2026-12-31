@@ -32,7 +32,8 @@ object RegionMap {
 
     private fun key(s: Sanctuary): Long {
         var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.landmarks.hashCode() + s.looksKey() * 13L +
-            s.routeStyle * 101L + (if (com.rickygamer28.sanctuary.world.Rivers.enabled(s)) 7_919L else 0L) + s.riverStyle * 104_729L
+            s.routeStyle * 101L + (if (com.rickygamer28.sanctuary.world.Rivers.enabled(s)) 7_919L else 0L) + s.riverStyle * 104_729L +
+            s.habitatPieces.keys.count { it.startsWith("m:") } * 7_727L + s.habitatPieces.keys.filter { it.startsWith("m:") }.hashCode()
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z
         return k
     }
@@ -80,20 +81,19 @@ object RegionMap {
             flags[c] = f.toByte()
         }
         val marks = ListTag()
-        fun mark(kind: String, name: String, x: Double, z: Double, zone: String) = marks.add(CompoundTag().also {
+        fun mark(kind: String, name: String, x: Double, z: Double, zone: String, icon: String = "", color: Int = 0) = marks.add(CompoundTag().also {
             it.putString("k", kind); it.putString("n", name); it.putString("zone", zone)
             it.putFloat("x", ((x - s.center.x) / r).toFloat()); it.putFloat("z", ((z - s.center.z) / r).toFloat())
+            if (icon.isNotEmpty()) { it.putString("i", icon); it.putInt("c", color) }
         })
         for ((zone, pos) in s.landmarks) if (pos != Landmarks.NONE && zone in s.unlocked) {
             val p = BlockPos.of(pos)
             mark("landmark", "${ZoneLayout.NAMES[zone] ?: zone}: landmark", p.x + 0.5, p.z + 0.5, zone)
         }
-        // the Guardian's Rise: a landmark of its own
-        s.landmarks[com.rickygamer28.sanctuary.world.TownBuildings.PREFIX + "rise"]?.takeIf { it != Landmarks.NONE }?.let { packed ->
-            val p = BlockPos.of(packed)
-            val g = com.rickygamer28.sanctuary.life.Guardian.of(s, com.rickygamer28.sanctuary.life.Residents.runtime(s))
-            val zone = ZoneLayout.locate(s, p.x, p.z)?.zone ?: ZoneLayout.HUB
-            mark("guardian", "The Guardian's Rise" + (g?.let { " (${it.getDisplayName(false).string})" } ?: ""), p.x + 0.5, p.z + 0.5, zone)
+        // the buildings (the town's, the habitats', the other mods'), the Guardian's Rise and the legends' shrines
+        for (m in com.rickygamer28.sanctuary.world.MapMarkers.of(s)) {
+            val zone = ZoneLayout.locate(s, m.pos.x, m.pos.z)?.zone ?: ZoneLayout.HUB
+            mark("building", m.name, m.pos.x + 0.5, m.pos.z + 0.5, zone, m.icon, m.color)
         }
         if ("fire" in s.unlocked) BiomeDresser.peakOf(s, "fire")?.let { mark("peak", "The volcano's crater", it.first, it.second, "fire") }
         if ("ice" in s.unlocked) BiomeDresser.peakOf(s, "ice")?.let { mark("peak", "The snowy summit", it.first, it.second, "ice") }

@@ -326,7 +326,7 @@ object Rivers {
             for ((k, v) in s.landmarks) {
                 if (v == Landmarks.NONE || !TownBuildings.isBuilding(k) || s.staleLandmarks.containsKey(k)) continue
                 val p = BlockPos.of(v)
-                spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + Landmarks.RADIUS + 3)
+                spots += doubleArrayOf(p.x + 0.5, p.z + 0.5, reach + TownBuildings.reachOf(k) + 3)
                 kinds += k
             }
             // the pockets keep their banks (a pond's water stands above the river's)
@@ -739,7 +739,7 @@ object Rivers {
         for ((k, v) in s.landmarks) {
             if (v == Landmarks.NONE || !TownBuildings.isBuilding(k) || s.staleLandmarks.containsKey(k)) continue
             val p = BlockPos.of(v)
-            keep += doubleArrayOf(p.x + 0.5, p.z + 0.5, Landmarks.RADIUS + 3.0)
+            keep += doubleArrayOf(p.x + 0.5, p.z + 0.5, TownBuildings.reachOf(k) + 3.0)
         }
         for (p in ZoneLayout.pockets(s)) keep += doubleArrayOf(p.x + 0.5, p.z + 0.5, p.r + 5.0)
         var i = 0

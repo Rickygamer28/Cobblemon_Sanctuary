@@ -72,9 +72,25 @@ object NoBuilding {
         return false
     }
 
-    /** Breaking: only the mod's own pieces (the Core has its own rules). Returns false to stop it. */
-    fun allowBreak(level: Level, player: Player?, state: BlockState): Boolean {
-        if (!inSanctuary(level) || ValleyBlocks.isMods(state)) return true
+    /**
+     * Breaking: only the mod's own pieces (the Core has its own rules), and not the ones a town building put up (the
+     * Fusion Lab's Fuser and chambers, the Relic Shrine's stone): those belong to the town. Returns false to stop it.
+     */
+    fun allowBreak(level: Level, player: Player?, pos: BlockPos, state: BlockState): Boolean {
+        if (!inSanctuary(level)) return true
+        if (ValleyBlocks.isMods(state)) {
+            val s = (level as? net.minecraft.server.level.ServerLevel)?.let { Sanctuaries.at(it, pos) } ?: return true
+            val kind = s.fixtures.entries.firstOrNull { pos.asLong() in it.value }?.key ?: return true
+            (player as? ServerPlayer)?.let { p ->
+                val now = p.level().gameTime
+                if (now - (lastTold[p.uuid] ?: -1000L) >= 40) {
+                    lastTold[p.uuid] = now
+                    com.rickygamer28.sanctuary.ui.say(p, "That belongs to the town's ${com.rickygamer28.sanctuary.world.TownBuildings.name(kind)}: it stays where it is (you can still use it).", ChatFormatting.RED)
+                }
+            }
+            resync(level, player, pos)
+            return false
+        }
         tell(player)
         return false
     }

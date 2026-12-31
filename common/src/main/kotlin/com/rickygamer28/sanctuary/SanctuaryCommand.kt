@@ -298,7 +298,7 @@ object SanctuaryCommand {
             line("Landmark lanterns: ${marks.keys.count { it in s.litLandmarks }} of ${marks.size} landmarks (the rest when you're near them)")
         }
         if (lv >= R.LOOKS_LEVEL) line("New looks: unlocked (Region tab → a habitat → Look)")
-        for ((kind, need) in R.BUILDINGS) line("Town ${kind}: " + when {
+        for ((kind, need) in R.BUILDINGS) if (com.rickygamer28.sanctuary.world.ModBuildings.wanted(s, kind)) line("Town ${kind}: " + when {
             lv < need -> "unlocks at level $need"
             W.built(s, kind) -> "built"
             s.staleLandmarks.containsKey(W.PREFIX + kind) -> "being rebuilt"
