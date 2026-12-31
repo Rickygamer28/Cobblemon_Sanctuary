@@ -155,6 +155,17 @@ object HabitatUpgrades {
     /** Is [p] a block of one of the pieces? */
     fun isPiece(s: Sanctuary, p: BlockPos): Boolean = s.habitatPieces.isNotEmpty() && p.asLong() in cover(s).blocks
 
+    /** For the self-test: the pieces with blocks in column (x, z), and each of those blocks (its height, what was put there, what's there now). */
+    fun describeColumn(level: ServerLevel, s: Sanctuary, x: Int, z: Int): String {
+        val out = ArrayList<String>()
+        for ((key, p) in s.habitatPieces) {
+            val here = p.blocks.indices.filter { val q = BlockPos.of(p.blocks[it]); q.x == x && q.z == z }
+            if (here.isEmpty()) continue
+            out += "$key: " + here.joinToString { i -> val q = BlockPos.of(p.blocks[i]); "y${q.y} ${p.placed[i].substringAfter(':')}->${id(level.getBlockState(q)).substringAfter(':')} (was ${p.orig[i].substringAfter(':')})" }
+        }
+        return if (out.isEmpty()) "no piece" else out.joinToString("; ")
+    }
+
     /**
      * Is [p] a block a piece stood up on the land or in the water (a stepping stone, a bone, a pier post…, not
      * ground it was set into)? When the column is wiped it goes too, even if it's natural rock.
