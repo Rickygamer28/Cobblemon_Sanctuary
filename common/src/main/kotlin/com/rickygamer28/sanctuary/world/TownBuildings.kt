@@ -272,7 +272,8 @@ object TownBuildings {
         val hub = s.size.hubRadius
         val half = HALF[kind] ?: 4
         val salt = kind.hashCode()
-        // in the town if there's room, else in the meadows just outside it
+        // in the town if there's room, else in the meadows round it: the old rings first (where the buildings of a
+        // valley built before stand), then every spot on a 3-block grid, nearest the middle first
         val spots = ArrayList<Pair<Int, Int>>()
         for (frac in listOf(0.55, 0.65, 0.45, 0.75, 0.35, 0.85, 1.3, 1.5, 1.7, 1.9, 2.2, 2.5, 2.8, 3.2)) for (step in 0 until 28) {
             val a = (step + (salt and 7) * 0.37) * Math.PI * 2 / 28
@@ -280,6 +281,17 @@ object TownBuildings {
             if (r < half + 6 || (frac < 1 && r > hub - half - 1) || r > s.size.radius - half - 8) continue
             spots += (s.center.x + (cos(a) * r).toInt()) to (s.center.z + (sin(a) * r).toInt())
         }
+        val reach = minOf(hub + 120, s.size.radius - half - 8)
+        val grid = ArrayList<Pair<Int, Int>>()
+        val off = Math.floorMod(salt, 3)
+        for (gx in -reach..reach step 3) for (gz in -reach..reach step 3) {
+            val x = gx + off; val z = gz + off
+            val d2 = x * x + z * z
+            if (d2 < (half + 6) * (half + 6) || d2 > reach * reach) continue
+            grid += (s.center.x + x) to (s.center.z + z)
+        }
+        grid.sortBy { (x, z) -> (x - s.center.x) * (x - s.center.x) + (z - s.center.z) * (z - s.center.z) }
+        spots += grid
         return search(level, s, kind, ZoneLayout.HUB, spots, maxSlope = 4, budget)
     }
 
@@ -296,7 +308,8 @@ object TownBuildings {
                     val apart = maxOf(15, half + (if (isBuilding(k)) HALF[k.removePrefix(PREFIX)] ?: 4 else 6) + 5)
                     (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) < apart * apart } }) { budget.no("near another"); continue }
             // clear of the rivers and their banks (and far enough that the rivers never need to move for it)
-            if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 14) { budget.no("by a river"); continue }
+            // (the rivers keep clear of the buildings when they're laid out again: see Rivers)
+            if (Rivers.distance(s, cx, cz) < Rivers.maxHalf(s) + Rivers.bank(s) + half + 6) { budget.no("by a river"); continue }
             var why: String? = null
             val heights = ArrayList<Int>()
             var looked = 0

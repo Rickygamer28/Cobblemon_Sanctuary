@@ -1233,6 +1233,14 @@ object SanctuaryGenerator {
     }
 
     fun tick(level: ServerLevel, data: SanctuaryData, s: Sanctuary) {
+        // (while the valley is being built, its blocks go to the players a whole chunk at a time: see QuietBuild)
+        val quiet = s.state == SanctuaryState.ACTIVE && isGrowing(s) && QuietBuild.enabled()
+        if (quiet) QuietBuild.current = s.id
+        try { work(level, data, s) } finally { if (quiet) QuietBuild.current = null }
+        QuietBuild.tick(level, s.id, isGrowing(s))
+    }
+
+    private fun work(level: ServerLevel, data: SanctuaryData, s: Sanctuary) {
         if (s.state != SanctuaryState.ACTIVE) return
         // the region map is laid out once the residents are counted: wait for it
         if (!s.planned) return

@@ -7,7 +7,8 @@
     "NoStructuresMixin",
     "CharmCraftMixin",
     "NoWeatherMixin",
-    "NoMobSpawnsMixin"
+    "NoMobSpawnsMixin",
+    "QuietBuildMixin"
   ],
   "injectors": {
     "defaultRequire": 1

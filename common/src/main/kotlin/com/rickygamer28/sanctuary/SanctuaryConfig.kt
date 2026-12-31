@@ -56,6 +56,10 @@ object SanctuaryConfig {
         .comment("When the server has time to spare, building may use up to this many milliseconds per tick (it drops back to generationMillis when the server gets busy). Set it to generationMillis to turn this off.")
         .defineInRange("generationMillisMax", 35, 1, 45)
 
+    val quietBuild: ModConfigSpec.BooleanValue = builder
+        .comment("While a valley is being built, send it to players a finished chunk at a time instead of block by block (much less for their game to redraw, so building goes faster, especially in single player). false = players watch every block go in.")
+        .define("quietBuild", true)
+
     val buildFasterWhenEmpty: ModConfigSpec.BooleanValue = builder
         .comment("While no player is in the sanctuary dimension, building may also use the server's spare time beyond generationMillisMax (up to 45 ms a tick, never pushing a tick past 50 ms), since there's nobody there to see Pokémon move jumpily.")
         .define("buildFasterWhenEmpty", true)

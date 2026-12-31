@@ -1334,6 +1334,7 @@ object SelfTest {
         log("time spent: ${Perf.report()}")
         Perf.reset()
         log("server thread: ${Sampler.report()}")
+        log("quiet build: on ${com.rickygamer28.sanctuary.world.QuietBuild.enabled()}; block changes held back so far ${com.rickygamer28.sanctuary.world.QuietBuild.held}, chunks still to send ${com.rickygamer28.sanctuary.world.QuietBuild.pending(s.id)}")
         scanLevel = level
         val f = linkedMapOf<String, Finding>()
         fun find(name: String) = f.getOrPut(name) { Finding(name) }
