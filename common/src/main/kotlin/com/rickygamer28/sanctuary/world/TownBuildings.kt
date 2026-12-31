@@ -157,7 +157,7 @@ object TownBuildings {
         val lv = Requests.level(s)
         // (one search's worth of time a call, shared: a building with no room left doesn't hold up the others)
         val deadline = System.nanoTime() + 4_000_000L
-        for ((kind, need) in Requests.BUILDINGS) {
+        for ((kind, need) in order()) {
             if (!due(s, kind, lv, need)) continue
             // looking for room takes a little work: at most every half minute per building
             val key = s.id to kind
@@ -177,6 +177,17 @@ object TownBuildings {
             put(level, s, kind, need, spot)
             return
         }
+    }
+
+    /**
+     * The order the buildings look for room in: the town's heart first (the Gathering Post, the Heart Shrine, the
+     * garden, the habitats' own), then the biggest (a 15-block lab or arena finds no gap once the small ones are
+     * spread about), then the rest as they come.
+     */
+    private fun order(): List<Pair<String, Int>> {
+        val first = setOf("basket", "shrine", "garden", "spring", "ruins")
+        val all = Requests.BUILDINGS.entries.map { it.key to it.value }
+        return all.filter { it.first in first } + all.filter { it.first !in first }.sortedByDescending { HALF[it.first] ?: 4 }
     }
 
     /** Is [kind] due to go up (its level reached, not up or coming down, its habitat awake, its mod in)? */
@@ -210,7 +221,7 @@ object TownBuildings {
         if (s.staleLandmarks.isNotEmpty()) return listOf("waiting for old buildings to come down: ${s.staleLandmarks.keys}")
         val out = ArrayList<String>()
         val lv = Requests.level(s)
-        for ((kind, need) in Requests.BUILDINGS) {
+        for ((kind, need) in order()) {
             if (!due(s, kind, lv, need)) continue
             val budget = Budget(0, Long.MAX_VALUE).also { it.why = HashMap() }
             val spot = find(level, s, kind, budget)
