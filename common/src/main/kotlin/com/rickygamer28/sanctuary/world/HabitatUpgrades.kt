@@ -2052,23 +2052,23 @@ object HabitatUpgrades {
 
     /** Its stone, pedestal, corner posts and light, by habitat. */
     private fun shrineLook(zone: String): List<BlockState> = when (zone) {
-        "water" -> listOf(bs(Blocks.PRISMARINE_BRICKS), bs(Blocks.SEA_LANTERN), bs(Blocks.PRISMARINE_WALL), bs(Blocks.AIR))
-        "grass" -> listOf(bs(Blocks.MOSSY_STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.MOSSY_STONE_BRICK_WALL), bs(Blocks.LANTERN))
-        "rock" -> listOf(bs(Blocks.POLISHED_ANDESITE), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICK_WALL), bs(Blocks.LANTERN))
-        "ground" -> listOf(bs(Blocks.SMOOTH_SANDSTONE), bs(Blocks.CHISELED_SANDSTONE), bs(Blocks.SANDSTONE_WALL), bs(Blocks.LANTERN))
-        "fire" -> listOf(bs(Blocks.POLISHED_BLACKSTONE_BRICKS), bs(Blocks.CHISELED_POLISHED_BLACKSTONE), bs(Blocks.POLISHED_BLACKSTONE_WALL), bs(Blocks.LANTERN))
-        "ice" -> listOf(bs(Blocks.POLISHED_DIORITE), bs(Blocks.PACKED_ICE), bs(Blocks.DIORITE_WALL), bs(Blocks.SEA_LANTERN))
-        "dragon" -> listOf(bs(Blocks.PURPUR_BLOCK), axis(Blocks.PURPUR_PILLAR, Direction.Axis.Y), bs(Blocks.END_STONE_BRICK_WALL), bs(Blocks.END_ROD))
-        "ghost" -> listOf(bs(Blocks.POLISHED_DEEPSLATE), bs(Blocks.CHISELED_DEEPSLATE), bs(Blocks.POLISHED_DEEPSLATE_WALL), bs(Blocks.SOUL_LANTERN))
-        "poison" -> listOf(bs(Blocks.MUD_BRICKS), bs(Blocks.PACKED_MUD), bs(Blocks.MUD_BRICK_WALL), bs(Blocks.SOUL_LANTERN))
-        "fairy" -> listOf(bs(Blocks.QUARTZ_BRICKS), bs(Blocks.CHISELED_QUARTZ_BLOCK), bs(Blocks.DIORITE_WALL), bs(Blocks.END_ROD))
-        "electric" -> listOf(bs(Blocks.WAXED_CUT_COPPER), bs(Blocks.WAXED_CHISELED_COPPER), bs(Blocks.GRANITE_WALL), bs(Blocks.END_ROD))
-        else -> listOf(bs(Blocks.STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICK_WALL), bs(Blocks.LANTERN))
+        "water" -> listOf(bs(Blocks.PRISMARINE_BRICKS), bs(Blocks.SEA_LANTERN), bs(Blocks.DARK_PRISMARINE), bs(Blocks.AIR))
+        "grass" -> listOf(bs(Blocks.MOSSY_STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.MOSSY_COBBLESTONE), bs(Blocks.LANTERN))
+        "rock" -> listOf(bs(Blocks.POLISHED_ANDESITE), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICKS), bs(Blocks.LANTERN))
+        "ground" -> listOf(bs(Blocks.SMOOTH_SANDSTONE), bs(Blocks.CHISELED_SANDSTONE), bs(Blocks.CUT_SANDSTONE), bs(Blocks.LANTERN))
+        "fire" -> listOf(bs(Blocks.POLISHED_BLACKSTONE_BRICKS), bs(Blocks.CHISELED_POLISHED_BLACKSTONE), bs(Blocks.POLISHED_BLACKSTONE), bs(Blocks.LANTERN))
+        "ice" -> listOf(bs(Blocks.POLISHED_DIORITE), bs(Blocks.PACKED_ICE), bs(Blocks.POLISHED_DIORITE), bs(Blocks.SEA_LANTERN))
+        "dragon" -> listOf(bs(Blocks.PURPUR_BLOCK), axis(Blocks.PURPUR_PILLAR, Direction.Axis.Y), bs(Blocks.END_STONE_BRICKS), bs(Blocks.END_ROD))
+        "ghost" -> listOf(bs(Blocks.POLISHED_DEEPSLATE), bs(Blocks.CHISELED_DEEPSLATE), bs(Blocks.DEEPSLATE_BRICKS), bs(Blocks.SOUL_LANTERN))
+        "poison" -> listOf(bs(Blocks.MUD_BRICKS), bs(Blocks.PACKED_MUD), bs(Blocks.MUD_BRICKS), bs(Blocks.SOUL_LANTERN))
+        "fairy" -> listOf(bs(Blocks.QUARTZ_BRICKS), bs(Blocks.CHISELED_QUARTZ_BLOCK), bs(Blocks.SMOOTH_QUARTZ), bs(Blocks.END_ROD))
+        "electric" -> listOf(bs(Blocks.WAXED_CUT_COPPER), bs(Blocks.WAXED_CHISELED_COPPER), bs(Blocks.POLISHED_GRANITE), bs(Blocks.END_ROD))
+        else -> listOf(bs(Blocks.STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICKS), bs(Blocks.LANTERN))
     }
 
     /**
      * A small shrine for a legendary resident: a three-by-three floor of its habitat's stone, a pedestal with a light
-     * on it in the middle, and a candle on a post at each corner.
+     * on it in the middle, and a candle on a block of stone at each corner.
      */
     private fun shrine(b: Build, x: Int, z: Int, r: Random): Boolean {
         val g = b.dry(x, z) ?: return false
