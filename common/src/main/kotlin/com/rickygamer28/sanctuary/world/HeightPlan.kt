@@ -129,11 +129,11 @@ object HeightPlan {
         for (i in 0 until n) {
             val x = s.center.x + ColumnOrder.dx[i]; val z = s.center.z + ColumnOrder.dz[i]
             val g = h[i].toInt()
-            if (fixed(s, x, z, g, r2)) continue
             val ns = sides.map { at(x + it[0], z + it[1]) }
             if (ns.any { it == Int.MIN_VALUE }) continue
             val lower = ns.filter { it <= g - 3 }
             if (lower.size < 3) continue
+            if (fixed(s, x, z, g, r2)) continue
             h[i] = (lower.max() + 1).coerceAtMost(g).toShort()
             pillars++
         }
@@ -143,10 +143,10 @@ object HeightPlan {
             if (seen.get(i)) continue
             val x0 = s.center.x + ColumnOrder.dx[i]; val z0 = s.center.z + ColumnOrder.dz[i]
             val g0 = h[i].toInt()
-            if (fixed(s, x0, z0, g0, r2)) continue
             // a dip starts where every side is at least as high, and one is two higher
             val ns0 = sides.map { at(x0 + it[0], z0 + it[1]) }
             if (ns0.any { it == Int.MIN_VALUE || it < g0 } || ns0.none { it >= g0 + 2 }) continue
+            if (fixed(s, x0, z0, g0, r2)) continue
             // grow it over the columns at its floor's height
             val cells = ArrayList<Int>()
             val queue = ArrayDeque<Int>()

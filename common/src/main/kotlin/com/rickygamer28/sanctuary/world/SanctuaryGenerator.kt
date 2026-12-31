@@ -233,6 +233,21 @@ object SanctuaryGenerator {
     /** How fast the builder is getting through the valley: [cursor, time (ms), columns per second]. */
     private val pace = HashMap<UUID, DoubleArray>()
 
+    /** For the self-test: when each wave of the passes finished (seconds into the pass), and how often a wave stopped to wait for chunks. */
+    private val timeline = HashMap<UUID, ArrayList<String>>()
+    private val waits = HashMap<UUID, IntArray>()
+    private fun mark(s: Sanctuary, what: String) {
+        val t0 = passStart[s.id] ?: return
+        val l = timeline.getOrPut(s.id) { ArrayList() }
+        if (l.size < 60 && l.lastOrNull()?.startsWith("$what ") != true) l += "$what ${"%.1f".format((System.currentTimeMillis() - t0) / 1000.0)}s"
+    }
+    fun timeline(s: Sanctuary): String {
+        val w = waits[s.id]
+        val out = timeline[s.id].orEmpty().joinToString(", ") + (w?.let { " | chunk waits: clear ${it[0]}, land ${it[1]}, nature ${it[2]}, extras ${it[3]}" } ?: "")
+        timeline.remove(s.id); waits.remove(s.id)
+        return out
+    }
+
     private fun trackPace(s: Sanctuary) {
         val c = (cursors[s.id] ?: return).toDouble()
         val t = System.currentTimeMillis().toDouble()
@@ -1290,6 +1305,7 @@ object SanctuaryGenerator {
             if (now % 40L == 10L) com.rickygamer28.sanctuary.Perf.time("townBuildings") { TownBuildings.tick(level, s) }
             // the valley is built: check for leftovers, then put up the landmarks of awake biomes
             if (com.rickygamer28.sanctuary.Perf.time("repair") { repair(level, s) }) return
+            mark(s, "checked")
             // what the Valley Heart adds to the habitats: once the valley is built and checked
             if (now % 40L == 35L) com.rickygamer28.sanctuary.Perf.time("habitatUpgrades") { HabitatUpgrades.tick(level, s) }
             repairAgainAt[s.id]?.let { at ->
@@ -1406,7 +1422,7 @@ object SanctuaryGenerator {
                 val x = s.center.x + ColumnOrder.dx[w]
                 val z = s.center.z + ColumnOrder.dz[w]
                 when (chunksReady(level, s, x, z, now)) {
-                    false -> break
+                    false -> { waits.getOrPut(s.id) { IntArray(4) }[0]++; break }
                     null -> { w++; continue }
                     true -> {}
                 }
@@ -1459,13 +1475,15 @@ object SanctuaryGenerator {
             }
             when (chunksReady(level, s, x, z, now)) {
                 // not loaded yet: set it aside and carry on with the next ones (only stop when too many are waiting)
-                false -> { if (queue.size < 4096) { queue.addLast(idx to now); continue } else { i = idx; break } }
+                false -> { waits.getOrPut(s.id) { IntArray(4) }[1]++; if (queue.size < 4096) { queue.addLast(idx to now); continue } else { i = idx; break } }
                 null -> { run { Trace.rebuild("chunk not loadable"); missedUnloaded[s.id] = true }; continue }        // couldn't load it: later
                 true -> build(idx)
             }
         }
         // ---- the waves that follow the land: nature, then the residents' spots
         val landDone = i >= total && queue.isEmpty()
+        if (clearDone) mark(s, "cleared")
+        if (landDone) mark(s, "land")
         // the habitats being rebuilt are done (every column touched once): a pass that starts over won't redo them
         if (landDone && s.rebuildZones.isNotEmpty()) { s.rebuildZones.clear(); redone.remove(s.id) }
         val waiting = queue.mapTo(HashSet()) { it.first }
@@ -1500,7 +1518,7 @@ object SanctuaryGenerator {
                 // nothing to add on the rim, in sleeping meadows, outside the map, or where the land isn't built
                 if (hit == null || s.meadow.get(c) || !s.dressed.get(c)) { done.set(c); c++; continue }
                 when (chunksReady(level, s, x, z, now)) {
-                    false -> break
+                    false -> { waits.getOrPut(s.id) { IntArray(4) }[if (wavePhase == BiomeDresser.Phase.NATURE) 2 else 3]++; break }
                     null -> { done.set(c); c++; continue }
                     true -> {}
                 }
@@ -1521,6 +1539,8 @@ object SanctuaryGenerator {
         val natureDone = landDone && j >= total
         val k = if (natureDone) wave(extrasCursors[s.id] ?: 0, BiomeDresser.Phase.EXTRAS, s.furnished, { idx -> s.decorated.get(idx) || idx < j }, true, 7) else (extrasCursors[s.id] ?: 0)
         extrasCursors[s.id] = k
+        if (natureDone) mark(s, "nature")
+        if (natureDone && k >= total) mark(s, "extras")
         } finally {
             BiomeDresser.endHeights()
             usedMillis = usedMillis * 0.8 + (System.nanoTime() - started) / 1_000_000.0 * 0.2
