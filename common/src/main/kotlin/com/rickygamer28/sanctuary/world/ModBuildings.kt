@@ -119,7 +119,7 @@ object ModBuildings {
     private fun log(block: Block, axis: Direction.Axis): BlockState = block.defaultBlockState().setValue(RotatedPillarBlock.AXIS, axis)
 
     /** Builds [kind] (the floor is already levelled). The blocks of other mods it put down are [Sanctuary.fixtures]. */
-    fun build(c: B, s: Sanctuary, kind: String) {
+    internal fun build(c: B, s: Sanctuary, kind: String) {
         val fixed = HashSet<Long>()
         when (kind) {
             "lab" -> lab(c, s, fixed)
@@ -473,7 +473,7 @@ object ModBuildings {
     // ================================================================== where things happen
 
     /** The building's frame, worked out the way it was built (facing the town's middle). */
-    fun frame(level: net.minecraft.server.level.ServerLevel, s: Sanctuary, kind: String): B? {
+    internal fun frame(level: net.minecraft.server.level.ServerLevel, s: Sanctuary, kind: String): B? {
         val packed = s.landmarks[TownBuildings.PREFIX + kind]?.takeIf { it != Landmarks.NONE } ?: return null
         val base = BlockPos.of(packed)
         val facing = Direction.getNearest((s.center.x - base.x).toDouble(), 0.0, (s.center.z - base.z).toDouble())
