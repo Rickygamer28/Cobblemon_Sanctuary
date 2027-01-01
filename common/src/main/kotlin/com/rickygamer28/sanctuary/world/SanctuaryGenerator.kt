@@ -812,6 +812,10 @@ object SanctuaryGenerator {
                 if (nk in seen) continue
                 // (a habitat piece's blocks beside it aren't ground to fill up to: it may be taken down again)
                 if (g > top + 1 && (HabitatUpgrades.covers(s, nx, nz) || Landmarks.near(s, nx, nz) || Dens.covers(s, nx, nz))) return "a piece beside"
+                // (nor ground beside it that's still to be built again, standing higher than its land will: filled up
+                // to it, this would be left a pillar once it's lowered)
+                if (g > top + 1 && g > BiomeDresser.targetHeight(s, nx, nz, ring) + 1 &&
+                    ColumnOrder.indexOf(nx - s.center.x, nz - s.center.z).let { it >= 0 && !s.dressed.get(it) }) return "high side still to be built"
                 // a way out: lower ground beside it, or a step of one up
                 if (g < top - 1 || g <= hc + 1 && (g > top + 1)) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
                 if (g <= top + 1) {
