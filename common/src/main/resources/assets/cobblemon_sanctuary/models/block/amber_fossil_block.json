@@ -4,7 +4,7 @@
  "textures": {
   "particle": "minecraft:block/stone",
   "stone": "minecraft:block/stone",
-  "fossil": "cobblemon_sanctuary:block/fossil_amber"
+  "fossil": "cobblemon:item/fossils/old_amber_fossil"
  },
  "elements": [
   {

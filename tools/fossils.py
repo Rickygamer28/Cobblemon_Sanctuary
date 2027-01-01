@@ -190,11 +190,11 @@ ITEM = {'helix': 'helix_fossil', 'dome': 'dome_fossil', 'amber': 'old_amber_foss
         'armor': 'armor_fossil', 'cover': 'cover_fossil', 'plume': 'plume_fossil', 'jaw': 'jaw_fossil', 'sail': 'sail_fossil',
         'bird': 'fossilized_bird', 'fish': 'fossilized_fish', 'drake': 'fossilized_drake', 'dino': 'fossilized_dino'}
 for key, (en, mask, (lit, mid, dark)) in FOSSILS.items():
-    draw(mask, key, lit, mid, dark)
+    # (Cobblemon's own picture of the fossil, laid on the game's stone)
     bid = f'{key}_fossil_block'
     faces = lambda t: {f: {'texture': t, 'cullface': f} for f in ('down', 'up', 'north', 'south', 'east', 'west')}
     json.dump({'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout_mipped',
-               'textures': {'particle': 'minecraft:block/stone', 'stone': 'minecraft:block/stone', 'fossil': f'{NS}:block/fossil_{key}'},
+               'textures': {'particle': 'minecraft:block/stone', 'stone': 'minecraft:block/stone', 'fossil': f'cobblemon:item/fossils/{ITEM[key]}'},
                'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces('#stone')},
                             {'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces('#fossil')}]},
               open(f'{A}/models/block/{bid}.json', 'w'), indent=1)
@@ -208,8 +208,8 @@ for key, (en, mask, (lit, mid, dark)) in FOSSILS.items():
               open(f'{D}/recipe/{bid}.json', 'w'), indent=1)
     lang[f'block.{NS}.{bid}'] = en
 json.dump(lang, open(lang_path, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
-# (the old stand-alone fossil textures: now the overlays)
-for old in ('helix_fossil_block', 'dome_fossil_block'):
+# (the old stand-alone fossil textures, and drawings of our own: Cobblemon's pictures are used now)
+for old in ['helix_fossil_block', 'dome_fossil_block'] + [f'fossil_{k}' for k in FOSSILS]:
     f = f'{A}/textures/block/{old}.png'
     if os.path.exists(f): os.remove(f)
 # mining with a pickaxe
