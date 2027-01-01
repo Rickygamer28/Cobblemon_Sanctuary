@@ -196,17 +196,17 @@ internal object HabitatHouses {
 
         /**
          * Finished dry ground all over the rectangle, no more than [spread] blocks between its highest and lowest
-         * ([shore]: the water's edge; [low]: dry ground or a beach).
+         * ([shore]: the water's edge; [beach]: dry ground or a beach).
          */
-        fun survey(a: IntRange, w: IntRange, spread: Int = 1, shore: Boolean = false, low: Boolean = false): Boolean {
+        fun survey(a: IntRange, w: IntRange, spread: Int = 1, shore: Boolean = false, beach: Boolean = false): Boolean {
             var hi = Int.MIN_VALUE
             var lo = Int.MAX_VALUE
             val why = if (shore) "not shore" else "not dry"
             // (the corners and the middle first: most spots fail there, before the rest is looked at)
             for ((aa, ww) in listOf(a.first to w.first, a.last to w.last, a.first to w.last, a.last to w.first, (a.first + a.last) / 2 to (w.first + w.last) / 2))
-                if (at(x(aa, ww), z(aa, ww), shore, low) == null) return b.no(why)
+                if (at(x(aa, ww), z(aa, ww), shore, beach) == null) return b.no(why)
             for (aa in a) for (ww in w) {
-                val gy = at(x(aa, ww), z(aa, ww), shore, low) ?: return b.no(why)
+                val gy = at(x(aa, ww), z(aa, ww), shore, beach) ?: return b.no(why)
                 g[k(aa, ww)] = gy
                 hi = max(hi, gy); lo = min(lo, gy)
             }
@@ -478,7 +478,7 @@ internal object HabitatHouses {
     private fun lighthouse(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
         // (on the land behind the shore, facing the lake)
-        if (!l.survey(-7..-1, -3..3, spread = 2, low = true)) return false
+        if (!l.survey(-7..-1, -3..3, spread = 2, beach = true)) return false
         val y = l.top
         val ca = -4
         fun ring(a: Int, w: Int, r: Double) = ((a - ca) * (a - ca) + w * w).let { it <= r * r && it > (r - 1) * (r - 1) }
@@ -570,7 +570,7 @@ internal object HabitatHouses {
     /** Rock pools along the water's edge, with sea pickles and coral in them. */
     private fun tidePools(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-4..0, -4..4, spread = 2, low = true)) return false
+        if (!l.survey(-4..0, -4..4, spread = 2, beach = true)) return false
         val r = Random(site.x * 17L + site.z)
         // three pools, each dug a block into the ground, walled by rocks
         val pools = listOf(Triple(-2, -2, 1), Triple(-1, 2, 0), Triple(-3, 1, 0))
@@ -1738,7 +1738,7 @@ internal object HabitatHouses {
     /** A rest spot a little off the route: a campfire, logs to sit on round it, a lantern on a post. */
     private fun restSpot(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-3..2, -2..2, spread = 1, low = true)) return false
+        if (!l.survey(-3..2, -2..2, spread = 1, beach = true)) return false
         val t = timber(b)
         val soul = b.zone == "ghost" || b.zone == "poison"
         val g0 = l.g(0, 0)
