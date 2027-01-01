@@ -859,6 +859,27 @@ object SelfTest {
         runCatching { lokoChecks(level, s) }.onFailure { log("lokopack: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] lokopack", it) }
         runCatching { workersChecks(level, s) }.onFailure { log("workers: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] workers", it) }
         runCatching { buildingsChecks(level, s) }.onFailure { log("buildings: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] buildings", it) }
+        // the valley's decoration blocks: registered, each dropping itself, each put down and read back, and how many the
+        // valley has up (in its habitat pieces, its town's buildings, along its routes)
+        runCatching {
+            val D = com.rickygamer28.sanctuary.registry.Decor
+            val noLoot = D.ALL.filter { r -> level.server.reloadableRegistries().getLootTable(r.get().lootTable) === net.minecraft.world.level.storage.loot.LootTable.EMPTY }.map { it.id }
+            val base = BlockPos(s.center.x + 5200, SanctuaryDimension.GROUND_Y + 10, s.center.z + 5200)
+            level.getChunkAt(base)
+            var back = 0
+            for ((i, r) in D.ALL.withIndex()) {
+                val p = base.offset(i % 16, 0, i / 16)
+                level.setBlock(p.below(), Blocks.STONE.defaultBlockState(), 2)
+                level.setBlock(p, r.get().defaultBlockState(), 2)
+                if (level.getBlockState(p).`is`(r.get()) && com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(level.getBlockState(p)) && com.rickygamer28.sanctuary.world.ValleyBlocks.belongs(level.getBlockState(p))) back++
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 2)
+            }
+            val inPieces = s.habitatPieces.values.sumOf { p -> p.placed.count { it.startsWith(CobblemonSanctuary.MOD_ID + ":") } }
+            val inTown = s.fixtures.filterKeys { it.startsWith("decor:") }.values.sumOf { it.size }
+            val onRoutes = s.decor.count { (k, kind) -> kind == "marker" || kind == "lamp" && com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(level.getBlockState(BlockPos.of(k).above(2))) }
+            log("decorations: ${D.ALL.size} registered; loot tables missing: ${noLoot.ifEmpty { listOf("none") }}; put down and read back ${back}/${D.ALL.size}; " +
+                "the valley's: $inPieces in habitat pieces, $inTown in the town's buildings, $onRoutes on the routes (markers and lamps)")
+        }.onFailure { log("decorations: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] decorations", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
         runCatching {
             val swimmers = com.cobblemon.mod.common.api.pokemon.PokemonSpecies.implemented.flatMap { sp -> sp.forms.ifEmpty { listOf(sp.standardForm) }.map { sp to it } }

@@ -44,7 +44,7 @@ object Decor {
     }
     private fun props(color: MapColor, sound: SoundType, strength: Float = 1.2f) = Properties.of().mapColor(color).strength(strength).sound(sound)
 
-    val POKE_LAMP = block("poke_lamp") { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.LANTERN, 1.0f).lightLevel { 15 }.noOcclusion(), box(4.0, 0.0, 4.0, 12.0, 13.0, 12.0)) }
+    val POKE_LAMP = block("poke_lamp") { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.LANTERN, 1.0f).lightLevel { 15 }.noOcclusion(), box(3.0, 0.0, 3.0, 13.0, 13.0, 13.0)) }
     val BERRY_CRATES = BERRIES.associateWith { b -> block("${b}_berry_crate") { Block(props(MapColor.WOOD, SoundType.WOOD, 1.5f)) } }
     val APRICORN_BASKET = block("apricorn_basket") { FacingDecorBlock(props(MapColor.WOOD, SoundType.BAMBOO_WOOD, 0.8f).noOcclusion(), box(1.5, 0.0, 1.5, 14.5, 8.0, 14.5)) }
     val POKE_PLANTER = block("poke_planter", cutout = true) { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.DECORATED_POT, 0.6f).noOcclusion(), box(3.0, 0.0, 3.0, 13.0, 8.0, 13.0)) }

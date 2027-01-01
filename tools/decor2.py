@@ -277,13 +277,14 @@ ALL = []  # (id, English name)
 # Poké Ball lamp
 model('poke_lamp', {'red': T('poke_lamp_red'), 'white': T('poke_lamp_white'), 'band': T('poke_lamp_band'), 'button': T('poke_lamp_button'),
                     'neck': T('poke_lamp_neck'), 'particle': T('poke_lamp_red')}, [
-    box([6, 0, 6], [10, 3, 10], '#neck'),
-    box([4, 3, 4], [12, 7, 12], '#white'),
-    box([3.8, 7, 3.8], [12.2, 8, 12.2], '#band'),
-    box([4, 8, 4], [12, 12, 12], '#red'),
-    box([5, 12, 5], [11, 13, 11], '#red'),
-    box([7, 6.5, 3.5], [9, 8.5, 4], '#button'),
-    box([7, 6.5, 12], [9, 8.5, 12.5], '#button'),
+    box([6, 0, 6], [10, 2, 10], '#neck'),
+    box([4, 2, 4], [12, 3, 12], '#white'),
+    box([3, 3, 3], [13, 7, 13], '#white'),
+    box([2.8, 7, 2.8], [13.2, 8, 13.2], '#band'),
+    box([3, 8, 3], [13, 12, 13], '#red'),
+    box([4, 12, 4], [12, 13, 12], '#red'),
+    box([6.5, 6, 2.3], [9.5, 9, 2.8], '#button'),
+    box([6.5, 6, 13.2], [9.5, 9, 13.7], '#button'),
 ])
 state_single('poke_lamp'); item_model('poke_lamp'); ALL.append(('poke_lamp', 'Poké Ball Lamp'))
 
@@ -313,10 +314,11 @@ for name, top, side, en in (('paw_paving', 'paw_paving_top', 'paw_paving_side', 
     state_single(name); item_model(name); ALL.append((name, en))
 
 model('incense_burner', {'b': T('incense_bronze'), 't': T('incense_top'), 'particle': T('incense_bronze')}, [
-    box([4, 0, 4], [12, 2, 12], '#b'),
-    box([5, 2, 5], [11, 6, 11], '#b', top='#t'),
-    box([4.5, 5, 4.5], [11.5, 6, 11.5], '#b', top='#t'),
-    box([4, 0, 7.5], [4.5, 4, 8.5], '#b'), box([11.5, 0, 7.5], [12, 4, 8.5], '#b'),
+    box([3.5, 0, 3.5], [5, 1, 5], '#b'), box([11, 0, 3.5], [12.5, 1, 5], '#b'), box([3.5, 0, 11], [5, 1, 12.5], '#b'), box([11, 0, 11], [12.5, 1, 12.5], '#b'),
+    box([3, 1, 3], [13, 3, 13], '#b'),
+    box([4, 3, 4], [12, 7, 12], '#b', top='#t'),
+    box([3.5, 6, 3.5], [12.5, 7, 12.5], '#b', top='#t'),
+    box([2.5, 3, 7], [3, 6, 9], '#b'), box([13, 3, 7], [13.5, 6, 9], '#b'),
 ])
 state_single('incense_burner'); item_model('incense_burner'); ALL.append(('incense_burner', 'Incense Burner'))
 
@@ -369,7 +371,7 @@ for s in STONES:
 for t in TYPES:
     model(f'{t}_type_statue', {'s': T('statue_stone'), 'e': T(f'statue_{t}'), 'particle': T('statue_stone')}, [
         box([2, 0, 2], [14, 3, 14], '#s'),
-        box([4, 3, 4], [12, 12, 12], '#e', top='#s', bottom='#s'),
+        el([4, 3, 4], [12, 12, 12], {k: fc('#e', [0, 0, 16, 16]) for k in ('north', 'south', 'east', 'west')} | {'up': fc('#s'), 'down': fc('#s')}),
         box([3, 12, 3], [13, 14, 13], '#s'),
         box([5, 14, 5], [11, 15, 11], '#s'),
     ])

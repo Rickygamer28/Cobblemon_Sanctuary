@@ -62,13 +62,13 @@ class TypeBannerBlock(properties: Properties) : HorizontalDirectionalBlock(prope
 }
 
 /** An incense burner: a thread of fragrant smoke curls up from it. */
-class IncenseBurnerBlock(properties: Properties) : ValleyDecorBlock(properties, box(4.0, 0.0, 4.0, 12.0, 6.0, 12.0)) {
+class IncenseBurnerBlock(properties: Properties) : ValleyDecorBlock(properties, box(3.0, 0.0, 3.0, 13.0, 7.0, 13.0)) {
     override fun codec(): MapCodec<out Block> = simpleCodec { IncenseBurnerBlock(it) }
     override fun animateTick(state: BlockState, level: Level, pos: BlockPos, random: RandomSource) {
         if (random.nextInt(3) != 0) return
         val x = pos.x + 0.5 + (random.nextDouble() - 0.5) * 0.15
         val z = pos.z + 0.5 + (random.nextDouble() - 0.5) * 0.15
-        level.addParticle(ParticleTypes.SMOKE, x, pos.y + 0.45, z, 0.0, 0.03, 0.0)
+        level.addParticle(ParticleTypes.SMOKE, x, pos.y + 0.5, z, 0.0, 0.03, 0.0)
         if (random.nextInt(6) == 0) level.addParticle(ParticleTypes.ENCHANT, x, pos.y + 0.8, z, 0.0, 0.2, 0.0)
     }
 }
