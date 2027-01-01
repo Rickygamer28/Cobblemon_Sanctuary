@@ -43,6 +43,7 @@ object Settings {
         Setting("World", "No wild Pokémon spawning", C.blockWildSpawns),
         Setting("World", "No NPC trainers spawning", C.blockTrainerSpawns),
         Setting("World", "Play-fights give XP", C.playFightXp),
+        Setting("World", "Quiet building (whole chunks)", C.quietBuild),
     ) + (if (com.rickygamer28.sanctuary.life.Expeditions.present) listOf(
         Setting("Expeditions", "Home habitat bonus (%)", C.expeditionHomeBonus, 0.0, 100.0, 5.0),
         Setting("Expeditions", "Loot goes to the basket", C.expeditionLootToBasket),

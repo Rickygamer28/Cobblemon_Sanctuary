@@ -14,12 +14,30 @@ import java.util.UUID
  * chunk, and in single player on the same computer as the builder); the chunks it touched are remembered instead,
  * and once the valley is done (or a chunk has been left alone for a while, on a long build) each is sent to the
  * players whole, a few a tick. They see the finished valley appear rather than watching it being put together,
- * and the builder gets the time the streaming took. Only the builder's own work is held back: everything else
- * (players, residents, events) is sent as always. Off with the "quietBuild" setting.
+ * and the builder gets the time the streaming took. Nothing is ever held back round a player (two chunks every way):
+ * whatever happens where someone is (the builder's work, or what they do themselves) goes to them at once, as it
+ * always did, so a player's own digging, building and using is never lost on their screen. Off with the
+ * "quietBuild" setting.
  */
 object QuietBuild {
     /** On for the length of the builder's own work on one valley (the mixin on ServerLevel asks). */
     @JvmField @Volatile var current: UUID? = null
+
+    /** The chunks round the players in the valley's level while the builder works (never held back). */
+    private val nearPlayers = HashSet<Long>()
+
+    /** The builder starts its work on valley [id] this tick. */
+    fun begin(level: ServerLevel, id: UUID) {
+        nearPlayers.clear()
+        for (p in level.players()) {
+            val cx = p.blockX shr 4; val cz = p.blockZ shr 4
+            for (dx in -2..2) for (dz in -2..2) nearPlayers += ChunkPos.asLong(cx + dx, cz + dz)
+        }
+        current = id
+    }
+
+    /** …and is done for this tick. */
+    fun end() { current = null; nearPlayers.clear() }
 
     /** Per valley: each chunk the builder changed, and when it last did. */
     private val dirty = HashMap<UUID, LinkedHashMap<Long, Long>>()
@@ -39,7 +57,10 @@ object QuietBuild {
     fun swallow(level: ServerLevel, pos: BlockPos): Boolean {
         val id = current ?: return false
         if (!SanctuaryDimension.isSanctuary(level) || !level.server.isSameThread) return false
-        dirty.getOrPut(id) { LinkedHashMap() }[ChunkPos.asLong(pos.x shr 4, pos.z shr 4)] = level.gameTime
+        val chunk = ChunkPos.asLong(pos.x shr 4, pos.z shr 4)
+        // (never round a player: that goes to them at once)
+        if (chunk in nearPlayers) return false
+        dirty.getOrPut(id) { LinkedHashMap() }[chunk] = level.gameTime
         held++
         return true
     }
@@ -49,18 +70,18 @@ object QuietBuild {
         val map = dirty[id] ?: return
         if (map.isEmpty()) { dirty.remove(id); return }
         val now = level.gameTime
-        // (the ground round each player is kept up to date all along, so nobody stands on land that isn't there)
+        // (a player who walks towards ground held back gets it before they're there)
         val near = HashSet<Long>()
         for (p in level.players()) {
             val cx = p.blockX shr 4; val cz = p.blockZ shr 4
-            for (dx in -1..1) for (dz in -1..1) near += ChunkPos.asLong(cx + dx, cz + dz)
+            for (dx in -3..3) for (dz in -3..3) near += ChunkPos.asLong(cx + dx, cz + dz)
         }
         var sent = 0
         val it = map.entries.iterator()
         while (it.hasNext() && sent < PER_TICK) {
             val (chunk, at) = it.next()
             // (done: everything, once its light has had a second to settle; still building: only what's settled, and
-            // what's under someone's feet every half second)
+            // what a player's coming up to)
             val wait = if (!building) 20L else if (chunk in near) 10L else SETTLED
             if (now - at < wait) continue
             send(level, chunk)
