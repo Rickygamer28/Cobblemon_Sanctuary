@@ -419,6 +419,13 @@ object TownBuildings {
     }
 
     private fun build(level: ServerLevel, s: Sanctuary, kind: String, base: BlockPos, facing: Direction) {
+        build0(level, s, kind, base, facing)
+        // stairs take their corner shapes, fences, walls, panes and bars join up with what's beside them
+        val half = (HALF[kind] ?: 4) + 2
+        runCatching { Shapes.settleBox(level, base.offset(-half, -1, -half), base.offset(half, 26, half)) }
+    }
+
+    private fun build0(level: ServerLevel, s: Sanctuary, kind: String, base: BlockPos, facing: Direction) {
         if (kind == "rise") { GuardianRise.build(level, s, base, facing); return }
         val half = HALF[kind] ?: 4
         // clear the spot (trees as a whole) and lay a level floor, filled down so it never floats

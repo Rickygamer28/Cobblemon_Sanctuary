@@ -104,53 +104,53 @@ internal object HabitatHouses {
         Blocks.BIRCH_DOOR, Blocks.BIRCH_FENCE, Blocks.BIRCH_FENCE_GATE, Blocks.BIRCH_LEAVES, Blocks.BIRCH_LOG, Blocks.BIRCH_PLANKS,
         Blocks.BIRCH_SLAB, Blocks.BIRCH_STAIRS, Blocks.BIRCH_TRAPDOOR, Blocks.BIRCH_WALL_SIGN, Blocks.BLACKSTONE, Blocks.BLACK_CANDLE,
         Blocks.BLACK_STAINED_GLASS_PANE, Blocks.BLAST_FURNACE, Blocks.BLUE_ICE, Blocks.BONE_BLOCK, Blocks.BOOKSHELF, Blocks.BRAIN_CORAL,
-        Blocks.BREWING_STAND, Blocks.BRICKS, Blocks.BROWN_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK, Blocks.CALCITE, Blocks.CAMPFIRE,
-        Blocks.CARTOGRAPHY_TABLE, Blocks.CAULDRON, Blocks.CHAIN, Blocks.CHERRY_DOOR, Blocks.CHERRY_FENCE, Blocks.CHERRY_FENCE_GATE,
-        Blocks.CHERRY_LEAVES, Blocks.CHERRY_LOG, Blocks.CHERRY_PLANKS, Blocks.CHERRY_SLAB, Blocks.CHERRY_STAIRS, Blocks.CHERRY_TRAPDOOR,
-        Blocks.CHERRY_WALL_SIGN, Blocks.CHISELED_DEEPSLATE, Blocks.CHISELED_POLISHED_BLACKSTONE, Blocks.CHISELED_QUARTZ_BLOCK,
-        Blocks.CHISELED_RED_SANDSTONE, Blocks.CHISELED_SANDSTONE, Blocks.CHISELED_STONE_BRICKS, Blocks.COAL_ORE, Blocks.COARSE_DIRT,
-        Blocks.COBBLED_DEEPSLATE, Blocks.COBBLESTONE, Blocks.COBBLESTONE_WALL, Blocks.COBWEB, Blocks.COPPER_ORE,
-        Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.CRAFTING_TABLE,
-        Blocks.CRIMSON_DOOR, Blocks.CRYING_OBSIDIAN, Blocks.CUT_RED_SANDSTONE, Blocks.CUT_RED_SANDSTONE_SLAB, Blocks.CUT_SANDSTONE,
-        Blocks.CUT_SANDSTONE_SLAB, Blocks.DAMAGED_ANVIL, Blocks.DANDELION, Blocks.DARK_OAK_DOOR, Blocks.DARK_OAK_FENCE,
-        Blocks.DARK_OAK_FENCE_GATE, Blocks.DARK_OAK_LEAVES, Blocks.DARK_OAK_LOG, Blocks.DARK_OAK_PLANKS, Blocks.DARK_OAK_SLAB,
-        Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_TRAPDOOR, Blocks.DARK_OAK_WALL_SIGN, Blocks.DARK_PRISMARINE, Blocks.DEAD_BUSH,
-        Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICK_SLAB, Blocks.DEEPSLATE_BRICK_STAIRS, Blocks.DEEPSLATE_BRICK_WALL,
+        Blocks.BREWING_STAND, Blocks.BRICKS, Blocks.BROWN_CARPET, Blocks.BROWN_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK, Blocks.CALCITE,
+        Blocks.CAMPFIRE, Blocks.CARTOGRAPHY_TABLE, Blocks.CAULDRON, Blocks.CHAIN, Blocks.CHERRY_DOOR, Blocks.CHERRY_FENCE,
+        Blocks.CHERRY_FENCE_GATE, Blocks.CHERRY_LEAVES, Blocks.CHERRY_LOG, Blocks.CHERRY_PLANKS, Blocks.CHERRY_SLAB, Blocks.CHERRY_STAIRS,
+        Blocks.CHERRY_TRAPDOOR, Blocks.CHERRY_WALL_SIGN, Blocks.CHISELED_DEEPSLATE, Blocks.CHISELED_POLISHED_BLACKSTONE,
+        Blocks.CHISELED_QUARTZ_BLOCK, Blocks.CHISELED_RED_SANDSTONE, Blocks.CHISELED_SANDSTONE, Blocks.CHISELED_STONE_BRICKS,
+        Blocks.COAL_ORE, Blocks.COARSE_DIRT, Blocks.COBBLED_DEEPSLATE, Blocks.COBBLESTONE, Blocks.COBBLESTONE_WALL, Blocks.COBWEB,
+        Blocks.COPPER_ORE, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS, Blocks.CRACKED_STONE_BRICKS,
+        Blocks.CRAFTING_TABLE, Blocks.CRIMSON_DOOR, Blocks.CRYING_OBSIDIAN, Blocks.CUT_RED_SANDSTONE, Blocks.CUT_RED_SANDSTONE_SLAB,
+        Blocks.CUT_SANDSTONE, Blocks.CUT_SANDSTONE_SLAB, Blocks.DAMAGED_ANVIL, Blocks.DANDELION, Blocks.DARK_OAK_DOOR,
+        Blocks.DARK_OAK_FENCE, Blocks.DARK_OAK_FENCE_GATE, Blocks.DARK_OAK_LEAVES, Blocks.DARK_OAK_LOG, Blocks.DARK_OAK_PLANKS,
+        Blocks.DARK_OAK_SLAB, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_TRAPDOOR, Blocks.DARK_OAK_WALL_SIGN, Blocks.DARK_PRISMARINE,
+        Blocks.DEAD_BUSH, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICK_SLAB, Blocks.DEEPSLATE_BRICK_STAIRS, Blocks.DEEPSLATE_BRICK_WALL,
         Blocks.DEEPSLATE_TILES, Blocks.DIORITE_WALL, Blocks.DIRT_PATH, Blocks.DRAGON_WALL_HEAD, Blocks.END_ROD, Blocks.END_STONE_BRICKS,
         Blocks.END_STONE_BRICK_SLAB, Blocks.END_STONE_BRICK_STAIRS, Blocks.END_STONE_BRICK_WALL, Blocks.FERN, Blocks.FIRE_CORAL,
         Blocks.FLOWERING_AZALEA_LEAVES, Blocks.FURNACE, Blocks.GLASS, Blocks.GLASS_PANE, Blocks.GRAVEL, Blocks.GRAY_STAINED_GLASS_PANE,
-        Blocks.GRINDSTONE, Blocks.HAY_BLOCK, Blocks.HORN_CORAL, Blocks.IRON_BARS, Blocks.IRON_BLOCK, Blocks.IRON_DOOR, Blocks.IRON_ORE,
-        Blocks.IRON_TRAPDOOR, Blocks.JACK_O_LANTERN, Blocks.JUNGLE_DOOR, Blocks.JUNGLE_FENCE, Blocks.JUNGLE_FENCE_GATE,
+        Blocks.GREEN_CARPET, Blocks.GRINDSTONE, Blocks.HAY_BLOCK, Blocks.HORN_CORAL, Blocks.IRON_BARS, Blocks.IRON_BLOCK, Blocks.IRON_DOOR,
+        Blocks.IRON_ORE, Blocks.IRON_TRAPDOOR, Blocks.JACK_O_LANTERN, Blocks.JUNGLE_DOOR, Blocks.JUNGLE_FENCE, Blocks.JUNGLE_FENCE_GATE,
         Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.JUNGLE_PLANKS, Blocks.JUNGLE_SLAB, Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_TRAPDOOR,
         Blocks.JUNGLE_WALL_SIGN, Blocks.LADDER, Blocks.LANTERN, Blocks.LARGE_AMETHYST_BUD, Blocks.LAVA_CAULDRON, Blocks.LIGHTNING_ROD,
-        Blocks.LILY_PAD, Blocks.MAGMA_BLOCK, Blocks.MANGROVE_DOOR, Blocks.MANGROVE_FENCE, Blocks.MANGROVE_FENCE_GATE,
-        Blocks.MANGROVE_LEAVES, Blocks.MANGROVE_LOG, Blocks.MANGROVE_PLANKS, Blocks.MANGROVE_SLAB, Blocks.MANGROVE_STAIRS,
-        Blocks.MANGROVE_TRAPDOOR, Blocks.MANGROVE_WALL_SIGN, Blocks.MOSSY_COBBLESTONE, Blocks.MOSSY_STONE_BRICKS, Blocks.MOSS_BLOCK,
-        Blocks.MOSS_CARPET, Blocks.MUD, Blocks.MUD_BRICKS, Blocks.MUD_BRICK_WALL, Blocks.MUSHROOM_STEM, Blocks.MYCELIUM, Blocks.OAK_DOOR,
-        Blocks.OAK_FENCE, Blocks.OAK_FENCE_GATE, Blocks.OAK_LEAVES, Blocks.OAK_LOG, Blocks.OAK_PLANKS, Blocks.OAK_SLAB, Blocks.OAK_STAIRS,
-        Blocks.OAK_TRAPDOOR, Blocks.OAK_WALL_SIGN, Blocks.ORANGE_CARPET, Blocks.ORANGE_WOOL, Blocks.OXEYE_DAISY, Blocks.PACKED_ICE,
-        Blocks.PACKED_MUD, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PINK_PETALS, Blocks.PINK_TULIP, Blocks.PODZOL, Blocks.POLISHED_ANDESITE,
-        Blocks.POLISHED_BASALT, Blocks.POLISHED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICK_SLAB,
-        Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Blocks.POLISHED_BLACKSTONE_BRICK_WALL, Blocks.POLISHED_BLACKSTONE_SLAB,
-        Blocks.POLISHED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE_SLAB, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.POLISHED_DIORITE,
-        Blocks.POLISHED_GRANITE, Blocks.POPPY, Blocks.POTTED_CACTUS, Blocks.POTTED_FLOWERING_AZALEA, Blocks.POTTED_RED_MUSHROOM,
-        Blocks.POTTED_RED_TULIP, Blocks.PRISMARINE_BRICKS, Blocks.PUMPKIN, Blocks.PURPLE_CANDLE, Blocks.PURPLE_STAINED_GLASS_PANE,
-        Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.RAIL, Blocks.RED_CARPET,
-        Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.RED_NETHER_BRICKS, Blocks.RED_NETHER_BRICK_SLAB, Blocks.RED_SAND,
-        Blocks.RED_SANDSTONE, Blocks.RED_SANDSTONE_STAIRS, Blocks.RED_SANDSTONE_WALL, Blocks.RED_TERRACOTTA, Blocks.RED_WOOL, Blocks.SAND,
-        Blocks.SANDSTONE, Blocks.SANDSTONE_STAIRS, Blocks.SANDSTONE_WALL, Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SHORT_GRASS,
-        Blocks.SMITHING_TABLE, Blocks.SMOOTH_BASALT, Blocks.SMOOTH_QUARTZ, Blocks.SMOOTH_RED_SANDSTONE, Blocks.SMOOTH_SANDSTONE,
-        Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.SNOW_BLOCK, Blocks.SOUL_CAMPFIRE, Blocks.SOUL_LANTERN, Blocks.SPRUCE_DOOR,
-        Blocks.SPRUCE_FENCE, Blocks.SPRUCE_FENCE_GATE, Blocks.SPRUCE_LEAVES, Blocks.SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB,
-        Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_TRAPDOOR, Blocks.SPRUCE_WALL_SIGN, Blocks.STONE, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB,
-        Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_WALL, Blocks.STRIPPED_ACACIA_LOG, Blocks.STRIPPED_BIRCH_LOG,
-        Blocks.STRIPPED_CHERRY_LOG, Blocks.STRIPPED_DARK_OAK_LOG, Blocks.STRIPPED_JUNGLE_LOG, Blocks.STRIPPED_MANGROVE_LOG,
-        Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_SPRUCE_LOG, Blocks.SUSPICIOUS_GRAVEL, Blocks.SUSPICIOUS_SAND, Blocks.TUBE_CORAL,
-        Blocks.TUFF, Blocks.VERDANT_FROGLIGHT, Blocks.WATER, Blocks.WATER_CAULDRON, Blocks.WAXED_CHISELED_COPPER,
-        Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_COPPER_BULB, Blocks.WAXED_COPPER_DOOR, Blocks.WAXED_CUT_COPPER,
-        Blocks.WAXED_CUT_COPPER_SLAB, Blocks.WAXED_CUT_COPPER_STAIRS, Blocks.WAXED_EXPOSED_CUT_COPPER, Blocks.WAXED_WEATHERED_COPPER,
-        Blocks.WAXED_WEATHERED_CUT_COPPER, Blocks.WHITE_CANDLE, Blocks.WHITE_CARPET, Blocks.WHITE_CONCRETE, Blocks.WHITE_TERRACOTTA,
-        Blocks.WHITE_WOOL, Blocks.YELLOW_CARPET,
+        Blocks.LIGHT_BLUE_CARPET, Blocks.LILY_PAD, Blocks.MAGMA_BLOCK, Blocks.MANGROVE_DOOR, Blocks.MANGROVE_FENCE,
+        Blocks.MANGROVE_FENCE_GATE, Blocks.MANGROVE_LEAVES, Blocks.MANGROVE_LOG, Blocks.MANGROVE_PLANKS, Blocks.MANGROVE_SLAB,
+        Blocks.MANGROVE_STAIRS, Blocks.MANGROVE_TRAPDOOR, Blocks.MANGROVE_WALL_SIGN, Blocks.MOSSY_COBBLESTONE, Blocks.MOSSY_STONE_BRICKS,
+        Blocks.MOSS_BLOCK, Blocks.MOSS_CARPET, Blocks.MUD, Blocks.MUD_BRICKS, Blocks.MUD_BRICK_WALL, Blocks.MUSHROOM_STEM, Blocks.MYCELIUM,
+        Blocks.OAK_DOOR, Blocks.OAK_FENCE, Blocks.OAK_FENCE_GATE, Blocks.OAK_LEAVES, Blocks.OAK_LOG, Blocks.OAK_PLANKS, Blocks.OAK_SLAB,
+        Blocks.OAK_STAIRS, Blocks.OAK_TRAPDOOR, Blocks.OAK_WALL_SIGN, Blocks.ORANGE_CARPET, Blocks.ORANGE_WOOL, Blocks.OXEYE_DAISY,
+        Blocks.PACKED_ICE, Blocks.PACKED_MUD, Blocks.PEARLESCENT_FROGLIGHT, Blocks.PINK_CARPET, Blocks.PINK_PETALS, Blocks.PINK_TULIP,
+        Blocks.PODZOL, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_BASALT, Blocks.POLISHED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS,
+        Blocks.POLISHED_BLACKSTONE_BRICK_SLAB, Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
+        Blocks.POLISHED_BLACKSTONE_SLAB, Blocks.POLISHED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE_SLAB, Blocks.POLISHED_DEEPSLATE_WALL,
+        Blocks.POLISHED_DIORITE, Blocks.POLISHED_GRANITE, Blocks.POPPY, Blocks.POTTED_CACTUS, Blocks.POTTED_FLOWERING_AZALEA,
+        Blocks.POTTED_RED_MUSHROOM, Blocks.POTTED_RED_TULIP, Blocks.PRISMARINE_BRICKS, Blocks.PUMPKIN, Blocks.PURPLE_CANDLE,
+        Blocks.PURPLE_STAINED_GLASS_PANE, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR,
+        Blocks.RAIL, Blocks.RED_CARPET, Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.RED_NETHER_BRICKS,
+        Blocks.RED_NETHER_BRICK_SLAB, Blocks.RED_SAND, Blocks.RED_SANDSTONE, Blocks.RED_SANDSTONE_STAIRS, Blocks.RED_SANDSTONE_WALL,
+        Blocks.RED_TERRACOTTA, Blocks.RED_WOOL, Blocks.SAND, Blocks.SANDSTONE, Blocks.SANDSTONE_STAIRS, Blocks.SANDSTONE_WALL,
+        Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SHORT_GRASS, Blocks.SMITHING_TABLE, Blocks.SMOOTH_BASALT, Blocks.SMOOTH_QUARTZ,
+        Blocks.SMOOTH_RED_SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.SNOW_BLOCK,
+        Blocks.SOUL_CAMPFIRE, Blocks.SOUL_LANTERN, Blocks.SPRUCE_DOOR, Blocks.SPRUCE_FENCE, Blocks.SPRUCE_FENCE_GATE, Blocks.SPRUCE_LEAVES,
+        Blocks.SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_TRAPDOOR, Blocks.SPRUCE_WALL_SIGN,
+        Blocks.STONE, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_WALL,
+        Blocks.STRIPPED_ACACIA_LOG, Blocks.STRIPPED_BIRCH_LOG, Blocks.STRIPPED_CHERRY_LOG, Blocks.STRIPPED_DARK_OAK_LOG,
+        Blocks.STRIPPED_JUNGLE_LOG, Blocks.STRIPPED_MANGROVE_LOG, Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_SPRUCE_LOG,
+        Blocks.SUSPICIOUS_GRAVEL, Blocks.SUSPICIOUS_SAND, Blocks.TUBE_CORAL, Blocks.TUFF, Blocks.VERDANT_FROGLIGHT, Blocks.WATER,
+        Blocks.WATER_CAULDRON, Blocks.WAXED_CHISELED_COPPER, Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_COPPER_BULB, Blocks.WAXED_COPPER_DOOR,
+        Blocks.WAXED_CUT_COPPER, Blocks.WAXED_CUT_COPPER_SLAB, Blocks.WAXED_CUT_COPPER_STAIRS, Blocks.WAXED_EXPOSED_CUT_COPPER,
+        Blocks.WAXED_WEATHERED_COPPER, Blocks.WAXED_WEATHERED_CUT_COPPER, Blocks.WHITE_CANDLE, Blocks.WHITE_CARPET, Blocks.WHITE_CONCRETE,
+        Blocks.WHITE_TERRACOTTA, Blocks.WHITE_WOOL, Blocks.YELLOW_CARPET,
     )
 
     /** In use in this valley (its owner can turn them off)? */
@@ -188,8 +188,28 @@ internal object HabitatHouses {
             while (top > t) { val st = b.level.getBlockState(BlockPos(x, top, z)); if (st.isAir || !Build.isFree(st)) break; top-- }
             val st = b.level.getBlockState(BlockPos(x, top, z))
             if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return null
-            if (top != t || top < (if (low) W else W + 1)) return null
+            // (at the planned height, or a block over it where the land's dressed a little higher: never under it,
+            // where what's put on it would be in the land's way)
+            if (top < t || top > t + 1 || top < (if (low) W else W + 1)) return null
             return top
+        }
+
+        /** Why (x, z) is no good to build on (for the self-test's notes). */
+        private fun why(x: Int, z: Int, shore: Boolean): String {
+            if (!b.level.hasChunk(x shr 4, z shr 4)) return "unloaded"
+            if (!b.column(x, z)) return if (shore) "not shore (taken)" else "taken"
+            if (shore) return "not shore"
+            val t = b.ctx.target(x, z)
+            var top = b.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            while (top > t) { val st = b.level.getBlockState(BlockPos(x, top, z)); if (st.isAir || !Build.isFree(st)) break; top-- }
+            val st = b.level.getBlockState(BlockPos(x, top, z))
+            return when {
+                !st.fluidState.isEmpty -> "water"
+                !BiomeDresser.isNatural(st) -> "in the way"
+                top < t -> "under plan"
+                top > t + 1 -> "over plan"
+                else -> "low"
+            }
         }
 
         private fun at(x: Int, z: Int, shore: Boolean, low: Boolean) = if (shore) b.shore(x, z) else land(x, z, low)
@@ -201,12 +221,11 @@ internal object HabitatHouses {
         fun survey(a: IntRange, w: IntRange, spread: Int = 1, shore: Boolean = false, beach: Boolean = false): Boolean {
             var hi = Int.MIN_VALUE
             var lo = Int.MAX_VALUE
-            val why = if (shore) "not shore" else "not dry"
             // (the corners and the middle first: most spots fail there, before the rest is looked at)
             for ((aa, ww) in listOf(a.first to w.first, a.last to w.last, a.first to w.last, a.last to w.first, (a.first + a.last) / 2 to (w.first + w.last) / 2))
-                if (at(x(aa, ww), z(aa, ww), shore, beach) == null) return b.no(why)
+                if (at(x(aa, ww), z(aa, ww), shore, beach) == null) return b.no(why(x(aa, ww), z(aa, ww), shore))
             for (aa in a) for (ww in w) {
-                val gy = at(x(aa, ww), z(aa, ww), shore, beach) ?: return b.no(why)
+                val gy = at(x(aa, ww), z(aa, ww), shore, beach) ?: return b.no(why(x(aa, ww), z(aa, ww), shore))
                 g[k(aa, ww)] = gy
                 hi = max(hi, gy); lo = min(lo, gy)
             }
@@ -366,6 +385,20 @@ internal object HabitatHouses {
             }
         }
         door(l.b, l.p(da, dw, y + 1), door, outDoor.opposite)
+        // a worn step outside the door, a lantern on a post beside it, a rug inside
+        val (oa, ow) = when (outDoor) { l.back -> -1 to 0; l.fwd -> 1 to 0; l.left -> 0 to -1; else -> 0 to 1 }
+        val (sa, sw) = if (oa != 0) 0 to 1 else 1 to 0
+        if (l.has(da + oa, dw + ow) && l.g(da + oa, dw + ow) == y) l.surface(da + oa, dw + ow, bs(Blocks.DIRT_PATH))
+        val pa = da + oa + sa * 2
+        val pw = dw + ow + sw * 2
+        if (l.has(pa, pw) && l.g(pa, pw) <= y && (1..3).all { l.free(pa, pw, l.g(pa, pw) + it) }) {
+            for (yy in 1..2) l.put(pa, pw, l.g(pa, pw) + yy, bs(t.fence))
+            l.put(pa, pw, l.g(pa, pw) + 3, lantern())
+        }
+        val rug = bs(when (t.name) { "spruce", "dark_oak" -> Blocks.RED_CARPET; "cherry" -> Blocks.PINK_CARPET; "mangrove" -> Blocks.GREEN_CARPET; "birch" -> Blocks.LIGHT_BLUE_CARPET; else -> Blocks.BROWN_CARPET })
+        val ra = (a0 + a1) / 2
+        val rw = (w0 + w1) / 2
+        for (a in ra - 1..ra + 1) for (w in rw..rw) if (a in a0 + 1 until a1 && w in w0 + 1 until w1) l.put(a, w, y + 1, rug, opt = true)
         // the roof
         val ridge = gableRoof(l, a0, a1, w0, w1, y + h + 1, roof, ridgeSlab, gable, alongA)
         // a lantern hanging in the middle
@@ -611,7 +644,7 @@ internal object HabitatHouses {
     /** A woodcutter's cabin: a log cabin with a porch, a woodpile and a chopping stump. */
     private fun woodcutterCabin(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..4, -3..6, spread = 1)) return false
+        if (!l.survey(-5..4, -3..6, spread = 2)) return false
         val t = timber(b)
         val y = l.top
         house(l, -2, 4, -3, 3, y, 3, t, { a, w, _ -> if (a == -2 || a == 4) log(t.log, l.right.axis) else log(t.log, l.fwd.axis) },
@@ -637,7 +670,7 @@ internal object HabitatHouses {
     /** An orchard of little fruit trees round a stone well, with a path between them. */
     private fun orchard(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 19L + site.z)
         val t = timber("oak")
         // the well in the middle: a ring of stone round water, posts and a little roof
@@ -701,10 +734,9 @@ internal object HabitatHouses {
         }
         // the bridge: it sags a little in the middle
         for (a in -3..3) {
-            val sag = when (abs(a)) { 3 -> 0; 2 -> 1; else -> 2 }
-            val st = when (sag) { 0 -> bs(t.planks); 1 -> slab(t.slab); else -> slab(t.slab, top = true) }
-            val yy = if (sag == 2) deck - 1 else deck
-            l.put(a, 0, yy, st)
+            // (a half block's sag in the middle: all at the deck's height, each plank joined to the next)
+            val st = when (abs(a)) { 3 -> bs(t.planks); 2 -> slab(t.slab, top = true); else -> slab(t.slab) }
+            l.put(a, 0, deck, st)
             // (the rails run level from platform to platform)
             for (w in listOf(-1, 1)) l.put(a, w, deck + 1, bs(t.fence))
         }
@@ -716,7 +748,7 @@ internal object HabitatHouses {
     /** A giant fallen log, hollow right through, moss on its back. */
     private fun logTunnel(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -3..3, spread = 1)) return false
+        if (!l.survey(-5..5, -3..3, spread = 2)) return false
         val t = timber(b)
         val r = Random(site.x * 29L + site.z)
         val y = l.top
@@ -743,7 +775,7 @@ internal object HabitatHouses {
     /** A miners' camp: a timbered mine going into a mound of rock, rails out of it, a campfire and crates. */
     private fun minersCamp(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-6..6, -4..4, spread = 1)) return false
+        if (!l.survey(-6..6, -4..4, spread = 2)) return false
         val t = timber("spruce")
         val r = Random(site.x * 31L + site.z)
         val y = l.top
@@ -813,7 +845,7 @@ internal object HabitatHouses {
     /** A little dome of rock with a cave inside, lined with amethyst, crystals growing from its walls. */
     private fun crystalCave(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..4, -4..4, spread = 1)) return false
+        if (!l.survey(-5..4, -4..4, spread = 2)) return false
         val r = Random(site.x * 41L + site.z)
         val y = l.top
         fun height(a: Int, w: Int): Int = (5.6 - sqrt((a * a + w * w).toDouble()) * 1.1).roundToInt()
@@ -857,7 +889,7 @@ internal object HabitatHouses {
     /** A desert camp: two striped tents, a campfire with log seats and rugs, crates and a hitching post. */
     private fun desertCamp(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-6..4, -7..7, spread = 1)) return false
+        if (!l.survey(-6..4, -7..7, spread = 2)) return false
         val r = Random(site.x * 43L + site.z)
         val sd = sand(b)
         val y = l.top
@@ -894,7 +926,7 @@ internal object HabitatHouses {
     /** A dig site: a shallow pit with a fossil half uncovered, sand to brush, posts round it and the diggers' crates. */
     private fun excavation(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 47L + site.z)
         val sd = sand(b)
         for (a in -3..3) for (w in -3..3) {
@@ -931,7 +963,7 @@ internal object HabitatHouses {
     /** Columns of an old temple, some standing under a lintel, some broken, one fallen, on a worn stone floor. */
     private fun ruinedColumns(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -4..4, spread = 1)) return false
+        if (!l.survey(-5..5, -4..4, spread = 2)) return false
         val r = Random(site.x * 53L + site.z)
         val sd = sand(b)
         // the floor, worn through here and there
@@ -961,7 +993,7 @@ internal object HabitatHouses {
     /** An old well of sandstone, dry now, under a little roof, crates and a cactus by it. */
     private fun dryWell(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-3..3, -3..3, spread = 1)) return false
+        if (!l.survey(-3..3, -3..3, spread = 2)) return false
         val sd = sand(b)
         val g0 = l.g(0, 0)
         for (a in -1..1) for (w in -1..1) if (l.g(a, w) != g0) return b.no("uneven")
@@ -987,7 +1019,7 @@ internal object HabitatHouses {
     /** An open forge: a blackstone floor under a roof on posts, a blast furnace, a lava basin, an anvil, a chimney. */
     private fun forge(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-4..4, -3..4, spread = 1)) return false
+        if (!l.survey(-4..4, -3..4, spread = 2)) return false
         val y = l.top
         l.floor(-3..3, -2..2, y, bs(Blocks.BLACKSTONE)) { a, w -> bs(if ((a + w) % 3 == 0) Blocks.POLISHED_BLACKSTONE_BRICKS else Blocks.POLISHED_BLACKSTONE) }
         for (a in -3..3) for (w in -2..2) for (yy in y + 1..y + 3) l.clear(a, w, yy)
@@ -1014,7 +1046,7 @@ internal object HabitatHouses {
     /** A watchtower of basalt and blackstone, a ladder up inside, a fire burning on its top. */
     private fun watchtower(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-3..3, -3..3, spread = 1)) return false
+        if (!l.survey(-3..3, -3..3, spread = 2)) return false
         val r = Random(site.x * 59L + site.z)
         val y = l.top
         l.floor(-2..2, -2..2, y, bs(Blocks.BASALT)) { _, _ -> bs(Blocks.POLISHED_BLACKSTONE) }
@@ -1110,7 +1142,7 @@ internal object HabitatHouses {
     /** Two igloos, a big one and a little one. */
     private fun igloos(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-6..4, -8..7, spread = 1)) return false
+        if (!l.survey(-6..4, -8..7, spread = 2)) return false
         val y = l.top
         if (!igloo(l, 0, -4, 3, y) || !igloo(l, 1, 4, 2, y)) return false
         l.spot(0, -4, y + 1, "igloo")
@@ -1120,7 +1152,7 @@ internal object HabitatHouses {
     /** Ice fishing: a sheet of packed ice with holes in it, two little shacks over holes, a stool by the open one. */
     private fun iceFishing(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 67L + site.z)
         val t = timber("spruce")
         val holes = listOf(-3 to -2, 3 to 2, 0 to 0)
@@ -1154,7 +1186,7 @@ internal object HabitatHouses {
     /** A mountain lodge: a log house on a stone footing, a porch with benches, a fireplace and a smoking chimney. */
     private fun mountainLodge(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-7..4, -4..5, spread = 1)) return false
+        if (!l.survey(-7..4, -4..5, spread = 2)) return false
         val t = timber("spruce")
         val y = l.top
         val ridge = house(l, -4, 3, -3, 3, y, 4, t,
@@ -1195,7 +1227,7 @@ internal object HabitatHouses {
     /** A ruined temple: a raised floor, pillars (two of them broken), a back wall with a dragon's head on it, an altar. */
     private fun dragonTemple(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-6..5, -5..5, spread = 1)) return false
+        if (!l.survey(-6..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 71L + site.z)
         val st = dragonStone(b)
         val y = l.top
@@ -1305,7 +1337,7 @@ internal object HabitatHouses {
     /** An old chapel: cracked stone walls with broken windows, a belfry on its front, pews, an altar with candles. */
     private fun chapel(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-7..6, -4..4, spread = 1)) return false
+        if (!l.survey(-7..6, -4..4, spread = 2)) return false
         val r = Random(site.x * 79L + site.z)
         val t = timber("dark_oak")
         val y = l.top
@@ -1348,7 +1380,7 @@ internal object HabitatHouses {
     /** A crooked little witch's cottage with a leaning chimney, a cauldron at the door and a garden of odd plants. */
     private fun witchCottage(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..4, -5..5, spread = 1)) return false
+        if (!l.survey(-5..4, -5..5, spread = 2)) return false
         val r = Random(site.x * 83L + site.z)
         val t = timber("dark_oak")
         val y = l.top
@@ -1374,7 +1406,7 @@ internal object HabitatHouses {
     /** A crypt: a stone mausoleum sealed by an iron door, soul lanterns either side, a coffin and candles within. */
     private fun crypt(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-4..4, -3..3, spread = 1)) return false
+        if (!l.survey(-4..4, -3..3, spread = 2)) return false
         val y = l.top
         val look = b.look()
         val main = if (look == 1) Blocks.STONE_BRICKS else Blocks.POLISHED_DEEPSLATE
@@ -1464,7 +1496,7 @@ internal object HabitatHouses {
     /** Ruins sinking into the bog: broken walls of mud brick and mossy stone, puddles, moss over it all. */
     private fun bogRuins(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 97L + site.z)
         fun brick() = bs(r.pick(Blocks.MUD_BRICKS, Blocks.MUD_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.PACKED_MUD))
         // two walls at a corner, broken to different heights, a window in one
@@ -1496,7 +1528,7 @@ internal object HabitatHouses {
     /** Pools of glowing green water in the marsh, mushrooms growing round them on dark earth. */
     private fun toxicPools(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 101L + site.z)
         val cells = HashSet<Pair<Int, Int>>()
         for (a in -3..-1) for (w in -2..0) if (!(abs(a + 2) == 1 && abs(w + 1) == 1)) cells += a to w
@@ -1528,7 +1560,7 @@ internal object HabitatHouses {
     /** A gazebo: posts and a low railing round a pale floor, a tiered roof, benches, flowers in the middle. */
     private fun gazebo(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-4..4, -4..4, spread = 1)) return false
+        if (!l.survey(-4..4, -4..4, spread = 2)) return false
         val t = timber(b)
         val y = l.top
         l.floor(-3..3, -3..3, y, bs(Blocks.SMOOTH_QUARTZ)) { a, w -> bs(if ((a + w) % 2 == 0) Blocks.SMOOTH_QUARTZ else Blocks.QUARTZ_BRICKS) }
@@ -1548,7 +1580,8 @@ internal object HabitatHouses {
                 val yy = y + 4 + k
                 if (!edge) { l.put(a, w, yy, bs(t.planks)); continue }
                 val face = when { a == -rr -> l.fwd; a == rr -> l.back; w == -rr -> l.right; else -> l.left }
-                l.put(a, w, yy, if (abs(a) == rr && abs(w) == rr) slab(t.slab) else stairs(t.stairs, face))
+                // (the corners turn: they take their shape once it's up)
+                l.put(a, w, yy, stairs(t.stairs, face))
             }
         }
         l.put(0, 0, y + 8, facing6(Blocks.END_ROD, Direction.UP))
@@ -1596,7 +1629,7 @@ internal object HabitatHouses {
     /** Two mushroom cottages, one under a red cap and one under a brown, a path between their doors. */
     private fun mushroomCottages(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-6..4, -8..8, spread = 1)) return false
+        if (!l.survey(-6..4, -8..8, spread = 2)) return false
         val t = timber(b)
         if (!mushroomCottage(l, 0, -4, Blocks.RED_MUSHROOM_BLOCK, t) || !mushroomCottage(l, 0, 4, Blocks.BROWN_MUSHROOM_BLOCK, t)) return false
         for (w in -4..4) l.surface(-4, w, bs(Blocks.DIRT_PATH))
@@ -1608,7 +1641,7 @@ internal object HabitatHouses {
     /** A fairy ring: mushrooms and flowers round a ring of dark earth, glowing stones in it, a toadstool to sit on. */
     private fun fairyRing(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 103L + site.z)
         for (a in -5..5) for (w in -5..5) {
             val d = sqrt((a * a + w * w).toDouble())
@@ -1635,7 +1668,7 @@ internal object HabitatHouses {
     /** A little power station: a brick shed with a copper roof, a humming generator beside it, a rod on the roof. */
     private fun powerShed(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-4..5, -4..4, spread = 1)) return false
+        if (!l.survey(-4..5, -4..4, spread = 2)) return false
         val t = timber("spruce")
         val y = l.top
         val ridge = house(l, -2, 2, -2, 2, y, 3, t, { _, _, _ -> bs(Blocks.BRICKS) }, bs(Blocks.WAXED_COPPER_BLOCK), bs(Blocks.SMOOTH_STONE), bs(Blocks.STONE),
@@ -1687,7 +1720,7 @@ internal object HabitatHouses {
     /** A tall lightning tower of copper and iron, bulbs round it that Electric types light up. */
     private fun lightningTower(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-3..3, -3..3, spread = 1)) return false
+        if (!l.survey(-3..3, -3..3, spread = 2)) return false
         val y = l.top
         l.floor(-2..2, -2..2, y, bs(Blocks.STONE)) { a, w -> bs(if (abs(a) <= 1 && abs(w) <= 1) Blocks.WAXED_CUT_COPPER else Blocks.POLISHED_ANDESITE) }
         for (a in -1..1) for (w in -1..1) l.put(a, w, y + 1, bs(if (a == 0 && w == 0) Blocks.WAXED_COPPER_BLOCK else Blocks.WAXED_CUT_COPPER))
@@ -1707,7 +1740,7 @@ internal object HabitatHouses {
     /** A scrapyard behind bars: heaps of old metal, a broken-down robot with a glowing head. */
     private fun scrapyard(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-5..5, -5..5, spread = 1)) return false
+        if (!l.survey(-5..5, -5..5, spread = 2)) return false
         val r = Random(site.x * 109L + site.z)
         for (a in -5..5) for (w in -5..5) {
             if (abs(a) != 5 && abs(w) != 5) continue
@@ -1738,7 +1771,7 @@ internal object HabitatHouses {
     /** A rest spot a little off the route: a campfire, logs to sit on round it, a lantern on a post. */
     private fun restSpot(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-3..2, -2..2, spread = 1, beach = true)) return false
+        if (!l.survey(-3..2, -2..2, spread = 2, beach = true)) return false
         val t = timber(b)
         val soul = b.zone == "ghost" || b.zone == "poison"
         val g0 = l.g(0, 0)

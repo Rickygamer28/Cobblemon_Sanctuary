@@ -431,7 +431,13 @@ object Landmarks {
 
     // ------------------------------------------------------------------ the landmarks
 
-    private fun build(level: ServerLevel, @Suppress("UNUSED_PARAMETER") s: Sanctuary?, zone: String, @Suppress("UNUSED_PARAMETER") variant: Int, base: BlockPos, random: RandomSource) {
+    private fun build(level: ServerLevel, s: Sanctuary?, zone: String, variant: Int, base: BlockPos, random: RandomSource) {
+        build0(level, s, zone, variant, base, random)
+        // stairs take their corner shapes, fences, walls, panes and bars join up with what's beside them
+        runCatching { Shapes.settleBox(level, base.offset(-13, -3, -13), base.offset(13, 44, 13)) }
+    }
+
+    private fun build0(level: ServerLevel, @Suppress("UNUSED_PARAMETER") s: Sanctuary?, zone: String, @Suppress("UNUSED_PARAMETER") variant: Int, base: BlockPos, random: RandomSource) {
         val c = B(level, base, random)
         when (zone) {
             "water" -> palmIsland(c)

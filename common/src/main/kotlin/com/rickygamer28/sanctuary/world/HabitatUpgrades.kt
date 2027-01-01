@@ -1926,6 +1926,12 @@ object HabitatUpgrades {
                 placed += if (st.isAir) AIR_ID else id(st)
             }
             for (a in after) runCatching { a(level) }
+            // stairs take their corner shapes, fences, walls, panes and bars join up with what's beside them
+            runCatching {
+                val around = LinkedHashSet<BlockPos>()
+                for (k in pos) { val q = BlockPos.of(k); around += q; for (d in HORIZONTAL) around += q.relative(d) }
+                Shapes.settle(level, around)
+            }
             // a tree's crown cut through for it: what's left of it with no trunk goes (and the vines hanging off it)
             run {
                 val cut = ArrayList<BlockPos>()
