@@ -1,127 +1,302 @@
 {
  "textures": {
-  "s": "cobblemon_sanctuary:block/statue_stone",
-  "e": "cobblemon_sanctuary:block/statue_fairy",
-  "particle": "cobblemon_sanctuary:block/statue_stone"
+  "dark": "cobblemon_sanctuary:block/m_stone_dark",
+  "stone": "cobblemon_sanctuary:block/m_stone",
+  "carved": "cobblemon_sanctuary:block/m_stone_carved",
+  "gold": "cobblemon_sanctuary:block/m_gold",
+  "medal": "cobblemon_sanctuary:block/m_medal_fairy",
+  "particle": "cobblemon_sanctuary:block/m_stone"
  },
  "elements": [
   {
    "from": [
-    2,
+    1.5,
     0,
-    2
+    1.5
    ],
    "to": [
-    14,
-    3,
-    14
+    14.5,
+    1,
+    14.5
    ],
    "faces": {
     "north": {
-     "texture": "#s"
+     "texture": "#dark"
     },
     "south": {
-     "texture": "#s"
+     "texture": "#dark"
     },
     "east": {
-     "texture": "#s"
+     "texture": "#dark"
     },
     "west": {
-     "texture": "#s"
+     "texture": "#dark"
     },
     "up": {
-     "texture": "#s"
+     "texture": "#dark"
     },
     "down": {
-     "texture": "#s"
+     "texture": "#dark"
+    }
+   }
+  },
+  {
+   "from": [
+    2.5,
+    1,
+    2.5
+   ],
+   "to": [
+    13.5,
+    2.5,
+    13.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stone"
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
     }
    }
   },
   {
    "from": [
     4,
-    3,
+    2.5,
     4
    ],
    "to": [
     12,
-    12,
+    6.5,
     12
    ],
    "faces": {
     "north": {
-     "texture": "#e",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
+     "texture": "#carved"
     },
     "south": {
-     "texture": "#e",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
+     "texture": "#carved"
     },
     "east": {
-     "texture": "#e",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
+     "texture": "#carved"
     },
     "west": {
-     "texture": "#e",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
+     "texture": "#carved"
     },
     "up": {
-     "texture": "#s"
+     "texture": "#stone"
     },
     "down": {
-     "texture": "#s"
+     "texture": "#carved"
     }
    }
   },
   {
    "from": [
-    3,
-    12,
-    3
+    3.2,
+    6.5,
+    3.2
    ],
    "to": [
-    13,
-    14,
-    13
+    12.8,
+    7.5,
+    12.8
    ],
    "faces": {
     "north": {
-     "texture": "#s"
+     "texture": "#stone"
     },
     "south": {
-     "texture": "#s"
+     "texture": "#stone"
     },
     "east": {
-     "texture": "#s"
+     "texture": "#stone"
     },
     "west": {
-     "texture": "#s"
+     "texture": "#stone"
     },
     "up": {
-     "texture": "#s"
+     "texture": "#stone"
     },
     "down": {
-     "texture": "#s"
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    7.5,
+    6
+   ],
+   "to": [
+    11,
+    8,
+    10
+   ],
+   "faces": {
+    "north": {
+     "texture": "#gold"
+    },
+    "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    8,
+    7
+   ],
+   "to": [
+    10,
+    9,
+    9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#medal",
+     "uv": [
+      4,
+      14,
+      12,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#medal",
+     "uv": [
+      4,
+      14,
+      12,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    9,
+    7
+   ],
+   "to": [
+    11,
+    10,
+    9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#medal",
+     "uv": [
+      2,
+      12,
+      14,
+      14
+     ]
+    },
+    "south": {
+     "texture": "#medal",
+     "uv": [
+      2,
+      12,
+      14,
+      14
+     ]
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    10,
+    7
+   ],
+   "to": [
+    12,
+    14,
+    9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#medal",
+     "uv": [
+      0,
+      4,
+      16,
+      12
+     ]
+    },
+    "south": {
+     "texture": "#medal",
+     "uv": [
+      0,
+      4,
+      16,
+      12
+     ]
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
     }
    }
   },
@@ -129,31 +304,87 @@
    "from": [
     5,
     14,
-    5
+    7
    ],
    "to": [
     11,
     15,
-    11
+    9
    ],
    "faces": {
     "north": {
-     "texture": "#s"
+     "texture": "#medal",
+     "uv": [
+      2,
+      2,
+      14,
+      4
+     ]
     },
     "south": {
-     "texture": "#s"
+     "texture": "#medal",
+     "uv": [
+      2,
+      2,
+      14,
+      4
+     ]
     },
     "east": {
-     "texture": "#s"
+     "texture": "#gold"
     },
     "west": {
-     "texture": "#s"
+     "texture": "#gold"
     },
     "up": {
-     "texture": "#s"
+     "texture": "#gold"
     },
     "down": {
-     "texture": "#s"
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    15,
+    7
+   ],
+   "to": [
+    10,
+    16,
+    9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#medal",
+     "uv": [
+      4,
+      0,
+      12,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#medal",
+     "uv": [
+      4,
+      0,
+      12,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
     }
    }
   }

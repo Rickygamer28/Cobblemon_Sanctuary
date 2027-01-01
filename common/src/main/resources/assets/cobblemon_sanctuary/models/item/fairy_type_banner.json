@@ -1,6 +1,6 @@
 {
  "parent": "minecraft:item/generated",
  "textures": {
-  "layer0": "cobblemon_sanctuary:block/banner_fairy"
+  "layer0": "cobblemon_sanctuary:block/fairy_type_banner_item"
  }
 }

@@ -1,98 +1,308 @@
 {
  "render_type": "minecraft:cutout",
  "textures": {
-  "c": "cobblemon_sanctuary:block/banner_ground",
-  "r": "cobblemon_sanctuary:block/banner_rod",
-  "particle": "cobblemon_sanctuary:block/banner_ground"
+  "rod": "cobblemon_sanctuary:block/m_post",
+  "gold": "cobblemon_sanctuary:block/m_gold",
+  "cloth": "cobblemon_sanctuary:block/m_cloth_ground",
+  "particle": "cobblemon_sanctuary:block/m_cloth_ground"
  },
  "elements": [
   {
    "from": [
-    0,
+    0.8,
     14,
     14
    ],
    "to": [
-    16,
-    15.5,
-    15.5
+    15.2,
+    15,
+    15
    ],
    "faces": {
     "north": {
-     "texture": "#r"
+     "texture": "#rod"
     },
     "south": {
-     "texture": "#r"
+     "texture": "#rod"
     },
     "east": {
-     "texture": "#r"
+     "texture": "#rod"
     },
     "west": {
-     "texture": "#r"
+     "texture": "#rod"
     },
     "up": {
-     "texture": "#r"
+     "texture": "#rod"
     },
     "down": {
-     "texture": "#r"
+     "texture": "#rod"
     }
    }
   },
   {
    "from": [
-    1,
     0,
-    15
+    13.6,
+    13.6
    ],
    "to": [
-    15,
-    14,
-    15.6
+    1,
+    15.4,
+    15.4
    ],
    "faces": {
     "north": {
-     "texture": "#c",
+     "texture": "#gold"
+    },
+    "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    15,
+    13.6,
+    13.6
+   ],
+   "to": [
+    16,
+    15.4,
+    15.4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#gold"
+    },
+    "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    0.5,
+    15.05
+   ],
+   "to": [
+    6,
+    14,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cloth",
      "uv": [
-      1,
-      1,
-      15,
-      16
+      10,
+      2,
+      14,
+      15.5
      ]
     },
     "south": {
-     "texture": "#c",
+     "texture": "#cloth",
      "uv": [
-      1,
-      1,
-      15,
-      16
+      2,
+      2,
+      6,
+      15.5
      ]
     },
     "east": {
-     "texture": "#c",
+     "texture": "#cloth",
      "uv": [
-      0,
-      1,
-      1,
-      16
+      5.5,
+      2,
+      6,
+      15.5
      ]
     },
     "west": {
-     "texture": "#c",
+     "texture": "#cloth",
      "uv": [
-      0,
-      1,
-      1,
-      16
+      2,
+      2,
+      2.5,
+      15.5
      ]
     },
     "up": {
-     "texture": "#c",
+     "texture": "#cloth",
      "uv": [
-      1,
-      1,
+      2,
+      2,
+      6,
+      2.5
+     ]
+    },
+    "down": {
+     "texture": "#cloth",
+     "uv": [
+      2,
       15,
-      2
+      6,
+      15.5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    0.5,
+    14.85
+   ],
+   "to": [
+    10,
+    14,
+    15.3
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cloth",
+     "uv": [
+      6,
+      2,
+      10,
+      15.5
+     ]
+    },
+    "south": {
+     "texture": "#cloth",
+     "uv": [
+      6,
+      2,
+      10,
+      15.5
+     ]
+    },
+    "east": {
+     "texture": "#cloth",
+     "uv": [
+      9.5,
+      2,
+      10,
+      15.5
+     ]
+    },
+    "west": {
+     "texture": "#cloth",
+     "uv": [
+      6,
+      2,
+      6.5,
+      15.5
+     ]
+    },
+    "up": {
+     "texture": "#cloth",
+     "uv": [
+      6,
+      2,
+      10,
+      2.5
+     ]
+    },
+    "down": {
+     "texture": "#cloth",
+     "uv": [
+      6,
+      15,
+      10,
+      15.5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    10,
+    0.5,
+    15.05
+   ],
+   "to": [
+    14,
+    14,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cloth",
+     "uv": [
+      2,
+      2,
+      6,
+      15.5
+     ]
+    },
+    "south": {
+     "texture": "#cloth",
+     "uv": [
+      10,
+      2,
+      14,
+      15.5
+     ]
+    },
+    "east": {
+     "texture": "#cloth",
+     "uv": [
+      13.5,
+      2,
+      14,
+      15.5
+     ]
+    },
+    "west": {
+     "texture": "#cloth",
+     "uv": [
+      10,
+      2,
+      10.5,
+      15.5
+     ]
+    },
+    "up": {
+     "texture": "#cloth",
+     "uv": [
+      10,
+      2,
+      14,
+      2.5
+     ]
+    },
+    "down": {
+     "texture": "#cloth",
+     "uv": [
+      10,
+      15,
+      14,
+      15.5
      ]
     }
    }

@@ -62,18 +62,20 @@ class TypeBannerBlock(properties: Properties) : HorizontalDirectionalBlock(prope
 }
 
 /** An incense burner: a thread of fragrant smoke curls up from it. */
-class IncenseBurnerBlock(properties: Properties) : ValleyDecorBlock(properties, box(3.0, 0.0, 3.0, 13.0, 7.0, 13.0)) {
+class IncenseBurnerBlock(properties: Properties) : ValleyDecorBlock(properties, box(2.5, 0.0, 2.5, 13.5, 9.0, 13.5)) {
     override fun codec(): MapCodec<out Block> = simpleCodec { IncenseBurnerBlock(it) }
     override fun animateTick(state: BlockState, level: Level, pos: BlockPos, random: RandomSource) {
-        if (random.nextInt(3) != 0) return
-        val x = pos.x + 0.5 + (random.nextDouble() - 0.5) * 0.15
-        val z = pos.z + 0.5 + (random.nextDouble() - 0.5) * 0.15
-        level.addParticle(ParticleTypes.SMOKE, x, pos.y + 0.5, z, 0.0, 0.03, 0.0)
-        if (random.nextInt(6) == 0) level.addParticle(ParticleTypes.ENCHANT, x, pos.y + 0.8, z, 0.0, 0.2, 0.0)
+        if (random.nextInt(2) != 0) return
+        // (from the tip of one of its two sticks)
+        val (tx, ty, tz) = if (random.nextBoolean()) Triple(5.4, 13.1, 6.2) else Triple(10.4, 12.1, 9.4)
+        val x = pos.x + tx / 16.0
+        val z = pos.z + tz / 16.0
+        level.addParticle(ParticleTypes.SMOKE, x, pos.y + ty / 16.0, z, 0.0, 0.02, 0.0)
+        if (random.nextInt(8) == 0) level.addParticle(ParticleTypes.ENCHANT, pos.x + 0.5, pos.y + 0.6, pos.z + 0.5, 0.0, 0.25, 0.0)
     }
 }
 
 /** A Poké Ball cushion: residents curl up on it. */
-class BallCushionBlock(properties: Properties) : DecorationBlock(properties, "ball_cushion", box(1.0, 0.0, 1.0, 15.0, 5.0, 15.0)) {
+class BallCushionBlock(properties: Properties) : DecorationBlock(properties, "ball_cushion", box(1.5, 0.0, 1.5, 14.5, 5.6, 14.5)) {
     override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { BallCushionBlock(it) }
 }

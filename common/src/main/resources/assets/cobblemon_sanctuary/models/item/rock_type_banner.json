@@ -1,6 +1,6 @@
 {
  "parent": "minecraft:item/generated",
  "textures": {
-  "layer0": "cobblemon_sanctuary:block/banner_rock"
+  "layer0": "cobblemon_sanctuary:block/rock_type_banner_item"
  }
 }

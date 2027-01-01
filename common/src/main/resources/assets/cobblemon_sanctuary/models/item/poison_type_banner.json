@@ -1,6 +1,6 @@
 {
  "parent": "minecraft:item/generated",
  "textures": {
-  "layer0": "cobblemon_sanctuary:block/banner_poison"
+  "layer0": "cobblemon_sanctuary:block/poison_type_banner_item"
  }
 }

@@ -44,10 +44,10 @@ object Decor {
     }
     private fun props(color: MapColor, sound: SoundType, strength: Float = 1.2f) = Properties.of().mapColor(color).strength(strength).sound(sound)
 
-    val POKE_LAMP = block("poke_lamp") { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.LANTERN, 1.0f).lightLevel { 15 }.noOcclusion(), box(3.0, 0.0, 3.0, 13.0, 13.0, 13.0)) }
+    val POKE_LAMP = block("poke_lamp") { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.LANTERN, 1.0f).lightLevel { 15 }.noOcclusion(), box(2.5, 0.0, 2.5, 13.5, 13.0, 13.5)) }
     val BERRY_CRATES = BERRIES.associateWith { b -> block("${b}_berry_crate") { Block(props(MapColor.WOOD, SoundType.WOOD, 1.5f)) } }
-    val APRICORN_BASKET = block("apricorn_basket") { FacingDecorBlock(props(MapColor.WOOD, SoundType.BAMBOO_WOOD, 0.8f).noOcclusion(), box(1.5, 0.0, 1.5, 14.5, 8.0, 14.5)) }
-    val POKE_PLANTER = block("poke_planter", cutout = true) { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.DECORATED_POT, 0.6f).noOcclusion(), box(3.0, 0.0, 3.0, 13.0, 8.0, 13.0)) }
+    val APRICORN_BASKET = block("apricorn_basket") { FacingDecorBlock(props(MapColor.WOOD, SoundType.BAMBOO_WOOD, 0.8f).noOcclusion(), box(2.0, 0.0, 2.0, 14.0, 9.0, 14.0)) }
+    val POKE_PLANTER = block("poke_planter", cutout = true) { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.DECORATED_POT, 0.6f).noOcclusion(), box(3.0, 0.0, 3.0, 13.0, 8.5, 13.0)) }
     val PAW_PAVING = block("paw_paving") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
     val PAW_PAVING_SAND = block("paw_paving_sand") { Block(props(MapColor.SAND, SoundType.STONE, 1.0f)) }
     val INCENSE_BURNER = block("incense_burner") { IncenseBurnerBlock(props(MapColor.COLOR_ORANGE, SoundType.COPPER, 1.0f).lightLevel { 6 }.noOcclusion()) }
@@ -60,13 +60,13 @@ object Decor {
     val HEALING_COUNTER = block("healing_counter") { FacingDecorBlock(props(MapColor.SNOW, SoundType.METAL, 1.5f).lightLevel { 7 }.noOcclusion(), box(0.0, 0.0, 2.0, 16.0, 14.0, 14.0)) }
     val CRYSTALS = STONES.associateWith { s ->
         block("${s}_stone_crystal", cutout = true) {
-            AmethystClusterBlock(7.0f, 3.0f, props(MapColor.COLOR_LIGHT_GREEN, SoundType.AMETHYST_CLUSTER, 1.5f).noOcclusion().lightLevel { 6 }.pushReaction(PushReaction.DESTROY))
+            AmethystClusterBlock(12.0f, 3.0f, props(MapColor.COLOR_LIGHT_GREEN, SoundType.AMETHYST_CLUSTER, 1.5f).noOcclusion().lightLevel { 6 }.pushReaction(PushReaction.DESTROY))
         }
     }
-    val STATUES = TYPES.associateWith { t -> block("${t}_type_statue") { FacingDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.5f).noOcclusion(), box(2.0, 0.0, 2.0, 14.0, 15.0, 14.0)) } }
+    val STATUES = TYPES.associateWith { t -> block("${t}_type_statue") { FacingDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.5f).noOcclusion(), box(1.5, 0.0, 1.5, 14.5, 16.0, 14.5)) } }
     val BANNERS = TYPES.associateWith { t -> block("${t}_type_banner", cutout = true) { TypeBannerBlock(props(MapColor.WOOL, SoundType.WOOL, 0.5f).noOcclusion().noCollission()) } }
     val BALL_CUSHION = block("ball_cushion") { BallCushionBlock(props(MapColor.COLOR_RED, SoundType.WOOL, 0.4f).noOcclusion()) }
-    val TRAIL_MARKER = block("trail_marker") { ValleyDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.0f).noOcclusion(), box(5.0, 0.0, 5.0, 11.0, 12.5, 11.0)) }
+    val TRAIL_MARKER = block("trail_marker") { ValleyDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.0f).noOcclusion(), box(4.0, 0.0, 4.0, 12.0, 12.8, 12.0)) }
 
     /** (touched by ModContent, so all of the above is in its lists before the loader registers them) */
     fun init() {}
