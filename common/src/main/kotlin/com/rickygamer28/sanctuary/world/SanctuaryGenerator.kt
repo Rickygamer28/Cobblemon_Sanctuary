@@ -821,7 +821,10 @@ object SanctuaryGenerator {
                     val side = level.getBlockState(BlockPos(nx, g, nz))
                     // (or a giant mushroom's stem or cap: a look's old mushrooms come down after the land's rebuilt)
                     if (side.block is net.minecraft.world.level.block.HugeMushroomBlock) return "a giant mushroom beside"
-                    if (!BiomeDresser.isNatural(side) && !side.`is`(net.minecraft.tags.BlockTags.LOGS) && !side.`is`(net.minecraft.tags.BlockTags.LEAVES)) return "something built beside"
+                    // (and a tree's trunk or roots: the hole's floor is then worked out again once the tree's gone or
+                    // grown over; filled up to a trunk, it'd be left a pillar when an old look's trees come down)
+                    if (side.`is`(net.minecraft.tags.BlockTags.LOGS) || side.`is`(net.minecraft.world.level.block.Blocks.MANGROVE_ROOTS)) return "a tree beside"
+                    if (!BiomeDresser.isNatural(side) && !side.`is`(net.minecraft.tags.BlockTags.LEAVES)) return "something built beside"
                 }
                 // a way out: lower ground beside it, or a step of one up
                 if (g < top - 1 || g <= hc + 1 && (g > top + 1)) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
