@@ -816,6 +816,11 @@ object SanctuaryGenerator {
                 // to it, this would be left a pillar once it's lowered)
                 if (g > top + 1 && g > BiomeDresser.targetHeight(s, nx, nz, ring) + 1 &&
                     ColumnOrder.indexOf(nx - s.center.x, nz - s.center.z).let { it >= 0 && !s.dressed.get(it) }) return "high side still to be built"
+                // (nor something built standing tall beside it, not the land: what's left of a building that moved, say)
+                if (g > BiomeDresser.targetHeight(s, nx, nz, ring) + 3) {
+                    val side = level.getBlockState(BlockPos(nx, g, nz))
+                    if (!BiomeDresser.isNatural(side) && !side.`is`(net.minecraft.tags.BlockTags.LOGS) && !side.`is`(net.minecraft.tags.BlockTags.LEAVES)) return "something built beside"
+                }
                 // a way out: lower ground beside it, or a step of one up
                 if (g < top - 1 || g <= hc + 1 && (g > top + 1)) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
                 if (g <= top + 1) {
