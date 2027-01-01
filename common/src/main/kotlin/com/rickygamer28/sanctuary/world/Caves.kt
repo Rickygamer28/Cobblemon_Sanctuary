@@ -230,20 +230,10 @@ object Caves {
     private fun wobble(s: Sanctuary, x: Int, z: Int) = (Noise.value(s.seed + 6161, x / 6.0, z / 6.0) - 0.5) * 2.0
 
     /** The cave at column (x, z), or null where there's solid rock (or no cave). */
-    /** The last column asked about (the same one is asked about many times over while it's built and checked). */
-    private class Memo(val net: Network, val live: Int, val x: Int, val z: Int, val spot: Spot?)
-    @Volatile private var memo: Memo? = null
-
     fun at(s: Sanctuary, x: Int, z: Int): Spot? {
         if (!live(s)) return null
         val net = network(s) ?: return null
         if (x < net.minX || x > net.maxX || z < net.minZ || z > net.maxZ) return null
-        val lv = s.unlocked.hashCode()
-        memo?.let { if (it.net === net && it.x == x && it.z == z && it.live == lv) return it.spot }
-        return spotAt(s, net, x, z).also { memo = Memo(net, lv, x, z, it) }
-    }
-
-    private fun spotAt(s: Sanctuary, net: Network, x: Int, z: Int): Spot? {
         val xd = x.toDouble()
         val zd = z.toDouble()
         val w = wobble(s, x, z)

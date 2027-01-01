@@ -1310,12 +1310,7 @@ object SanctuaryGenerator {
         // the region map is laid out once the residents are counted: wait for it
         if (!s.planned) return
         // the valley's plan (every column's height) for the land as it is now: worked out first, a slice a tick
-        if (!HeightPlan.ensure(s, buildMillis(level))) {
-            // (meanwhile the chunks the first pass starts in are loaded, so it doesn't wait for them: on a big valley
-            // the plan takes a few seconds, and the clearing used to stop for chunk after chunk once it began)
-            if (s.generationDirty || cursors.containsKey(s.id)) prefetch(level, s, cursors[s.id] ?: 0, total(s), level.gameTime, 16000)
-            return
-        }
+        if (!HeightPlan.ensure(s, buildMillis(level))) return
         val now = level.gameTime
         pocketsMoved(s)
         // while it's being built: bridges go up where the land around a crossing is finished

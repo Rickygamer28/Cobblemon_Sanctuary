@@ -1745,20 +1745,7 @@ object BiomeDresser {
     /** The cave mouths routes go round (middle x, z and how far they reach). */
     fun mouths(s: Sanctuary): List<DoubleArray> = detours(s)?.mouths.orEmpty()
 
-    /** The last column asked about (asked about many times over while it's built and checked). */
-    private class RouteMemo(val s: Sanctuary, val key: Long, val x: Int, val z: Int, val all: Boolean, val hit: RouteHit?)
-    @Volatile private var routeMemo: RouteMemo? = null
-
     fun routeAt(s: Sanctuary, x: Int, z: Int, all: Boolean = false): RouteHit? {
-        // (what the routes are: the habitats, which are awake, how they bend)
-        var key = s.layoutSalt * 1_000_003L + s.routeStyle * 7_919L + s.unlocked.hashCode() * 31L + s.center.hashCode() +
-            s.seed * 13L + s.size.hubRadius * 101L + s.size.radius * 7L + s.caveStyle * 37L
-        for ((zone, hb) in s.habitats) key = key * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() + (hb.along * 3).toLong()
-        routeMemo?.let { if (it.s === s && it.x == x && it.z == z && it.all == all && it.key == key) return it.hit }
-        return routeAtRaw(s, x, z, all).also { routeMemo = RouteMemo(s, key, x, z, all, it) }
-    }
-
-    private fun routeAtRaw(s: Sanctuary, x: Int, z: Int, all: Boolean): RouteHit? {
         var best: RouteHit? = null
         for ((zone, hb) in s.habitats) {
             if (!all && zone !in s.unlocked) continue
