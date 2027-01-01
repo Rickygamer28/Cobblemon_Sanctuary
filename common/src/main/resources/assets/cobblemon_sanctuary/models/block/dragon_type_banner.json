@@ -1,0 +1,101 @@
+{
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "c": "cobblemon_sanctuary:block/banner_dragon",
+  "r": "cobblemon_sanctuary:block/banner_rod",
+  "particle": "cobblemon_sanctuary:block/banner_dragon"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    14,
+    14
+   ],
+   "to": [
+    16,
+    15.5,
+    15.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#r"
+    },
+    "south": {
+     "texture": "#r"
+    },
+    "east": {
+     "texture": "#r"
+    },
+    "west": {
+     "texture": "#r"
+    },
+    "up": {
+     "texture": "#r"
+    },
+    "down": {
+     "texture": "#r"
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    0,
+    15
+   ],
+   "to": [
+    15,
+    14,
+    15.6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#c",
+     "uv": [
+      1,
+      1,
+      15,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#c",
+     "uv": [
+      1,
+      1,
+      15,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#c",
+     "uv": [
+      0,
+      1,
+      1,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#c",
+     "uv": [
+      0,
+      1,
+      1,
+      16
+     ]
+    },
+    "up": {
+     "texture": "#c",
+     "uv": [
+      1,
+      1,
+      15,
+      2
+     ]
+    }
+   }
+  }
+ ]
+}

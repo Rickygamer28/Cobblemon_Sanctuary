@@ -1,0 +1,27 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  "SSS",
+  "WDW",
+  "WAW"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stick"
+  },
+  "W": {
+   "item": "minecraft:white_wool"
+  },
+  "D": {
+   "item": "minecraft:brown_dye"
+  },
+  "A": {
+   "item": "minecraft:sand"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:ground_type_banner",
+  "count": 2
+ }
+}

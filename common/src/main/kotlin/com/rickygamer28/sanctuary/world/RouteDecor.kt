@@ -65,6 +65,8 @@ object RouteDecor {
                     add("$zone#$i" to (if (i == 1 || last) "sign" else if (Math.floorMod(i + zone.hashCode(), 2) == 0) "bench" else "flowers"))
                     if (lv >= Requests.BLOOM_LEVEL) add("$zone#$i#B" to "bloom")
                     if (lv >= Requests.LANTERNS_LEVEL && !last && i != 1) add("$zone#$i#L" to "lamp")
+                    // trail markers at every other spot, from the Heart's first decorations
+                    if (!last && i % 2 == 0) add("$zone#$i#M" to "marker")
                 }
                 for ((key, kind) in tasks) {
                     if (key in s.decorDone) continue
@@ -72,6 +74,7 @@ object RouteDecor {
                         when (kind) {
                             "bloom" -> bloom(level, s, p)
                             "lamp" -> lamp(level, s, p, -side)
+                            "marker" -> marker(level, s, p, side)
                             else -> put(level, s, zone, p, kind, side, last)
                         }
                     }.getOrDefault(false)
@@ -166,8 +169,7 @@ object RouteDecor {
                 val a = spot(level, s, bx, bz) ?: return
                 if (!level.getBlockState(a.above(2)).isAir) return
                 level.setBlock(a, b(Blocks.SPRUCE_FENCE), FLAGS)
-                val pot = POTS[Math.floorMod(bx * 31 + bz * 17, POTS.size)]
-                level.setBlock(a.above(), b(pot), FLAGS)
+                level.setBlock(a.above(), planter(), FLAGS)
                 s.decor[a.asLong()] = "flowers"
                 placedNow = true
             }
@@ -223,8 +225,23 @@ object RouteDecor {
         if (!level.getBlockState(a.above(2)).isAir) return false
         level.setBlock(a, b(Blocks.SPRUCE_FENCE), FLAGS)
         level.setBlock(a.above(), b(Blocks.SPRUCE_FENCE), FLAGS)
-        level.setBlock(a.above(2), b(Blocks.LANTERN), FLAGS)
+        level.setBlock(a.above(2), lampHead(), FLAGS)
+        runCatching { Shapes.settle(level, listOf(a, a.above())) }
         s.decor[a.asLong()] = "lamp"
+        return true
+    }
+
+    /** The valley's own lamp (a Poké Ball lamp), and its planter, or the plain ones if they aren't there. */
+    private fun lampHead(): BlockState = runCatching { com.rickygamer28.sanctuary.registry.Decor.st(com.rickygamer28.sanctuary.registry.Decor.POKE_LAMP) }.getOrElse { b(Blocks.LANTERN) }
+    private fun planter(): BlockState = runCatching { com.rickygamer28.sanctuary.registry.Decor.st(com.rickygamer28.sanctuary.registry.Decor.POKE_PLANTER) }.getOrElse { b(Blocks.POTTED_POPPY) }
+
+    /** Trail markers: a little stone post with a green cap, a couple of blocks on from a spot, on its side of the path. */
+    private fun marker(level: ServerLevel, s: Sanctuary, p: BiomeDresser.RoutePoint, side: Int): Boolean {
+        val x = floor(p.x + p.dx * 2.5 + p.dz * side * 2.8).toInt()
+        val z = floor(p.z + p.dz * 2.5 - p.dx * side * 2.8).toInt()
+        val a = spot(level, s, x, z) ?: return false
+        level.setBlock(a, runCatching { com.rickygamer28.sanctuary.registry.Decor.st(com.rickygamer28.sanctuary.registry.Decor.TRAIL_MARKER) }.getOrElse { return false }, FLAGS)
+        s.decor[a.asLong()] = "marker"
         return true
     }
 
@@ -259,8 +276,13 @@ object RouteDecor {
             val st = level.getBlockState(p)
             val ok = when (kind) {
                 "bench" -> st.`is`(Blocks.SPRUCE_STAIRS) || com.rickygamer28.sanctuary.compat.Furniture.isFurniture(st)
-                "flowers", "lamp" -> st.`is`(Blocks.SPRUCE_FENCE); else -> st.`is`(Blocks.OAK_SIGN)
+                "flowers", "lamp" -> st.`is`(Blocks.SPRUCE_FENCE)
+                "marker" -> com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(st)
+                else -> st.`is`(Blocks.OAK_SIGN)
             }
+            // (older lamps and flower posts: a Poké Ball lamp and planter on them now)
+            if (ok && kind == "lamp" && level.getBlockState(p.above(2)).`is`(Blocks.LANTERN)) level.setBlock(p.above(2), lampHead(), FLAGS)
+            if (ok && kind == "flowers" && level.getBlockState(p.above()).block is net.minecraft.world.level.block.FlowerPotBlock) level.setBlock(p.above(), planter(), FLAGS)
             // (still there, but the ground rose round it since: a sign down in the path, a bench half buried)
             val buried = ok && sunk(level, p)
             if (buried) {
@@ -287,7 +309,7 @@ object RouteDecor {
             if (packed == Landmarks.NONE || zone in s.litLandmarks || TownBuildings.isBuilding(zone)) continue
             val c = BlockPos.of(packed)
             if (!level.hasChunk((c.x - 8) shr 4, (c.z - 8) shr 4) || !level.hasChunk((c.x + 8) shr 4, (c.z + 8) shr 4)) continue
-            val lantern = if (zone == "ghost" || zone == "dark" || zone == "shadow" || zone == "eldritch") Blocks.SOUL_LANTERN else Blocks.LANTERN
+            val soul = zone == "ghost" || zone == "dark" || zone == "shadow" || zone == "eldritch"
             for ((dx, dz) in listOf(6 to 0, -6 to 0, 0 to 6, 0 to -6)) {
                 val x = c.x + dx
                 val z = c.z + dz
@@ -297,7 +319,7 @@ object RouteDecor {
                 if (!(1..3).all { level.getBlockState(pos.above(it - 1)).isAir }) continue
                 level.setBlock(pos, b(Blocks.SPRUCE_FENCE), FLAGS)
                 level.setBlock(pos.above(), b(Blocks.SPRUCE_FENCE), FLAGS)
-                level.setBlock(pos.above(2), b(lantern), FLAGS)
+                level.setBlock(pos.above(2), if (soul) b(Blocks.SOUL_LANTERN) else lampHead(), FLAGS)
             }
             s.litLandmarks += zone
             Sanctuaries.data(level).setDirty()

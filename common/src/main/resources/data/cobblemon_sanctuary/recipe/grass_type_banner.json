@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  "SSS",
+  "WDW",
+  "WWW"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stick"
+  },
+  "W": {
+   "item": "minecraft:white_wool"
+  },
+  "D": {
+   "item": "minecraft:lime_dye"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:grass_type_banner",
+  "count": 2
+ }
+}

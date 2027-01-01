@@ -1,0 +1,236 @@
+{
+ "textures": {
+  "red": "cobblemon_sanctuary:block/poke_lamp_red",
+  "white": "cobblemon_sanctuary:block/poke_lamp_white",
+  "band": "cobblemon_sanctuary:block/poke_lamp_band",
+  "button": "cobblemon_sanctuary:block/poke_lamp_button",
+  "neck": "cobblemon_sanctuary:block/poke_lamp_neck",
+  "particle": "cobblemon_sanctuary:block/poke_lamp_red"
+ },
+ "elements": [
+  {
+   "from": [
+    6,
+    0,
+    6
+   ],
+   "to": [
+    10,
+    3,
+    10
+   ],
+   "faces": {
+    "north": {
+     "texture": "#neck"
+    },
+    "south": {
+     "texture": "#neck"
+    },
+    "east": {
+     "texture": "#neck"
+    },
+    "west": {
+     "texture": "#neck"
+    },
+    "up": {
+     "texture": "#neck"
+    },
+    "down": {
+     "texture": "#neck"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    3,
+    4
+   ],
+   "to": [
+    12,
+    7,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#white"
+    },
+    "south": {
+     "texture": "#white"
+    },
+    "east": {
+     "texture": "#white"
+    },
+    "west": {
+     "texture": "#white"
+    },
+    "up": {
+     "texture": "#white"
+    },
+    "down": {
+     "texture": "#white"
+    }
+   }
+  },
+  {
+   "from": [
+    3.8,
+    7,
+    3.8
+   ],
+   "to": [
+    12.2,
+    8,
+    12.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#band"
+    },
+    "south": {
+     "texture": "#band"
+    },
+    "east": {
+     "texture": "#band"
+    },
+    "west": {
+     "texture": "#band"
+    },
+    "up": {
+     "texture": "#band"
+    },
+    "down": {
+     "texture": "#band"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    8,
+    4
+   ],
+   "to": [
+    12,
+    12,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#red"
+    },
+    "south": {
+     "texture": "#red"
+    },
+    "east": {
+     "texture": "#red"
+    },
+    "west": {
+     "texture": "#red"
+    },
+    "up": {
+     "texture": "#red"
+    },
+    "down": {
+     "texture": "#red"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    12,
+    5
+   ],
+   "to": [
+    11,
+    13,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#red"
+    },
+    "south": {
+     "texture": "#red"
+    },
+    "east": {
+     "texture": "#red"
+    },
+    "west": {
+     "texture": "#red"
+    },
+    "up": {
+     "texture": "#red"
+    },
+    "down": {
+     "texture": "#red"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    6.5,
+    3.5
+   ],
+   "to": [
+    9,
+    8.5,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#button"
+    },
+    "south": {
+     "texture": "#button"
+    },
+    "east": {
+     "texture": "#button"
+    },
+    "west": {
+     "texture": "#button"
+    },
+    "up": {
+     "texture": "#button"
+    },
+    "down": {
+     "texture": "#button"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    6.5,
+    12
+   ],
+   "to": [
+    9,
+    8.5,
+    12.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#button"
+    },
+    "south": {
+     "texture": "#button"
+    },
+    "east": {
+     "texture": "#button"
+    },
+    "west": {
+     "texture": "#button"
+    },
+    "up": {
+     "texture": "#button"
+    },
+    "down": {
+     "texture": "#button"
+    }
+   }
+  }
+ ]
+}

@@ -102,7 +102,7 @@ internal object HabitatHouses {
         Blocks.ACACIA_SLAB, Blocks.ACACIA_STAIRS, Blocks.ACACIA_TRAPDOOR, Blocks.ACACIA_WALL_SIGN, Blocks.ALLIUM, Blocks.AMETHYST_BLOCK,
         Blocks.AMETHYST_CLUSTER, Blocks.ANDESITE, Blocks.ANVIL, Blocks.AZURE_BLUET, Blocks.BARREL, Blocks.BASALT, Blocks.BELL,
         Blocks.BIRCH_DOOR, Blocks.BIRCH_FENCE, Blocks.BIRCH_FENCE_GATE, Blocks.BIRCH_LEAVES, Blocks.BIRCH_LOG, Blocks.BIRCH_PLANKS,
-        Blocks.BIRCH_SLAB, Blocks.BIRCH_STAIRS, Blocks.BIRCH_TRAPDOOR, Blocks.BIRCH_WALL_SIGN, Blocks.BLACKSTONE, Blocks.BLACK_CANDLE,
+        Blocks.BIRCH_SLAB, Blocks.BIRCH_STAIRS, Blocks.BIRCH_TRAPDOOR, Blocks.BIRCH_WALL_SIGN, Blocks.BLACKSTONE,
         Blocks.BLACK_STAINED_GLASS_PANE, Blocks.BLAST_FURNACE, Blocks.BLUE_ICE, Blocks.BONE_BLOCK, Blocks.BOOKSHELF, Blocks.BRAIN_CORAL,
         Blocks.BREWING_STAND, Blocks.BRICKS, Blocks.BROWN_CARPET, Blocks.BROWN_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK, Blocks.CALCITE,
         Blocks.CAMPFIRE, Blocks.CARTOGRAPHY_TABLE, Blocks.CAULDRON, Blocks.CHAIN, Blocks.CHERRY_DOOR, Blocks.CHERRY_FENCE,
@@ -119,11 +119,11 @@ internal object HabitatHouses {
         Blocks.DEEPSLATE_TILES, Blocks.DIORITE_WALL, Blocks.DIRT_PATH, Blocks.DRAGON_WALL_HEAD, Blocks.END_ROD, Blocks.END_STONE_BRICKS,
         Blocks.END_STONE_BRICK_SLAB, Blocks.END_STONE_BRICK_STAIRS, Blocks.END_STONE_BRICK_WALL, Blocks.FERN, Blocks.FIRE_CORAL,
         Blocks.FLOWERING_AZALEA_LEAVES, Blocks.FURNACE, Blocks.GLASS, Blocks.GLASS_PANE, Blocks.GRAVEL, Blocks.GRAY_STAINED_GLASS_PANE,
-        Blocks.GREEN_CARPET, Blocks.GRINDSTONE, Blocks.HAY_BLOCK, Blocks.HORN_CORAL, Blocks.IRON_BARS, Blocks.IRON_BLOCK, Blocks.IRON_DOOR,
-        Blocks.IRON_ORE, Blocks.IRON_TRAPDOOR, Blocks.JACK_O_LANTERN, Blocks.JUNGLE_DOOR, Blocks.JUNGLE_FENCE, Blocks.JUNGLE_FENCE_GATE,
-        Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.JUNGLE_PLANKS, Blocks.JUNGLE_SLAB, Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_TRAPDOOR,
-        Blocks.JUNGLE_WALL_SIGN, Blocks.LADDER, Blocks.LANTERN, Blocks.LARGE_AMETHYST_BUD, Blocks.LAVA_CAULDRON, Blocks.LIGHTNING_ROD,
-        Blocks.LIGHT_BLUE_CARPET, Blocks.LILY_PAD, Blocks.MAGMA_BLOCK, Blocks.MANGROVE_DOOR, Blocks.MANGROVE_FENCE,
+        Blocks.GREEN_CARPET, Blocks.GRINDSTONE, Blocks.HAY_BLOCK, Blocks.HONEYCOMB_BLOCK, Blocks.HORN_CORAL, Blocks.IRON_BARS,
+        Blocks.IRON_BLOCK, Blocks.IRON_DOOR, Blocks.IRON_ORE, Blocks.IRON_TRAPDOOR, Blocks.JACK_O_LANTERN, Blocks.JUNGLE_DOOR,
+        Blocks.JUNGLE_FENCE, Blocks.JUNGLE_FENCE_GATE, Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.JUNGLE_PLANKS, Blocks.JUNGLE_SLAB,
+        Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_TRAPDOOR, Blocks.JUNGLE_WALL_SIGN, Blocks.LADDER, Blocks.LANTERN, Blocks.LAVA_CAULDRON,
+        Blocks.LIGHTNING_ROD, Blocks.LIGHT_BLUE_CARPET, Blocks.LILY_PAD, Blocks.MAGMA_BLOCK, Blocks.MANGROVE_DOOR, Blocks.MANGROVE_FENCE,
         Blocks.MANGROVE_FENCE_GATE, Blocks.MANGROVE_LEAVES, Blocks.MANGROVE_LOG, Blocks.MANGROVE_PLANKS, Blocks.MANGROVE_SLAB,
         Blocks.MANGROVE_STAIRS, Blocks.MANGROVE_TRAPDOOR, Blocks.MANGROVE_WALL_SIGN, Blocks.MOSSY_COBBLESTONE, Blocks.MOSSY_STONE_BRICKS,
         Blocks.MOSS_BLOCK, Blocks.MOSS_CARPET, Blocks.MUD, Blocks.MUD_BRICKS, Blocks.MUD_BRICK_WALL, Blocks.MUSHROOM_STEM, Blocks.MYCELIUM,
@@ -133,24 +133,24 @@ internal object HabitatHouses {
         Blocks.PODZOL, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_BASALT, Blocks.POLISHED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS,
         Blocks.POLISHED_BLACKSTONE_BRICK_SLAB, Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Blocks.POLISHED_BLACKSTONE_BRICK_WALL,
         Blocks.POLISHED_BLACKSTONE_SLAB, Blocks.POLISHED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE_SLAB, Blocks.POLISHED_DEEPSLATE_WALL,
-        Blocks.POLISHED_DIORITE, Blocks.POLISHED_GRANITE, Blocks.POPPY, Blocks.POTTED_CACTUS, Blocks.POTTED_FLOWERING_AZALEA,
-        Blocks.POTTED_RED_MUSHROOM, Blocks.POTTED_RED_TULIP, Blocks.PRISMARINE_BRICKS, Blocks.PUMPKIN, Blocks.PURPLE_CANDLE,
-        Blocks.PURPLE_STAINED_GLASS_PANE, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR,
-        Blocks.RAIL, Blocks.RED_CARPET, Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.RED_NETHER_BRICKS,
-        Blocks.RED_NETHER_BRICK_SLAB, Blocks.RED_SAND, Blocks.RED_SANDSTONE, Blocks.RED_SANDSTONE_STAIRS, Blocks.RED_SANDSTONE_WALL,
-        Blocks.RED_TERRACOTTA, Blocks.RED_WOOL, Blocks.SAND, Blocks.SANDSTONE, Blocks.SANDSTONE_STAIRS, Blocks.SANDSTONE_WALL,
-        Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SHORT_GRASS, Blocks.SMITHING_TABLE, Blocks.SMOOTH_BASALT, Blocks.SMOOTH_QUARTZ,
-        Blocks.SMOOTH_RED_SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.SNOW_BLOCK,
-        Blocks.SOUL_CAMPFIRE, Blocks.SOUL_LANTERN, Blocks.SPRUCE_DOOR, Blocks.SPRUCE_FENCE, Blocks.SPRUCE_FENCE_GATE, Blocks.SPRUCE_LEAVES,
-        Blocks.SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_TRAPDOOR, Blocks.SPRUCE_WALL_SIGN,
-        Blocks.STONE, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_WALL,
-        Blocks.STRIPPED_ACACIA_LOG, Blocks.STRIPPED_BIRCH_LOG, Blocks.STRIPPED_CHERRY_LOG, Blocks.STRIPPED_DARK_OAK_LOG,
-        Blocks.STRIPPED_JUNGLE_LOG, Blocks.STRIPPED_MANGROVE_LOG, Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_SPRUCE_LOG,
-        Blocks.SUSPICIOUS_GRAVEL, Blocks.SUSPICIOUS_SAND, Blocks.TUBE_CORAL, Blocks.TUFF, Blocks.VERDANT_FROGLIGHT, Blocks.WATER,
-        Blocks.WATER_CAULDRON, Blocks.WAXED_CHISELED_COPPER, Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_COPPER_BULB, Blocks.WAXED_COPPER_DOOR,
-        Blocks.WAXED_CUT_COPPER, Blocks.WAXED_CUT_COPPER_SLAB, Blocks.WAXED_CUT_COPPER_STAIRS, Blocks.WAXED_EXPOSED_CUT_COPPER,
-        Blocks.WAXED_WEATHERED_COPPER, Blocks.WAXED_WEATHERED_CUT_COPPER, Blocks.WHITE_CANDLE, Blocks.WHITE_CARPET, Blocks.WHITE_CONCRETE,
-        Blocks.WHITE_TERRACOTTA, Blocks.WHITE_WOOL, Blocks.YELLOW_CARPET,
+        Blocks.POLISHED_DIORITE, Blocks.POLISHED_GRANITE, Blocks.POPPY, Blocks.POTTED_CACTUS, Blocks.POTTED_RED_MUSHROOM,
+        Blocks.POTTED_RED_TULIP, Blocks.PRISMARINE_BRICKS, Blocks.PUMPKIN, Blocks.PURPLE_CANDLE, Blocks.PURPLE_STAINED_GLASS_PANE,
+        Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.RAIL, Blocks.RED_CARPET,
+        Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.RED_NETHER_BRICKS, Blocks.RED_NETHER_BRICK_SLAB, Blocks.RED_SAND,
+        Blocks.RED_SANDSTONE, Blocks.RED_SANDSTONE_STAIRS, Blocks.RED_SANDSTONE_WALL, Blocks.RED_TERRACOTTA, Blocks.RED_WOOL, Blocks.SAND,
+        Blocks.SANDSTONE, Blocks.SANDSTONE_STAIRS, Blocks.SANDSTONE_WALL, Blocks.SEA_LANTERN, Blocks.SEA_PICKLE, Blocks.SHORT_GRASS,
+        Blocks.SMITHING_TABLE, Blocks.SMOOTH_BASALT, Blocks.SMOOTH_QUARTZ, Blocks.SMOOTH_RED_SANDSTONE, Blocks.SMOOTH_SANDSTONE,
+        Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.SNOW_BLOCK, Blocks.SOUL_CAMPFIRE, Blocks.SOUL_LANTERN, Blocks.SPRUCE_DOOR,
+        Blocks.SPRUCE_FENCE, Blocks.SPRUCE_FENCE_GATE, Blocks.SPRUCE_LEAVES, Blocks.SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB,
+        Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_TRAPDOOR, Blocks.SPRUCE_WALL_SIGN, Blocks.STONE, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB,
+        Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_WALL, Blocks.STRIPPED_ACACIA_LOG, Blocks.STRIPPED_BIRCH_LOG,
+        Blocks.STRIPPED_CHERRY_LOG, Blocks.STRIPPED_DARK_OAK_LOG, Blocks.STRIPPED_JUNGLE_LOG, Blocks.STRIPPED_MANGROVE_LOG,
+        Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_SPRUCE_LOG, Blocks.SUSPICIOUS_GRAVEL, Blocks.SUSPICIOUS_SAND, Blocks.TUBE_CORAL,
+        Blocks.TUFF, Blocks.VERDANT_FROGLIGHT, Blocks.WATER, Blocks.WATER_CAULDRON, Blocks.WAXED_CHISELED_COPPER,
+        Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_COPPER_BULB, Blocks.WAXED_COPPER_DOOR, Blocks.WAXED_CUT_COPPER,
+        Blocks.WAXED_CUT_COPPER_SLAB, Blocks.WAXED_CUT_COPPER_STAIRS, Blocks.WAXED_EXPOSED_CUT_COPPER, Blocks.WAXED_WEATHERED_COPPER,
+        Blocks.WAXED_WEATHERED_CUT_COPPER, Blocks.WHITE_CANDLE, Blocks.WHITE_CARPET, Blocks.WHITE_CONCRETE, Blocks.WHITE_TERRACOTTA,
+        Blocks.WHITE_WOOL, Blocks.YELLOW_CARPET,
     )
 
     /** In use in this valley (its owner can turn them off)? */
@@ -336,6 +336,26 @@ internal object HabitatHouses {
         return true
     }
 
+    // ------------------------------------------------------------------ the valley's own decorations
+
+    private fun dec(r: com.rickygamer28.sanctuary.Reg<out Block>, plain: BlockState): BlockState = runCatching { r.get().defaultBlockState() }.getOrElse { plain }
+    private fun decF(r: com.rickygamer28.sanctuary.Reg<out Block>, d: Direction, plain: BlockState): BlockState =
+        runCatching { r.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, d) }.getOrElse { plain }
+    private val DC = com.rickygamer28.sanctuary.registry.Decor
+    private fun crate(berry: String) = dec(DC.BERRY_CRATES.getValue(berry), facing6(Blocks.BARREL, Direction.UP))
+    private fun basket(d: Direction) = decF(DC.APRICORN_BASKET, d, facing6(Blocks.BARREL, Direction.UP))
+    private fun planter() = dec(DC.POKE_PLANTER, bs(Blocks.POTTED_RED_TULIP))
+    private fun incense() = dec(DC.INCENSE_BURNER, candle(Blocks.WHITE_CANDLE, 3))
+    private fun cushion(d: Direction) = decF(DC.BALL_CUSHION, d, bs(Blocks.RED_CARPET))
+    private fun pokeLamp() = dec(DC.POKE_LAMP, lantern())
+    private fun statue(type: String, d: Direction, plain: BlockState) = DC.statue(type)?.let { decF(it, d, plain) } ?: plain
+    private fun banner(type: String, d: Direction): BlockState? = DC.banner(type)?.let { r -> runCatching { r.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, d) }.getOrNull() }
+    /** An evolution stone's crystal growing out of a block, pointing [d] (an amethyst cluster if it isn't there). */
+    private fun crystal(stone: String, d: Direction): BlockState =
+        runCatching { DC.CRYSTALS.getValue(stone).get().defaultBlockState().setValue(BlockStateProperties.FACING, d) }.getOrElse { facing6(Blocks.AMETHYST_CLUSTER, d) }
+    /** The habitat's type statue for its zone (the fairy glade's is the fairy type, and so on). */
+    private fun zoneType(zone: String) = if (zone in DC.TYPES) zone else "rock"
+
     /** CobbleFurnies furniture when it's in use ([name], facing [facing]), else [plain]. */
     private fun furni(name: String, facing: Direction?, plain: BlockState): BlockState =
         com.rickygamer28.sanctuary.compat.Furniture.state(name, facing)?.takeIf { !com.rickygamer28.sanctuary.compat.Furniture.tall(it) } ?: plain
@@ -501,7 +521,7 @@ internal object HabitatHouses {
         house(l, 2, 6, -2, 2, y, 3, t, { _, _, _ -> bs(t.planks) }, log(t.log), bs(t.planks), null,
             t.stairs, bs(t.planks), Blocks.GLASS_PANE, 2, 0, alongA = true)
         // a barrel and a stool inside, a fishing rod rack (a fence with a tripwire hook) by the door
-        l.put(5, -1, y + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        l.put(5, -1, y + 1, crate("oran"), opt = true)
         l.put(5, 1, y + 1, furni("${furniWood(t)}_chair", l.left, stairs(t.stairs, l.right)), opt = true)
         l.put(1, 1, y + 1, bs(t.fence), opt = true)
         l.put(1, -1, y + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
@@ -677,8 +697,9 @@ internal object HabitatHouses {
         // inside: a table, a chair, a barrel, a crafting table
         l.put(2, -2, y + 1, furni("${furniWood(t)}_table", null, bs(Blocks.CRAFTING_TABLE)), opt = true)
         l.put(1, -2, y + 1, furni("${furniWood(t)}_chair", l.fwd, stairs(t.stairs, l.back)), opt = true)
-        l.put(3, 2, y + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        l.put(3, 2, y + 1, crate("cheri"), opt = true)
         l.put(3, -2, y + 1, bs(Blocks.CRAFTING_TABLE), opt = true)
+        l.put(0, 2, y + 1, cushion(l.left), opt = true)
         l.spot(-4, 5, l.g(-4, 5) + 2, "stump")
         return b.ok
     }
@@ -714,7 +735,9 @@ internal object HabitatHouses {
             l.put(ta + 1, tw, l.g(ta + 1, tw) + 1, bs(r.pick(Blocks.POPPY, Blocks.DANDELION, Blocks.OXEYE_DAISY)), opt = true)
         }
         // a bench and a basket of apples (a barrel)
-        l.put(-5, 1, l.g(-5, 1) + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        l.put(-5, 1, l.g(-5, 1) + 1, basket(l.fwd), opt = true)
+        l.put(-5, -1, l.g(-5, -1) + 1, crate("sitrus"), opt = true)
+        l.put(1, 5, l.g(1, 5) + 1, basket(l.left), opt = true)
         l.put(1, -5, l.g(1, -5) + 1, stairs(t.stairs, l.left), opt = true)
         l.spot(3, 2, l.g(3, 2) + 1, "orchard")
         return b.ok
@@ -807,13 +830,16 @@ internal object HabitatHouses {
                 l.put(a, w, yy, when {
                     frame && yy == y + 4 -> log(t.log, l.right.axis)
                     frame -> log(t.log)
-                    ore -> bs(r.pick(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.STONE))
+                    ore -> if (r.chance(0.2)) dec(DC.HELIX_FOSSIL, bs(Blocks.STONE)) else bs(r.pick(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.STONE))
                     else -> HabitatUpgrades.mountainStone(b, r)
                 })
             }
             if (a in 1..4 && abs(w) <= 1) { if (l.g(a, w) < y) l.put(a, w, y, bs(Blocks.GRAVEL)); for (yy in y + 1..y + 3) l.clear(a, w, yy) }
         }
         l.put(2, 0, y + 3, lantern(hanging = true))
+        // evolution stone crystals growing out of the mine's end
+        l.put(4, -1, y + 2, crystal(r.pick("fire", "water", "thunder", "leaf"), l.back), opt = true)
+        l.put(4, 1, y + 1, crystal(r.pick("fire", "water", "thunder", "leaf"), l.back), opt = true)
         // rails out of the mine (where the ground's level)
         val shape = if (l.fwd.axis == Direction.Axis.Z) RailShape.NORTH_SOUTH else RailShape.EAST_WEST
         for (a in -4..3) if (a >= 1 || l.g(a, 0) == y) l.put(a, 0, y + 1, bs(Blocks.RAIL).setValue(BlockStateProperties.RAIL_SHAPE, shape), opt = true)
@@ -887,9 +913,10 @@ internal object HabitatHouses {
         // crystals from the ceiling and the back wall
         l.put(1, 1, y + 3, facing6(Blocks.AMETHYST_CLUSTER, Direction.DOWN))
         l.put(-1, -1, y + 3, facing6(Blocks.AMETHYST_CLUSTER, Direction.DOWN))
-        l.put(1, -1, y + 1, facing6(Blocks.AMETHYST_CLUSTER, Direction.UP))
-        l.put(1, 1, y + 1, facing6(Blocks.LARGE_AMETHYST_BUD, Direction.UP))
-        l.put(-1, 1, y + 2, facing6(Blocks.AMETHYST_CLUSTER, l.left))
+        l.put(1, -1, y + 1, crystal("thunder", Direction.UP))
+        l.put(1, 1, y + 1, crystal("fire", Direction.UP))
+        l.put(-1, 1, y + 2, crystal("water", l.left))
+        l.put(-1, 1, y + 1, crystal("leaf", Direction.UP), opt = true)
         l.spot(0, 0, y + 1, "crystal")
         return b.ok
     }
@@ -930,8 +957,9 @@ internal object HabitatHouses {
         l.put(-5, 0, l.g(-5, 0) + 1, log(Blocks.STRIPPED_ACACIA_LOG, l.right.axis), opt = true)
         for ((a, w) in listOf(-4 to 1, -2 to -1, -4 to -1, -2 to 1)) l.put(a, w, l.g(a, w) + 1, bs(r.pick(Blocks.RED_CARPET, Blocks.ORANGE_CARPET)), opt = true)
         // crates with a cactus on one, a hitching post
-        l.put(2, 0, l.g(2, 0) + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
-        l.put(1, 0, l.g(1, 0) + 1, facing6(Blocks.BARREL, l.left), opt = true)
+        l.put(2, 0, l.g(2, 0) + 1, crate("sitrus"), opt = true)
+        l.put(1, 0, l.g(1, 0) + 1, crate("cheri"), opt = true)
+        l.put(2, 1, l.g(2, 1) + 1, basket(l.back), opt = true)
         l.put(2, 0, l.g(2, 0) + 2, bs(Blocks.POTTED_CACTUS), opt = true)
         for (yy in 1..2) l.put(-6, 5, l.g(-6, 5) + yy, bs(Blocks.ACACIA_FENCE), opt = true)
         l.put(-6, 6, l.g(-6, 6) + 1, bs(Blocks.HAY_BLOCK), opt = true)
@@ -953,6 +981,9 @@ internal object HabitatHouses {
             l.ground(a, w, gy, when {
                 spine -> log(Blocks.BONE_BLOCK, l.fwd.axis)
                 rib -> log(Blocks.BONE_BLOCK, l.right.axis)
+                r.chance(0.08) -> dec(DC.HELIX_FOSSIL, bs(Blocks.BONE_BLOCK))
+                r.chance(0.08) -> dec(DC.DOME_FOSSIL, bs(Blocks.BONE_BLOCK))
+                r.chance(0.05) -> dec(DC.OLD_AMBER, bs(Blocks.HONEYCOMB_BLOCK))
                 r.chance(0.3) -> bs(Blocks.SUSPICIOUS_SAND)
                 r.chance(0.3) -> bs(Blocks.SUSPICIOUS_GRAVEL)
                 else -> bs(if (r.nextBoolean()) sd.loose else Blocks.GRAVEL)
@@ -1151,7 +1182,7 @@ internal object HabitatHouses {
         // inside: a rug, a lantern, a barrel
         for (a in ca - r + 1..ca + r - 1) for (w in cw - r + 1..cw + r - 1) if (d(a, w) <= r - 1.0) l.put(a, w, y + 1, bs(Blocks.WHITE_CARPET), opt = true)
         l.put(ca + r - 1, cw, y + 1, lantern(), opt = true)
-        if (r >= 3) l.put(ca + 1, cw - r + 1, y + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        if (r >= 3) { l.put(ca + 1, cw - r + 1, y + 1, crate("oran"), opt = true); l.put(ca - 1, cw + 1, y + 1, cushion(l.back), opt = true) }
         return b.ok
     }
 
@@ -1194,7 +1225,7 @@ internal object HabitatHouses {
         }
         // the open hole: a stool and a barrel of the catch
         l.put(0, 1, l.g(0, 1) + 1, stairs(t.stairs, l.right), opt = true)
-        l.put(1, 0, l.g(1, 0) + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        l.put(1, 0, l.g(1, 0) + 1, crate("oran"), opt = true)
         l.spot(0, 1, l.g(0, 1) + 1, "fishing_hole")
         return b.ok
     }
@@ -1225,7 +1256,8 @@ internal object HabitatHouses {
         // inside: a table and chairs by the fire, a barrel
         l.put(0, 1, y + 1, furni("spruce_table", null, bs(t.fence)), opt = true)
         l.put(-1, 1, y + 1, furni("spruce_chair", l.fwd, stairs(t.stairs, l.back)), opt = true)
-        l.put(2, -2, y + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        l.put(2, -2, y + 1, crate("pecha"), opt = true)
+        l.put(1, 2, y + 1, cushion(l.left), opt = true)
         l.spot(-5, -2, y + 1, "lodge")
         return b.ok
     }
@@ -1269,7 +1301,8 @@ internal object HabitatHouses {
         // the altar, candles on it
         l.put(1, 0, f + 1, bs(st.accent))
         l.put(1, 0, f + 2, candle(Blocks.PURPLE_CANDLE, 3))
-        for (w in listOf(-1, 1)) { l.put(1, w, f + 1, stairs(st.stairs, if (w < 0) l.right else l.left)); }
+        for (w in listOf(-1, 1)) { l.put(1, w, f + 1, stairs(st.stairs, if (w < 0) l.right else l.left)); l.put(2, w * 2, f + 1, incense(), opt = true) }
+        l.put(3, 0, f + 1, statue("dragon", l.back, bs(st.chiseled)), opt = true)
         l.spot(1, 0, f + 1, "dragon_altar")
         return b.ok
     }
@@ -1386,7 +1419,7 @@ internal object HabitatHouses {
         for (a in listOf(-3, -1, 1)) for (w in listOf(-2, -1, 1, 2)) l.put(a, w, y + 1, stairs(t.stairs, l.back), opt = true)
         l.put(3, 0, y + 1, bs(Blocks.CHISELED_STONE_BRICKS))
         l.put(3, 0, y + 2, candle(Blocks.WHITE_CANDLE, 3))
-        for (w in listOf(-1, 1)) { l.put(3, w, y + 1, bs(Blocks.POLISHED_DEEPSLATE)); l.put(3, w, y + 2, candle(Blocks.BLACK_CANDLE, 1 + r.nextInt(2))) }
+        for (w in listOf(-1, 1)) { l.put(3, w, y + 1, bs(Blocks.POLISHED_DEEPSLATE)); l.put(3, w, y + 2, incense()) }
         for ((a, w) in listOf(a0 + 1 to w0 + 1, a1 - 1 to w1 - 1, a1 - 1 to w0 + 1)) l.put(a, w, y + h, bs(Blocks.COBWEB), opt = true)
         l.put(0, 0, ridge - 1, lantern(soul = true, hanging = true), opt = true)
         l.spot(2, 0, y + 1, "chapel")
@@ -1415,6 +1448,7 @@ internal object HabitatHouses {
         l.put(1, -1, y + 1, bs(Blocks.BREWING_STAND), opt = true)
         l.put(1, 1, y + 1, bs(Blocks.BOOKSHELF), opt = true)
         l.put(1, 1, y + 3, bs(Blocks.COBWEB), opt = true)
+        l.put(0, -1, y + 1, incense(), opt = true)
         l.spot(-3, -2, l.g(-3, -2) + 1, "cauldron")
         return b.ok
     }
@@ -1444,7 +1478,7 @@ internal object HabitatHouses {
         for (w in listOf(-2, 2)) { for (yy in 1..2) l.put(-3, w, l.g(-3, w) + yy, bs(Blocks.POLISHED_DEEPSLATE_WALL)); l.put(-3, w, l.g(-3, w) + 3, lantern(soul = true)) }
         // the coffin, candles round it
         for (a in 0..1) l.put(a, 0, y + 1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, l.fwd, top = true))
-        l.put(2, 0, y + 1, candle(Blocks.WHITE_CANDLE, 2))
+        l.put(2, 0, y + 1, incense())
         l.put(-1, 1, y + 1, candle(Blocks.WHITE_CANDLE, 1))
         l.spot(-3, 0, l.g(-3, 0) + 1, "crypt")
         return b.ok
@@ -1500,7 +1534,7 @@ internal object HabitatHouses {
         for (w in listOf(-1, 1)) { l.put(-3, w, y, slab(t.slab, top = true)); l.put(-3, w, y + 1, bs(t.fence)) }
         // inside: a cauldron of brew, a pot of mushrooms, a barrel
         l.put(1, -1, y + 1, bs(Blocks.WATER_CAULDRON).setValue(BlockStateProperties.LEVEL_CAULDRON, 2))
-        l.put(1, 1, y + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
+        l.put(1, 1, y + 1, basket(l.left), opt = true)
         l.put(0, 1, y + 1, bs(Blocks.POTTED_RED_MUSHROOM), opt = true)
         // mushrooms and mud under it
         for ((a, w) in listOf(0 to 0, 1 to -1, -1 to 1)) l.surface(a, w, bs(Blocks.MUD))
@@ -1605,7 +1639,7 @@ internal object HabitatHouses {
         // benches along two sides, flowers in the middle
         for (a in -1..1) { l.put(a, -2, y + 1, stairs(t.stairs, l.left)); l.put(a, 2, y + 1, stairs(t.stairs, l.right)) }
         l.put(1, 0, y + 1, bs(Blocks.CHISELED_QUARTZ_BLOCK))
-        l.put(1, 0, y + 2, bs(Blocks.POTTED_FLOWERING_AZALEA))
+        l.put(1, 0, y + 2, planter())
         l.spot(0, 0, y + 1, "gazebo")
         return b.ok
     }
@@ -1638,7 +1672,8 @@ internal object HabitatHouses {
         }
         l.put(ca, cw, y + 3, lantern(hanging = true))
         l.put(ca + 1, cw - 1, y + 1, furni("${furniWood(t)}_table", null, bs(Blocks.CRAFTING_TABLE)), opt = true)
-        l.put(ca + 1, cw + 1, y + 1, bs(Blocks.POTTED_RED_TULIP), opt = true)
+        l.put(ca + 1, cw + 1, y + 1, planter(), opt = true)
+        l.put(ca - 1, cw + 1, y + 1, cushion(l.back), opt = true)
         return b.ok
     }
 
@@ -1797,7 +1832,8 @@ internal object HabitatHouses {
         for (w in -1..1) l.put(-2, w, l.g(-2, w) + 1, log(t.stripped, l.right.axis))
         for (ws in listOf(-2, 2)) l.put(0, ws, l.g(0, ws) + 1, log(t.stripped, l.fwd.axis))
         for (yy in 1..2) l.put(-3, 2, l.g(-3, 2) + yy, bs(t.fence))
-        l.put(-3, 2, l.g(-3, 2) + 3, lantern(soul))
+        l.put(-3, 2, l.g(-3, 2) + 3, if (soul) lantern(true) else pokeLamp())
+        l.put(-3, -2, l.g(-3, -2) + 1, statue(zoneType(b.zone), l.fwd, bs(Blocks.CHISELED_STONE_BRICKS)), opt = true)
         l.spot(0, 0, g0 + 1, "campfire")
         return b.ok
     }
@@ -1856,9 +1892,23 @@ internal object HabitatHouses {
         }
         l.put(0, 0, top + 2, accent)
         l.put(0, 0, top, lantern(soul = b.zone == "ghost" || b.zone == "poison", hanging = true), opt = true)
+        // the habitat's banners on the pillars, both ways
+        banner(zoneType(b.zone), l.back)?.let { st -> for (w in listOf(-hw, hw)) l.put(-1, w, top - 1, st, opt = true) }
+        banner(zoneType(b.zone), l.fwd)?.let { st -> for (w in listOf(-hw, hw)) l.put(1, w, top - 1, st, opt = true) }
+        // paw prints worn into the path under it
+        val paving = dec(if (b.zone == "ground" || b.zone == "water") DC.PAW_PAVING_SAND else DC.PAW_PAVING, bs(Blocks.COBBLESTONE))
+        for (w in -1..1) {
+            val x = l.x(0, w); val z = l.z(0, w)
+            val gy = b.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            val cur = b.level.getBlockState(BlockPos(x, gy, z))
+            if (gy == b.ctx.target(x, z) && BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && b.column(x, z)) b.ground(BlockPos(x, gy, z), paving)
+        }
         // the welcome, facing the way you come in
         val t = timber(b)
         sign(b, l.p(-1, 0, top + 1), t.sign, l.back, listOf("", "Welcome to", "the ${com.rickygamer28.sanctuary.life.Residents.zoneName(b.zone)}", ""))
+        // the habitat's statue beside the left pillar
+        val sw = -(hw + 2)
+        b.dry(l.x(0, sw), l.z(0, sw))?.let { g -> if (b.ctx.route(l.x(0, sw), l.z(0, sw)) >= 2.6) l.put(0, sw, g + 1, statue(zoneType(b.zone), l.back, accent), opt = true) }
         // the signpost beside the right pillar
         val pw = hw + 2
         val pg = b.dry(l.x(0, pw), l.z(0, pw))

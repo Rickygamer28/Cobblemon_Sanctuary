@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "cobblemon:poke_ball"
+  },
+  {
+   "item": "minecraft:flower_pot"
+  },
+  {
+   "item": "minecraft:dandelion"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:poke_planter",
+  "count": 1
+ }
+}

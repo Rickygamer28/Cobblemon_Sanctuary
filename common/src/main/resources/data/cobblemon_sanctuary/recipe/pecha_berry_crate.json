@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "minecraft:barrel"
+  },
+  {
+   "item": "cobblemon:pecha_berry"
+  },
+  {
+   "item": "cobblemon:pecha_berry"
+  },
+  {
+   "item": "cobblemon:pecha_berry"
+  },
+  {
+   "item": "cobblemon:pecha_berry"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:pecha_berry_crate",
+  "count": 1
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  "HHH",
+  "HBH",
+  "HHH"
+ ],
+ "key": {
+  "H": {
+   "item": "minecraft:honeycomb"
+  },
+  "B": {
+   "item": "minecraft:bone"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:old_amber_block",
+  "count": 4
+ }
+}

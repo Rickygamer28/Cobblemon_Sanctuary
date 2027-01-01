@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  " D ",
+  " S ",
+  "SSS"
+ ],
+ "key": {
+  "D": {
+   "item": "minecraft:purple_dye"
+  },
+  "S": {
+   "item": "minecraft:stone_bricks"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:dragon_type_statue",
+  "count": 1
+ }
+}

@@ -74,6 +74,9 @@ object TownBuildings {
 
     fun isBuilding(key: String) = key.startsWith(PREFIX)
 
+    /** The valley's decoration blocks. */
+    private val D = com.rickygamer28.sanctuary.registry.Decor
+
     /** The big buildings (the Fusion Lab, the Battle Arena: 15 blocks across), kept clear further out than the rest. */
     private val BIG = HALF.filterValues { it >= 7 }.keys.map { PREFIX + it }.toSet()
 
@@ -423,6 +426,15 @@ object TownBuildings {
         // stairs take their corner shapes, fences, walls, panes and bars join up with what's beside them
         val half = (HALF[kind] ?: 4) + 2
         runCatching { Shapes.settleBox(level, base.offset(-half, -1, -half), base.offset(half, 26, half)) }
+        // the decorations it put up are the town's (they stay, and go with it when it moves)
+        runCatching {
+            val found = HashSet<Long>()
+            for (x in -half..half) for (z in -half..half) for (y in -1..26) {
+                val p = base.offset(x, y, z)
+                if (ValleyBlocks.isDecor(level.getBlockState(p))) found += p.asLong()
+            }
+            if (found.isEmpty()) s.fixtures.remove("decor:$kind") else s.fixtures["decor:$kind"] = found
+        }
     }
 
     private fun build0(level: ServerLevel, s: Sanctuary, kind: String, base: BlockPos, facing: Direction) {
@@ -563,8 +575,9 @@ object TownBuildings {
         hipRoof(c, 4, 3, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB.defaultBlockState())
         c.set(0, 3, 0, hanging())
         c.set(0, 1, 1, com.rickygamer28.sanctuary.registry.ModContent.GATHERING_BASKET.get().defaultBlockState())
-        c.set(-1, 1, 1, Blocks.HAY_BLOCK); c.set(1, 1, 1, Blocks.BARREL)
-        c.set(-1, 1, -1, Blocks.POTTED_RED_TULIP); c.set(1, 1, -1, Blocks.POTTED_DANDELION)
+        c.set(-1, 1, 1, Blocks.HAY_BLOCK); c.set(1, 1, 1, D.st(D.APRICORN_BASKET))
+        c.set(-1, 1, -1, D.st(D.POKE_PLANTER)); c.set(1, 1, -1, D.st(D.POKE_PLANTER))
+        c.set(-1, 2, 1, D.st(D.APRICORN_BASKET))
         sign(c, 2, 1, -3, listOf("", "Gathering Post", "Residents bring", "their finds here"))
         val pos = c.pos(0, 1, 1)
         if (s.basketPos == null || !c.level.getBlockState(s.basketPos!!).`is`(com.rickygamer28.sanctuary.registry.ModContent.GATHERING_BASKET.get())) s.basketPos = pos
@@ -688,10 +701,12 @@ object TownBuildings {
             c.set(x, y, z, if (Math.floorMod(x, 2) == 0) Blocks.RED_WOOL else Blocks.WHITE_WOOL)
         }
         // stalls along both sides: barrels with produce on top
-        val produce = listOf(Blocks.MELON, Blocks.PUMPKIN, Blocks.HAY_BLOCK, Blocks.COMPOSTER, Blocks.MELON, Blocks.PUMPKIN)
+        // (crates of berries, apricorn baskets, melons and pumpkins)
+        val produce = listOf(D.st(D.BERRY_CRATES.getValue("oran")), D.st(D.BERRY_CRATES.getValue("pecha")), Blocks.MELON.defaultBlockState(),
+            D.st(D.BERRY_CRATES.getValue("cheri")), D.st(D.BERRY_CRATES.getValue("sitrus")), Blocks.PUMPKIN.defaultBlockState())
         for ((i, x) in listOf(-4, -3, -2, 2, 3, 4).withIndex()) {
             c.set(x, 1, -2, Blocks.BARREL); c.set(x, 2, -2, produce[i])
-            c.set(x, 1, 2, Blocks.BARREL); c.set(x, 2, 2, produce[(i + 3) % produce.size])
+            c.set(x, 1, 2, Blocks.BARREL); c.set(x, 2, 2, if (i % 3 == 1) D.st(D.APRICORN_BASKET) else produce[(i + 3) % produce.size])
         }
         // berry planters at the back
         for (x in listOf(-4, -3, 3, 4)) {
@@ -699,7 +714,7 @@ object TownBuildings {
             c.set(x, 1, 3, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 3))
         }
         for (x in listOf(-3, 3)) c.set(x, 6, 0, hanging())
-        c.set(-1, 1, -3, Blocks.POTTED_RED_TULIP); c.set(1, 1, -3, Blocks.POTTED_DANDELION)
+        c.set(-1, 1, -3, D.st(D.POKE_PLANTER)); c.set(1, 1, -3, D.st(D.POKE_PLANTER))
         // (with CobbleFurnies: a little table with stools between the back stalls, to sit and taste the berries)
         if (furn(c, null, 0, 1, 2, "white_table")) { furn(c, null, -1, 1, 2, "red_stool", Direction.EAST); furn(c, null, 1, 1, 2, "red_stool", Direction.WEST) }
         sign(c, 0, 1, -5, listOf("", "Berry Market", "Fresh every day!", ""))
@@ -747,13 +762,17 @@ object TownBuildings {
         }
         val door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH)
         c.set(-2, 1, -4, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER)); c.set(-2, 2, -4, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER))
-        gableRoof(c, 4, 5, 4, Blocks.BRICK_STAIRS, Blocks.BRICK_SLAB.defaultBlockState(), Blocks.WHITE_TERRACOTTA)
+        // (a Pokémon Center's red-and-white tiled roof)
+        gableRoof(c, 4, 5, 4, D.POKE_TILE_STAIRS.get(), D.st(D.POKE_TILE_SLAB), Blocks.WHITE_TERRACOTTA)
         // a chimney with smoke
         for (y in 1..10) c.set(4, y, 3, Blocks.BRICKS)
         c.set(4, 11, 3, Blocks.CAMPFIRE)
         c.set(4, 1, 2, Blocks.FURNACE.defaultBlockState().setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT, true))
         // inside
         BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("cobblemon", "healing_machine")).takeIf { it != Blocks.AIR }?.let { c.set(0, 1, 3, it.defaultBlockState()) }
+        // the healing counter either side of it, a Poké Ball lamp by the door outside
+        for (x in listOf(-1, 1)) c.set(x, 1, 3, D.st(D.HEALING_COUNTER).setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.NORTH))
+        c.set(-4, 1, -5, Blocks.OAK_FENCE); c.set(-4, 2, -5, D.st(D.POKE_LAMP))
         val bed = com.rickygamer28.sanctuary.registry.ModContent.POKEMON_BED.get()
         for ((x, z) in listOf(-4 to 3, -4 to 1, -2 to 3)) {
             c.set(x, 1, z, bed.defaultBlockState())
@@ -761,8 +780,9 @@ object TownBuildings {
         }
         for (y in 1..2) { c.set(4, y, -3, Blocks.BOOKSHELF); c.set(3, y, -3, Blocks.BOOKSHELF) }
         for (x in -1..1) for (z in -1..1) c.set(x, 1, z, Blocks.RED_CARPET)
-        c.set(-4, 1, -3, Blocks.POTTED_RED_TULIP)
+        c.set(-4, 1, -3, D.st(D.POKE_PLANTER))
         c.set(4, 3, -3, Blocks.LANTERN)
+        c.set(0, 1, -2, D.st(D.BALL_CUSHION))
         // with CobbleFurnies: a reading armchair by the shelves under a floor lamp, a sofa, a nightstand between the beds
         // and a pothos; otherwise a lantern on a post
         if (furn(c, s, 3, 1, -1, "red_lamp")) {

@@ -1,7 +1,34 @@
 {
-  "values": [
-    "cobblemon_sanctuary:sanctuary_core",
-    "cobblemon_sanctuary:hub_bell",
-    "cobblemon_sanctuary:incubator"
-  ]
+ "values": [
+  "cobblemon_sanctuary:sanctuary_core",
+  "cobblemon_sanctuary:hub_bell",
+  "cobblemon_sanctuary:incubator",
+  "cobblemon_sanctuary:poke_lamp",
+  "cobblemon_sanctuary:paw_paving",
+  "cobblemon_sanctuary:paw_paving_sand",
+  "cobblemon_sanctuary:incense_burner",
+  "cobblemon_sanctuary:helix_fossil_block",
+  "cobblemon_sanctuary:dome_fossil_block",
+  "cobblemon_sanctuary:old_amber_block",
+  "cobblemon_sanctuary:poke_tiles",
+  "cobblemon_sanctuary:poke_tile_slab",
+  "cobblemon_sanctuary:poke_tile_stairs",
+  "cobblemon_sanctuary:healing_counter",
+  "cobblemon_sanctuary:trail_marker",
+  "cobblemon_sanctuary:fire_stone_crystal",
+  "cobblemon_sanctuary:water_stone_crystal",
+  "cobblemon_sanctuary:thunder_stone_crystal",
+  "cobblemon_sanctuary:leaf_stone_crystal",
+  "cobblemon_sanctuary:water_type_statue",
+  "cobblemon_sanctuary:grass_type_statue",
+  "cobblemon_sanctuary:fire_type_statue",
+  "cobblemon_sanctuary:electric_type_statue",
+  "cobblemon_sanctuary:ice_type_statue",
+  "cobblemon_sanctuary:rock_type_statue",
+  "cobblemon_sanctuary:ground_type_statue",
+  "cobblemon_sanctuary:dragon_type_statue",
+  "cobblemon_sanctuary:ghost_type_statue",
+  "cobblemon_sanctuary:poison_type_statue",
+  "cobblemon_sanctuary:fairy_type_statue"
+ ]
 }

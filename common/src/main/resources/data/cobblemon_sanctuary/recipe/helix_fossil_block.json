@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  "SSS",
+  "SBS",
+  "SSS"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stone"
+  },
+  "B": {
+   "item": "minecraft:nautilus_shell"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:helix_fossil_block",
+  "count": 8
+ }
+}

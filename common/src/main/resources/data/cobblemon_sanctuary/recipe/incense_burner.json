@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "minecraft:copper_ingot"
+  },
+  {
+   "item": "minecraft:copper_ingot"
+  },
+  {
+   "item": "minecraft:campfire"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:incense_burner",
+  "count": 1
+ }
+}

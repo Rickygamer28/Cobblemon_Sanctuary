@@ -1111,7 +1111,8 @@ object HabitatUpgrades {
                     }
                     burnable?.let { find("habitat lava by something that burns", q.x, q.y, q.z, "$key $it") }
                 }
-                if (!p.cave && key[0] != 'b' && p.placed[i] != AIR_ID && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
+                // (an arch's paw-print paving is the path itself)
+                if (!p.cave && key[0] != 'b' && p.placed[i] != AIR_ID && !p.placed[i].contains("paw_paving") && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
                     q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS) + 3) find("habitat piece on a route", q.x, q.y, q.z, key)
             }
             for (i in p.spots.indices) if (s.props[p.spots[i]] != p.spotKinds[i]) { val q = BlockPos.of(p.spots[i]); find("habitat spot missing", q.x, q.y, q.z, "$key ${p.spotKinds[i]}") }

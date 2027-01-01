@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  " D ",
+  " S ",
+  "SSS"
+ ],
+ "key": {
+  "D": {
+   "item": "minecraft:magenta_dye"
+  },
+  "S": {
+   "item": "minecraft:stone_bricks"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:poison_type_statue",
+  "count": 1
+ }
+}

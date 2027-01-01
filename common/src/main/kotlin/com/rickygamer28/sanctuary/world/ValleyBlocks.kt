@@ -71,7 +71,7 @@ object ValleyBlocks {
 
     /** Is [st] something the valley itself has (or one of the mod's own blocks)? */
     fun belongs(st: BlockState): Boolean {
-        if (st.isAir || st.block in OURS) return true
+        if (st.isAir || st.block in OURS || isDecor(st)) return true
         // the Valley Heart's route decorations, fourth looks and town buildings
         if (st.block in Props.DECOR_BLOCKS || st.block in Remix.BLOCKS || st.block in TownBuildings.BLOCKS || st.block in HabitatUpgrades.BLOCKS ||
             st.block in Landmarks.BLOCKS || st.block in Dens.BLOCKS) return true
@@ -95,9 +95,17 @@ object ValleyBlocks {
      */
     fun isMods(st: BlockState): Boolean {
         val id = BuiltInRegistries.BLOCK.getKey(st.block)
-        return id.namespace == CobblemonSanctuary.MOD_ID || (id.namespace == FUSION && id.path in FUSION_LAB) ||
+        return id.namespace == CobblemonSanctuary.MOD_ID && !isDecor(st) || (id.namespace == FUSION && id.path in FUSION_LAB) ||
             (id.namespace == "shadowedhearts" && id.path in SHADOW_BLOCKS) || (id.namespace == "cobblemonraiddens" && id.path == "raid_crystal_block")
     }
+
+    private val decor: Set<net.minecraft.world.level.block.Block> by lazy { com.rickygamer28.sanctuary.registry.Decor.ALL.map { it.get() }.toSet() }
+
+    /**
+     * Is [st] one of the valley's decorations (lamps, crates, statues, banners…)? Players may place them and pick up
+     * their own, but those the valley put up are its own (they come and go with its buildings and routes, as the rest).
+     */
+    fun isDecor(st: BlockState): Boolean = st.block in decor
 
     /** Shadowed Hearts' Relic Stone and Purification PC (purifying belongs in a sanctuary). */
     private val SHADOW_BLOCKS = setOf("relic_stone", "purification_pc")

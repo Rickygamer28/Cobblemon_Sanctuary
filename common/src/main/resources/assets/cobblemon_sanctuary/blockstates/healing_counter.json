@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "cobblemon_sanctuary:block/healing_counter"
+  },
+  "facing=east": {
+   "model": "cobblemon_sanctuary:block/healing_counter",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "cobblemon_sanctuary:block/healing_counter",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "cobblemon_sanctuary:block/healing_counter",
+   "y": 270
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "cobblemon_sanctuary:block/ball_cushion"
+  },
+  "facing=east": {
+   "model": "cobblemon_sanctuary:block/ball_cushion",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "cobblemon_sanctuary:block/ball_cushion",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "cobblemon_sanctuary:block/ball_cushion",
+   "y": 270
+  }
+ }
+}

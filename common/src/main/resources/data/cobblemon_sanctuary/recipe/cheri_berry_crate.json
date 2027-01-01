@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "minecraft:barrel"
+  },
+  {
+   "item": "cobblemon:cheri_berry"
+  },
+  {
+   "item": "cobblemon:cheri_berry"
+  },
+  {
+   "item": "cobblemon:cheri_berry"
+  },
+  {
+   "item": "cobblemon:cheri_berry"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:cheri_berry_crate",
+  "count": 1
+ }
+}

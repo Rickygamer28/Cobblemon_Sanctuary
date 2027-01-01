@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "cobblemon:red_apricorn"
+  },
+  {
+   "item": "cobblemon:yellow_apricorn"
+  },
+  {
+   "item": "cobblemon:blue_apricorn"
+  },
+  {
+   "item": "minecraft:bamboo"
+  },
+  {
+   "item": "minecraft:bamboo"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:apricorn_basket",
+  "count": 1
+ }
+}

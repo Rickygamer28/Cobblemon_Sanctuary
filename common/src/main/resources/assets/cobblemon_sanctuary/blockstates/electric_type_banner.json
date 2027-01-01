@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "cobblemon_sanctuary:block/electric_type_banner"
+  },
+  "facing=east": {
+   "model": "cobblemon_sanctuary:block/electric_type_banner",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "cobblemon_sanctuary:block/electric_type_banner",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "cobblemon_sanctuary:block/electric_type_banner",
+   "y": 270
+  }
+ }
+}

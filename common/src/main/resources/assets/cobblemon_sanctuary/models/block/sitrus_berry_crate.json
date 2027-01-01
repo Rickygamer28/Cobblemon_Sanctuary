@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "side": "cobblemon_sanctuary:block/crate_side",
+  "top": "cobblemon_sanctuary:block/crate_sitrus_top",
+  "bottom": "cobblemon_sanctuary:block/crate_bottom"
+ }
+}

@@ -1,0 +1,77 @@
+package com.rickygamer28.sanctuary.registry
+
+import com.rickygamer28.sanctuary.Reg
+import com.rickygamer28.sanctuary.block.BallCushionBlock
+import com.rickygamer28.sanctuary.block.FacingDecorBlock
+import com.rickygamer28.sanctuary.block.IncenseBurnerBlock
+import com.rickygamer28.sanctuary.block.TypeBannerBlock
+import com.rickygamer28.sanctuary.block.ValleyDecorBlock
+import net.minecraft.world.item.BlockItem
+import net.minecraft.world.item.Item
+import net.minecraft.world.level.block.AmethystClusterBlock
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.SlabBlock
+import net.minecraft.world.level.block.SoundType
+import net.minecraft.world.level.block.StairBlock
+import net.minecraft.world.level.block.state.BlockBehaviour.Properties
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.material.MapColor
+import net.minecraft.world.level.material.PushReaction
+
+/**
+ * The valley's decoration blocks: the Poké Ball lamp, crates of berries, apricorn baskets, planters, paw-print paving,
+ * incense, fossil stone, the Pokémon Center's tiles and counter, evolution stone crystals, a statue and a banner for
+ * each habitat's type, cushions and trail markers. The valley builds with them; players can place them too.
+ */
+object Decor {
+    /** The types with a statue and a banner (the habitats'). */
+    val TYPES = listOf("water", "grass", "fire", "electric", "ice", "rock", "ground", "dragon", "ghost", "poison", "fairy")
+    val BERRIES = listOf("oran", "pecha", "cheri", "sitrus")
+    val STONES = listOf("fire", "water", "thunder", "leaf")
+
+    /** Every decoration block (and, for the client, the ones drawn with see-through bits). */
+    val ALL = ArrayList<Reg<out Block>>()
+    val CUTOUT = ArrayList<Reg<out Block>>()
+
+    private fun box(x0: Double, y0: Double, z0: Double, x1: Double, y1: Double, z1: Double) = Block.box(x0, y0, z0, x1, y1, z1)
+    private fun <T : Block> block(id: String, cutout: Boolean = false, f: () -> T): Reg<T> {
+        val r = Reg(id, f)
+        ModContent.BLOCKS += r
+        ModContent.ITEMS += Reg(id) { BlockItem(r.get(), Item.Properties()) }
+        ALL += r
+        if (cutout) CUTOUT += r
+        return r
+    }
+    private fun props(color: MapColor, sound: SoundType, strength: Float = 1.2f) = Properties.of().mapColor(color).strength(strength).sound(sound)
+
+    val POKE_LAMP = block("poke_lamp") { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.LANTERN, 1.0f).lightLevel { 15 }.noOcclusion(), box(4.0, 0.0, 4.0, 12.0, 13.0, 12.0)) }
+    val BERRY_CRATES = BERRIES.associateWith { b -> block("${b}_berry_crate") { Block(props(MapColor.WOOD, SoundType.WOOD, 1.5f)) } }
+    val APRICORN_BASKET = block("apricorn_basket") { FacingDecorBlock(props(MapColor.WOOD, SoundType.BAMBOO_WOOD, 0.8f).noOcclusion(), box(1.5, 0.0, 1.5, 14.5, 8.0, 14.5)) }
+    val POKE_PLANTER = block("poke_planter", cutout = true) { ValleyDecorBlock(props(MapColor.COLOR_RED, SoundType.DECORATED_POT, 0.6f).noOcclusion(), box(3.0, 0.0, 3.0, 13.0, 8.0, 13.0)) }
+    val PAW_PAVING = block("paw_paving") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
+    val PAW_PAVING_SAND = block("paw_paving_sand") { Block(props(MapColor.SAND, SoundType.STONE, 1.0f)) }
+    val INCENSE_BURNER = block("incense_burner") { IncenseBurnerBlock(props(MapColor.COLOR_ORANGE, SoundType.COPPER, 1.0f).lightLevel { 6 }.noOcclusion()) }
+    val HELIX_FOSSIL = block("helix_fossil_block") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
+    val DOME_FOSSIL = block("dome_fossil_block") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
+    val OLD_AMBER = block("old_amber_block") { Block(props(MapColor.COLOR_ORANGE, SoundType.GLASS, 1.0f).lightLevel { 7 }) }
+    val POKE_TILES = block("poke_tiles") { Block(props(MapColor.COLOR_RED, SoundType.STONE, 1.5f)) }
+    val POKE_TILE_SLAB = block("poke_tile_slab") { SlabBlock(props(MapColor.COLOR_RED, SoundType.STONE, 1.5f)) }
+    val POKE_TILE_STAIRS = block("poke_tile_stairs") { StairBlock(POKE_TILES.get().defaultBlockState(), props(MapColor.COLOR_RED, SoundType.STONE, 1.5f)) }
+    val HEALING_COUNTER = block("healing_counter") { FacingDecorBlock(props(MapColor.SNOW, SoundType.METAL, 1.5f).lightLevel { 7 }.noOcclusion(), box(0.0, 0.0, 2.0, 16.0, 14.0, 14.0)) }
+    val CRYSTALS = STONES.associateWith { s ->
+        block("${s}_stone_crystal", cutout = true) {
+            AmethystClusterBlock(7.0f, 3.0f, props(MapColor.COLOR_LIGHT_GREEN, SoundType.AMETHYST_CLUSTER, 1.5f).noOcclusion().lightLevel { 6 }.pushReaction(PushReaction.DESTROY))
+        }
+    }
+    val STATUES = TYPES.associateWith { t -> block("${t}_type_statue") { FacingDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.5f).noOcclusion(), box(2.0, 0.0, 2.0, 14.0, 15.0, 14.0)) } }
+    val BANNERS = TYPES.associateWith { t -> block("${t}_type_banner", cutout = true) { TypeBannerBlock(props(MapColor.WOOL, SoundType.WOOL, 0.5f).noOcclusion().noCollission()) } }
+    val BALL_CUSHION = block("ball_cushion") { BallCushionBlock(props(MapColor.COLOR_RED, SoundType.WOOL, 0.4f).noOcclusion()) }
+    val TRAIL_MARKER = block("trail_marker") { ValleyDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.0f).noOcclusion(), box(5.0, 0.0, 5.0, 11.0, 12.5, 11.0)) }
+
+    /** (touched by ModContent, so all of the above is in its lists before the loader registers them) */
+    fun init() {}
+
+    fun st(r: Reg<out Block>): BlockState = r.get().defaultBlockState()
+    fun statue(type: String): Reg<out Block>? = STATUES[type]
+    fun banner(type: String): Reg<out Block>? = BANNERS[type]
+}

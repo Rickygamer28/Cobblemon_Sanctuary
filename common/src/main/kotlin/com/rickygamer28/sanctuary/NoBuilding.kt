@@ -66,7 +66,7 @@ object NoBuilding {
 
     /** May [entity] place [placed] here? (false: it's stopped, and they're told why) */
     fun allowPlace(level: Level, entity: net.minecraft.world.entity.Entity?, placed: BlockState, pos: BlockPos): Boolean {
-        if (!inSanctuary(level) || ValleyBlocks.isMods(placed)) return true
+        if (!inSanctuary(level) || ValleyBlocks.isMods(placed) || ValleyBlocks.isDecor(placed)) return true
         tell(entity as? Player)
         resync(level, entity as? Player, pos)
         return false
@@ -78,6 +78,23 @@ object NoBuilding {
      */
     fun allowBreak(level: Level, player: Player?, pos: BlockPos, state: BlockState): Boolean {
         if (!inSanctuary(level)) return true
+        // a decoration: a player's own may be picked up again; the valley's (in its buildings and pieces, along its
+        // routes) stays
+        if (ValleyBlocks.isDecor(state)) {
+            val s = (level as? net.minecraft.server.level.ServerLevel)?.let { Sanctuaries.at(it, pos) } ?: return true
+            val valleys = com.rickygamer28.sanctuary.world.HabitatUpgrades.isPiece(s, pos) || com.rickygamer28.sanctuary.world.TownBuildings.fixtureOf(s, pos) != null ||
+                s.decor.containsKey(pos.below().asLong()) || s.decor.containsKey(pos.below(2).asLong())
+            if (!valleys) return true
+            (player as? ServerPlayer)?.let { p ->
+                val now = p.level().gameTime
+                if (now - (lastTold[p.uuid] ?: -1000L) >= 40) {
+                    lastTold[p.uuid] = now
+                    com.rickygamer28.sanctuary.ui.say(p, "That's part of the valley's own decoration: it stays where it is.", ChatFormatting.RED)
+                }
+            }
+            resync(level, player, pos)
+            return false
+        }
         if (ValleyBlocks.isMods(state)) {
             val s = (level as? net.minecraft.server.level.ServerLevel)?.let { Sanctuaries.at(it, pos) } ?: return true
             val kind = com.rickygamer28.sanctuary.world.TownBuildings.fixtureOf(s, pos) ?: return true
@@ -85,7 +102,7 @@ object NoBuilding {
                 val now = p.level().gameTime
                 if (now - (lastTold[p.uuid] ?: -1000L) >= 40) {
                     lastTold[p.uuid] = now
-                    com.rickygamer28.sanctuary.ui.say(p, "That belongs to the town's ${com.rickygamer28.sanctuary.world.TownBuildings.name(kind)}: it stays where it is (you can still use it).", ChatFormatting.RED)
+                    com.rickygamer28.sanctuary.ui.say(p, "That belongs to the town's ${com.rickygamer28.sanctuary.world.TownBuildings.name(kind.removePrefix("decor:"))}: it stays where it is (you can still use it).", ChatFormatting.RED)
                 }
             }
             resync(level, player, pos)

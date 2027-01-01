@@ -140,6 +140,7 @@ object Props {
         Kind("fairy_ring", "the fairy ring", Action.SHIMMER, false, setOf("fairy", "psychic", "grass")),
         Kind("power_shed", "the power station's generator", Action.CHARGE, false, setOf("electric", "steel")),
         Kind("wind_turbine", "a wind turbine", Action.CHARGE, false, setOf("electric", "flying", "steel")),
+        Kind("ball_cushion", "a Poké Ball cushion", Action.NAP, true, setOf("normal", "fairy", "psychic"), bed = true, placed = true, furniture = true, small = true),
         Kind("mossy_log", "a mossy log", Action.SIT, true, setOf("grass", "bug", "normal", "fairy")) { c ->
             c.log(Blocks.OAK_LOG) { if (c.random.nextInt(2) == 0) c.at(it, b(Blocks.MOSS_CARPET)) }
         },

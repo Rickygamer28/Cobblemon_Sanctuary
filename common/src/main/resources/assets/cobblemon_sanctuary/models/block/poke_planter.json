@@ -1,0 +1,171 @@
+{
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "red": "cobblemon_sanctuary:block/poke_lamp_red",
+  "white": "cobblemon_sanctuary:block/poke_lamp_white",
+  "band": "cobblemon_sanctuary:block/poke_lamp_band",
+  "soil": "cobblemon_sanctuary:block/planter_soil",
+  "fl": "cobblemon_sanctuary:block/planter_flowers",
+  "particle": "cobblemon_sanctuary:block/poke_lamp_red"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    0,
+    3
+   ],
+   "to": [
+    13,
+    4,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#white"
+    },
+    "south": {
+     "texture": "#white"
+    },
+    "east": {
+     "texture": "#white"
+    },
+    "west": {
+     "texture": "#white"
+    },
+    "up": {
+     "texture": "#white"
+    },
+    "down": {
+     "texture": "#white"
+    }
+   }
+  },
+  {
+   "from": [
+    2.8,
+    4,
+    2.8
+   ],
+   "to": [
+    13.2,
+    5,
+    13.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#band"
+    },
+    "south": {
+     "texture": "#band"
+    },
+    "east": {
+     "texture": "#band"
+    },
+    "west": {
+     "texture": "#band"
+    },
+    "up": {
+     "texture": "#band"
+    },
+    "down": {
+     "texture": "#band"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    5,
+    3
+   ],
+   "to": [
+    13,
+    8,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#red"
+    },
+    "south": {
+     "texture": "#red"
+    },
+    "east": {
+     "texture": "#red"
+    },
+    "west": {
+     "texture": "#red"
+    },
+    "up": {
+     "texture": "#soil"
+    },
+    "down": {
+     "texture": "#red"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    8,
+    8
+   ],
+   "to": [
+    14,
+    18,
+    8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fl"
+    },
+    "south": {
+     "texture": "#fl"
+    }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": 45,
+    "rescale": true
+   },
+   "shade": false
+  },
+  {
+   "from": [
+    8,
+    8,
+    2
+   ],
+   "to": [
+    8,
+    18,
+    14
+   ],
+   "faces": {
+    "east": {
+     "texture": "#fl"
+    },
+    "west": {
+     "texture": "#fl"
+    }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": 45,
+    "rescale": true
+   },
+   "shade": false
+  }
+ ]
+}

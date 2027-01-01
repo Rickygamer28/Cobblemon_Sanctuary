@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "minecraft:red_terracotta"
+  },
+  {
+   "item": "minecraft:white_terracotta"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:poke_tiles",
+  "count": 2
+ }
+}

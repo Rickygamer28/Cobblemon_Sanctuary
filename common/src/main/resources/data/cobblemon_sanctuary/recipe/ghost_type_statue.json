@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  " D ",
+  " S ",
+  "SSS"
+ ],
+ "key": {
+  "D": {
+   "item": "minecraft:gray_dye"
+  },
+  "S": {
+   "item": "minecraft:stone_bricks"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:ghost_type_statue",
+  "count": 1
+ }
+}

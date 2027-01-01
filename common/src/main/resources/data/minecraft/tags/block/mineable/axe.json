@@ -1,8 +1,13 @@
 {
-  "replace": false,
-  "values": [
-    "cobblemon_sanctuary:gathering_basket",
-    "cobblemon_sanctuary:pokemon_bed",
-    "cobblemon_sanctuary:feeding_trough"
-  ]
+ "replace": false,
+ "values": [
+  "cobblemon_sanctuary:gathering_basket",
+  "cobblemon_sanctuary:pokemon_bed",
+  "cobblemon_sanctuary:feeding_trough",
+  "cobblemon_sanctuary:oran_berry_crate",
+  "cobblemon_sanctuary:pecha_berry_crate",
+  "cobblemon_sanctuary:cheri_berry_crate",
+  "cobblemon_sanctuary:sitrus_berry_crate",
+  "cobblemon_sanctuary:apricorn_basket"
+ ]
 }

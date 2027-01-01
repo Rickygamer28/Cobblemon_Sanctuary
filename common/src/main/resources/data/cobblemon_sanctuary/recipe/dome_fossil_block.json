@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  "SSS",
+  "SBS",
+  "SSS"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stone"
+  },
+  "B": {
+   "item": "minecraft:turtle_scute"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:dome_fossil_block",
+  "count": 8
+ }
+}

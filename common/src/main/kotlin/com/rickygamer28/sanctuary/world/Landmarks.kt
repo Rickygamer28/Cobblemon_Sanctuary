@@ -142,7 +142,10 @@ object Landmarks {
             val r = maxOf(RADIUS, TownBuildings.reachOf(zone)) + 2
             if (!loadedAround(level, p.x, p.z, r)) continue
             // a town building's machines (the Fusion Lab's Fuser and chambers…) go quietly first: no parts left about
-            if (TownBuildings.isBuilding(zone)) ModBuildings.removeMachines(level, s.fixtures.remove(zone.removePrefix(TownBuildings.PREFIX)).orEmpty(), p, r)
+            if (TownBuildings.isBuilding(zone)) {
+                ModBuildings.removeMachines(level, s.fixtures.remove(zone.removePrefix(TownBuildings.PREFIX)).orEmpty(), p, r)
+                s.fixtures.remove("decor:" + zone.removePrefix(TownBuildings.PREFIX))
+            }
             // take down everything built above the landmark's floor, and turn the floor back into plain ground
             // (trees as a whole; the leaves of trees standing outside stay, so they aren't cut in half)
             BiomeDresser.removeTreesIn(level, p, r, p.y + 1, minOf(level.maxBuildHeight - 1, p.y + 120))

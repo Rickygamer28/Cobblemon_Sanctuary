@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "cobblemon_sanctuary:block/grass_type_statue"
+  },
+  "facing=east": {
+   "model": "cobblemon_sanctuary:block/grass_type_statue",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "cobblemon_sanctuary:block/grass_type_statue",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "cobblemon_sanctuary:block/grass_type_statue",
+   "y": 270
+  }
+ }
+}

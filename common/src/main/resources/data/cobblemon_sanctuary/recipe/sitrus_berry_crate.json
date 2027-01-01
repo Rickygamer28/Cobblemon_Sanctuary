@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "minecraft:barrel"
+  },
+  {
+   "item": "cobblemon:sitrus_berry"
+  },
+  {
+   "item": "cobblemon:sitrus_berry"
+  },
+  {
+   "item": "cobblemon:sitrus_berry"
+  },
+  {
+   "item": "cobblemon:sitrus_berry"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:sitrus_berry_crate",
+  "count": 1
+ }
+}

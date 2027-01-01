@@ -1,0 +1,13 @@
+{
+ "variants": {
+  "type=bottom": {
+   "model": "cobblemon_sanctuary:block/poke_tile_slab"
+  },
+  "type=top": {
+   "model": "cobblemon_sanctuary:block/poke_tile_slab_top"
+  },
+  "type=double": {
+   "model": "cobblemon_sanctuary:block/poke_tiles"
+  }
+ }
+}

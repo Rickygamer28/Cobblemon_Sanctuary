@@ -151,11 +151,14 @@ object ModContent {
                 output.accept(HUGE_POKEMON_BED_ITEM.get())
                 output.accept(BOUNCY_BALL_ITEM.get())
                 output.accept(FEEDING_TROUGH_ITEM.get())
+                // the valley's decorations
+                for (r in Decor.ALL) output.accept(r.get().asItem())
             }
             .build()
     }
 
     init {
+        Decor.init()
         BLOCK_ENTITIES += BASKET_LINK_ENTITY
         BLOCK_ENTITIES += INCUBATOR_ENTITY
         TABS += TAB

@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "side": "cobblemon_sanctuary:block/paw_paving_sand_side",
+  "top": "cobblemon_sanctuary:block/paw_paving_sand_top",
+  "bottom": "cobblemon_sanctuary:block/paw_paving_sand_side"
+ }
+}

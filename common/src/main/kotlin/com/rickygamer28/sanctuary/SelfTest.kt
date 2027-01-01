@@ -699,7 +699,9 @@ object SelfTest {
                 val at = base.offset(i * 24, 0, 0)
                 level.getChunkAt(at)
                 val props = s.props.size
+                val keep = s.fixtures.filterKeys { it == kind || it == "decor:$kind" }.mapValues { it.value.toHashSet() }
                 com.rickygamer28.sanctuary.world.TownBuildings.showcase(level, s, kind, at)
+                for (k in listOf(kind, "decor:$kind")) { val v = keep[k]; if (v == null) s.fixtures.remove(k) else s.fixtures[k] = v }
                 val found = HashMap<String, Int>()
                 for (dx in -7..7) for (dz in -7..7) for (dy in 0..6) {
                     val id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(at.offset(dx, dy, dz)).block)
@@ -727,6 +729,7 @@ object SelfTest {
             val at = base.offset(i * 32, 0, 0)
             for (dx in -1..1) for (dz in -1..1) level.getChunk((at.x shr 4) + dx, (at.z shr 4) + dz)
             val keepFix = s.fixtures[kind]?.toHashSet()
+            val keepDecor = s.fixtures["decor:$kind"]?.toHashSet()
             val props = s.props.size
             T.showcase(level, s, kind, at)
             val made = HashMap<String, Int>()
@@ -754,10 +757,11 @@ object SelfTest {
             log(line)
             runCatching { picture(level, at, "selftest-build-$kind.png") }
             if (keepFix == null) s.fixtures.remove(kind) else s.fixtures[kind] = keepFix
+            if (keepDecor == null) s.fixtures.remove("decor:$kind") else s.fixtures["decor:$kind"] = keepDecor
         }
         s.props.keys.removeIf { BlockPos.of(it).x > s.center.x + 3000 }
         // the town's machines can't be taken away
-        for ((kind, set) in s.fixtures) set.firstOrNull()?.let { packed ->
+        for ((kind, set) in s.fixtures) if (!kind.startsWith("decor:")) set.firstOrNull()?.let { packed ->
             val p = BlockPos.of(packed)
             val st = level.getBlockState(p)
             // (asked of the test's own valley: the test keeps another, unbuilt one at the same spot for its river plans)
