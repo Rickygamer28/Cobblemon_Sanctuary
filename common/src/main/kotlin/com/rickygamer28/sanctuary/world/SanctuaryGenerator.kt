@@ -810,14 +810,13 @@ object SanctuaryGenerator {
                 if (!level.hasChunk(nx shr 4, nz shr 4)) return "unloaded"
                 val g = ground(nx, nz)
                 if (nk in seen) continue
-                // (a habitat piece's blocks beside it aren't ground to fill up to: it may be taken down again)
-                if (g > top + 1 && (HabitatUpgrades.covers(s, nx, nz) || Landmarks.near(s, nx, nz) || Dens.covers(s, nx, nz))) return "a piece beside"
                 // (nor ground beside it that's still to be built again, standing higher than its land will: filled up
                 // to it, this would be left a pillar once it's lowered)
                 if (g > top + 1 && g > BiomeDresser.targetHeight(s, nx, nz, ring) + 1 &&
                     ColumnOrder.indexOf(nx - s.center.x, nz - s.center.z).let { it >= 0 && !s.dressed.get(it) }) return "high side still to be built"
-                // (nor something built standing tall beside it, not the land: what's left of a building that moved, say)
-                if (g > BiomeDresser.targetHeight(s, nx, nz, ring) + 3) {
+                // (nor something built standing tall beside it that isn't one of the valley's own pieces, landmarks or
+                // dens, which stay: what's left of a building that moved, say, or an old look's trees)
+                if (g > BiomeDresser.targetHeight(s, nx, nz, ring) + 3 && !HabitatUpgrades.covers(s, nx, nz) && !Landmarks.near(s, nx, nz) && !Dens.covers(s, nx, nz)) {
                     val side = level.getBlockState(BlockPos(nx, g, nz))
                     // (or a giant mushroom's stem or cap: a look's old mushrooms come down after the land's rebuilt)
                     if (side.block is net.minecraft.world.level.block.HugeMushroomBlock) return "a giant mushroom beside"
