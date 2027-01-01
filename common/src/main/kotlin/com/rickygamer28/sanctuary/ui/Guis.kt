@@ -666,6 +666,8 @@ object ScreenActions {
                     val packed = com.rickygamer28.sanctuary.life.PackUp.pack(level, s)
                     if (packed > 0) say(player, "$packed thing${if (packed == 1) "" else "s"} players placed in the valley were picked up and go back to the owner.", ChatFormatting.GRAY)
                     s.reshape()
+                    // (the events going on were for the old valley: they end, and come again over the new one)
+                    runCatching { com.rickygamer28.sanctuary.life.NightEvents.stop(s); com.rickygamer28.sanctuary.life.Spectacles.stop(s) }
                     Sanctuaries.data(level).setDirty()
                     say(player, "Reshaping the valley. Stay inside so it stays loaded.", ChatFormatting.GREEN)
                 }

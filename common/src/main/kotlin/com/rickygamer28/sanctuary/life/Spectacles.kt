@@ -706,17 +706,21 @@ object Spectacles {
     /** Hangs an aurora over the snowy habitat for [ticks]. Returns why not, or null. */
     fun aurora(level: ServerLevel, s: Sanctuary, ticks: Long): String? {
         if (s.id in auroras) return "There's already an aurora."
-        val hb = s.habitats["ice"] ?: return "This sanctuary has no snowy peak (the Ice habitat isn't unlocked)."
-        val peak = BiomeDresser.peakOf(s, "ice")
-        val px = peak?.first ?: hb.x.toDouble(); val pz = peak?.second ?: hb.z.toDouble()
-        val top = if (level.hasChunk(px.toInt() shr 4, pz.toInt() shr 4)) level.getHeight(Heightmap.Types.MOTION_BLOCKING, px.toInt(), pz.toInt()) else 140
+        if (s.habitats["ice"] == null) return "This sanctuary has no snowy peak (the Ice habitat isn't unlocked)."
         val now = time(level)
-        // over the whole habitat, well above its peak, lying along it
-        val a = Aurora(s.id, hb.x.toDouble(), hb.z.toDouble(), max(hb.radial, hb.along) * 0.95, hb.angle + Math.PI / 2, max(top + 26.0, 140.0),
-            level.random.nextLong(), now, now + ticks)
+        val a = placeAurora(level, s, level.random.nextLong(), now, now + ticks) ?: return "This sanctuary has no snowy peak (the Ice habitat isn't unlocked)."
         auroras[s.id] = a
         told.remove(a.key)
         return null
+    }
+
+    /** An aurora over the whole of the Ice habitat as it is now, well above its peak, lying along it. */
+    private fun placeAurora(level: ServerLevel, s: Sanctuary, seed: Long, start: Long, end: Long): Aurora? {
+        val hb = s.habitats["ice"] ?: return null
+        val peak = BiomeDresser.peakOf(s, "ice")
+        val px = peak?.first ?: hb.x.toDouble(); val pz = peak?.second ?: hb.z.toDouble()
+        val top = if (level.hasChunk(px.toInt() shr 4, pz.toInt() shr 4)) level.getHeight(Heightmap.Types.MOTION_BLOCKING, px.toInt(), pz.toInt()) else 140
+        return Aurora(s.id, hb.x.toDouble(), hb.z.toDouble(), max(hb.radial, hb.along) * 0.95, hb.angle + Math.PI / 2, max(top + 26.0, 140.0), seed, start, end)
     }
 
     private fun auroraMsg(a: Aurora) = tag("aurora") {
@@ -734,10 +738,30 @@ object Spectacles {
     private fun auroras(level: ServerLevel, now: Long) {
         if (auroras.isEmpty()) return
         val ended = ArrayList<UUID>()
+        val moved = ArrayList<Aurora>()
         for (a in auroras.values) {
             if (now >= a.end) { ended += a.s; continue }
-            if (now % 20L == 0L) tellLate(level, a.key, Vec3(a.x, a.y, a.z), 500.0) { auroraMsg(a) }
+            if (now % 20L != 0L) continue
+            // it keeps to the Ice habitat: when the valley's rebuilt and the habitat moves, so does the aurora (and
+            // it fades if the habitat's gone)
+            val s = Sanctuaries.data(level).sanctuaries[a.s]
+            val hb = s?.habitats?.get("ice")
+            if (s == null || hb == null || "ice" !in s.unlocked) {
+                fx(viewers(level, Vec3(a.x, a.y, a.z), 500.0), tag("aurora_end") {})
+                ended += a.s; continue
+            }
+            if (abs(hb.x - a.x) > 2.0 || abs(hb.z - a.z) > 2.0 || abs(max(hb.radial, hb.along) * 0.95 - a.ext) > 2.0) {
+                placeAurora(level, s, a.seed, a.start, a.end)?.let { n ->
+                    fx(viewers(level, Vec3(a.x, a.y, a.z), 500.0), tag("aurora_end") {})
+                    told.remove(a.key)
+                    moved += n
+                    tellLate(level, n.key, Vec3(n.x, n.y, n.z), 500.0) { auroraMsg(n) }
+                }
+                continue
+            }
+            tellLate(level, a.key, Vec3(a.x, a.y, a.z), 500.0) { auroraMsg(a) }
         }
+        for (n in moved) auroras[n.s] = n
         ended.forEach { id -> auroras[id]?.let { told.remove(it.key) }; auroras.remove(id) }
     }
 

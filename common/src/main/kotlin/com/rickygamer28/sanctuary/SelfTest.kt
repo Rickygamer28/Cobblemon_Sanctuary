@@ -33,6 +33,8 @@ import java.util.UUID
  */
 object SelfTest {
     private val sizeArg: String? = System.getProperty("sanctuary.selftest")
+    /** Only the first build, then the report (a timing test of a big valley). */
+    private val firstOnly: Boolean = System.getProperty("sanctuary.selftest.first") == "true"
     val active get() = sizeArg != null
 
     private var s: Sanctuary? = null
@@ -103,6 +105,13 @@ object SelfTest {
             0 -> {
                 log("== build 1 (fresh valley, no rivers yet) finished in ${"%.0f".format(secs)} s${if (timedOut) " (TIMED OUT)" else ""}")
                 scan(level, sanctuary)
+                if (firstOnly) {
+                    log("total test time ${(now - startedAt) / 20} s")
+                    File("selftest-report.txt").writeText(report.toString())
+                    CobblemonSanctuary.LOGGER.info("[selftest] done (first build only), report written")
+                    server.halt(false)
+                    return
+                }
                 // the rivers come to the finished valley, as an update brings them to an older world: the check at
                 // the next server start digs them in
                 riversOff = false
