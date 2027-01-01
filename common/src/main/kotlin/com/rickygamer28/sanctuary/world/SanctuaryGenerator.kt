@@ -318,12 +318,38 @@ object SanctuaryGenerator {
     }
 
     /**
-     * The columns a partial check goes over: those in every chunk the builder worked in, and the chunks around
-     * them (trees, water and the checks' own look at the neighbours reach over), in building order. Null when
-     * that's most of the valley anyway: then it's all checked.
+     * The columns a partial check goes over: those the builder worked on and everything within [MARGIN] blocks of
+     * them (trees, water and the checks' own look at the neighbours reach that far), in building order. Null when
+     * that's most of the valley anyway: then it's all checked. (It used to be the whole chunk of each, and the chunks
+     * round it: a pond redone meant checking 2 300 columns for every one that changed.)
      */
     private fun focusList(s: Sanctuary, total: Int): IntArray? {
         val t = toCheck[s.id] ?: return IntArray(0)
+        val side = 2 * MARGIN + 1
+        if (t.cardinality().toLong() * side * side > total) {
+            // (so many that the margins would cover most of it: by chunk, as before, or the whole valley)
+            return byChunk(s, t, total)
+        }
+        val out = java.util.BitSet(total)
+        var c = t.nextSetBit(0)
+        while (c >= 0) {
+            val x = ColumnOrder.dx[c]
+            val z = ColumnOrder.dz[c]
+            for (ox in -MARGIN..MARGIN) for (oz in -MARGIN..MARGIN) {
+                val idx = ColumnOrder.indexOf(x + ox, z + oz)
+                if (idx in 0 until total) out.set(idx)
+            }
+            c = t.nextSetBit(c + 1)
+        }
+        if (out.cardinality() > total / 2) return null
+        return out.stream().toArray()
+    }
+
+    /** How far round a changed column the partial check looks. */
+    private const val MARGIN = 8
+
+    /** The partial check by chunk: every chunk the builder worked in, and the chunks round them. */
+    private fun byChunk(s: Sanctuary, t: java.util.BitSet, total: Int): IntArray? {
         val chunks = HashSet<Long>()
         var c = t.nextSetBit(0)
         while (c >= 0) {
@@ -745,6 +771,20 @@ object SanctuaryGenerator {
         fun ground(px: Int, pz: Int) = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz) - 1
         fun pack(px: Int, pz: Int) = (px.toLong() shl 32) or (pz.toLong() and 0xFFFFFFFFL)
         val top = ground(x, z)
+        // (quickly first: a hole's edge always has a side two or more higher, and no side lower than a block down;
+        // most columns have neither, and a hole is filled from its edge, so the rest needn't be looked round)
+        if (!dry) {
+            var wall = false
+            for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                val nx = x + d.stepX
+                val nz = z + d.stepZ
+                if (!level.hasChunk(nx shr 4, nz shr 4)) return "unloaded"
+                val g = ground(nx, nz)
+                if (g < top - 1) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
+                if (g >= top + 2) wall = true
+            }
+            if (!wall) return "no wall beside"
+        }
         // (dry ground only: a pool or a stream is meant to lie low; and never a cave's mouth)
         if (!level.getFluidState(BlockPos(x, top + 1, z)).isEmpty || !level.getFluidState(BlockPos(x, top, z)).isEmpty) return "wet"
         if (Caves.at(s, x, z) != null) return "cave"
@@ -1245,7 +1285,12 @@ object SanctuaryGenerator {
         // the region map is laid out once the residents are counted: wait for it
         if (!s.planned) return
         // the valley's plan (every column's height) for the land as it is now: worked out first, a slice a tick
-        if (!HeightPlan.ensure(s, buildMillis(level))) return
+        if (!HeightPlan.ensure(s, buildMillis(level))) {
+            // (meanwhile the chunks the first pass starts in are loaded, so it doesn't wait for them: on a big valley
+            // the plan takes a few seconds, and the clearing used to stop for chunk after chunk once it began)
+            if (s.generationDirty || cursors.containsKey(s.id)) prefetch(level, s, cursors[s.id] ?: 0, total(s), level.gameTime, 16000)
+            return
+        }
         val now = level.gameTime
         pocketsMoved(s)
         // while it's being built: bridges go up where the land around a crossing is finished
