@@ -819,6 +819,8 @@ object SanctuaryGenerator {
                 // (nor something built standing tall beside it, not the land: what's left of a building that moved, say)
                 if (g > BiomeDresser.targetHeight(s, nx, nz, ring) + 3) {
                     val side = level.getBlockState(BlockPos(nx, g, nz))
+                    // (or a giant mushroom's stem or cap: a look's old mushrooms come down after the land's rebuilt)
+                    if (side.block is net.minecraft.world.level.block.HugeMushroomBlock) return "a giant mushroom beside"
                     if (!BiomeDresser.isNatural(side) && !side.`is`(net.minecraft.tags.BlockTags.LOGS) && !side.`is`(net.minecraft.tags.BlockTags.LEAVES)) return "something built beside"
                 }
                 // a way out: lower ground beside it, or a step of one up
