@@ -324,7 +324,10 @@ object SanctuaryGenerator {
      * them (trees, water and the checks' own look at the neighbours reach over, and ground a rebuilt column's
      * neighbours left lower), in building order. Null when that's most of the valley anyway: then it's all checked.
      */
-    private fun focusList(s: Sanctuary, total: Int): IntArray? = byChunk(s, checking[s.id] ?: return IntArray(0), total)
+    private fun focusList(s: Sanctuary, total: Int): IntArray? {
+        val t = checking[s.id] ?: return IntArray(0)
+        return byChunk(s, t, total)
+    }
 
     /** The partial check by chunk: every chunk the builder worked in, and the chunks round them. */
     private fun byChunk(s: Sanctuary, t: java.util.BitSet, total: Int): IntArray? {
