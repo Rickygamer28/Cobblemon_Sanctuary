@@ -3,15 +3,15 @@
  "category": "building",
  "pattern": [
   "SSS",
-  "SBS",
+  "SFS",
   "SSS"
  ],
  "key": {
   "S": {
    "item": "minecraft:stone"
   },
-  "B": {
-   "item": "minecraft:nautilus_shell"
+  "F": {
+   "item": "cobblemon:helix_fossil"
   }
  },
  "result": {

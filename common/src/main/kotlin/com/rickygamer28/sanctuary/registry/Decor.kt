@@ -32,14 +32,16 @@ object Decor {
     /** Every decoration block (and, for the client, the ones drawn with see-through bits). */
     val ALL = ArrayList<Reg<out Block>>()
     val CUTOUT = ArrayList<Reg<out Block>>()
+    val CUTOUT_MIPPED = ArrayList<Reg<out Block>>()
 
     private fun box(x0: Double, y0: Double, z0: Double, x1: Double, y1: Double, z1: Double) = Block.box(x0, y0, z0, x1, y1, z1)
-    private fun <T : Block> block(id: String, cutout: Boolean = false, f: () -> T): Reg<T> {
+    private fun <T : Block> block(id: String, cutout: Boolean = false, mipped: Boolean = false, f: () -> T): Reg<T> {
         val r = Reg(id, f)
         ModContent.BLOCKS += r
         ModContent.ITEMS += Reg(id) { BlockItem(r.get(), Item.Properties()) }
         ALL += r
         if (cutout) CUTOUT += r
+        if (mipped) CUTOUT_MIPPED += r
         return r
     }
     private fun props(color: MapColor, sound: SoundType, strength: Float = 1.2f) = Properties.of().mapColor(color).strength(strength).sound(sound)
@@ -51,8 +53,11 @@ object Decor {
     val PAW_PAVING = block("paw_paving") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
     val PAW_PAVING_SAND = block("paw_paving_sand") { Block(props(MapColor.SAND, SoundType.STONE, 1.0f)) }
     val INCENSE_BURNER = block("incense_burner") { IncenseBurnerBlock(props(MapColor.COLOR_ORANGE, SoundType.COPPER, 1.0f).lightLevel { 6 }.noOcclusion()) }
-    val HELIX_FOSSIL = block("helix_fossil_block") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
-    val DOME_FOSSIL = block("dome_fossil_block") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) }
+    /** Fossil stone: the game's stone with one of Cobblemon's fossils set into it. */
+    val FOSSIL_KINDS = listOf("helix", "dome", "amber", "root", "claw", "skull", "armor", "cover", "plume", "jaw", "sail", "bird", "fish", "drake", "dino")
+    val FOSSILS = FOSSIL_KINDS.associateWith { f -> block("${f}_fossil_block", mipped = true) { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) } }
+    val HELIX_FOSSIL = FOSSILS.getValue("helix")
+    val DOME_FOSSIL = FOSSILS.getValue("dome")
     val OLD_AMBER = block("old_amber_block") { Block(props(MapColor.COLOR_ORANGE, SoundType.GLASS, 1.0f).lightLevel { 7 }) }
     val POKE_TILES = block("poke_tiles") { Block(props(MapColor.COLOR_RED, SoundType.STONE, 1.5f)) }
     val POKE_TILE_SLAB = block("poke_tile_slab") { SlabBlock(props(MapColor.COLOR_RED, SoundType.STONE, 1.5f)) }
@@ -72,6 +77,9 @@ object Decor {
     fun init() {}
 
     fun st(r: Reg<out Block>): BlockState = r.get().defaultBlockState()
+
+    /** A fossil stone, picked with [r]. */
+    fun fossil(r: kotlin.random.Random): Reg<out Block> = FOSSILS.getValue(FOSSIL_KINDS[r.nextInt(FOSSIL_KINDS.size)])
     fun statue(type: String): Reg<out Block>? = STATUES[type]
     fun banner(type: String): Reg<out Block>? = BANNERS[type]
 }

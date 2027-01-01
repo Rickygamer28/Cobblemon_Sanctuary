@@ -65,5 +65,18 @@
   "block.cobblemon_sanctuary.fairy_type_statue": "Fairy Type Statue",
   "block.cobblemon_sanctuary.fairy_type_banner": "Fairy Type Banner",
   "block.cobblemon_sanctuary.ball_cushion": "Poké Ball Cushion",
-  "block.cobblemon_sanctuary.trail_marker": "Trail Marker"
+  "block.cobblemon_sanctuary.trail_marker": "Trail Marker",
+  "block.cobblemon_sanctuary.amber_fossil_block": "Old Amber Fossil Stone",
+  "block.cobblemon_sanctuary.root_fossil_block": "Root Fossil Stone",
+  "block.cobblemon_sanctuary.claw_fossil_block": "Claw Fossil Stone",
+  "block.cobblemon_sanctuary.skull_fossil_block": "Skull Fossil Stone",
+  "block.cobblemon_sanctuary.armor_fossil_block": "Armor Fossil Stone",
+  "block.cobblemon_sanctuary.cover_fossil_block": "Cover Fossil Stone",
+  "block.cobblemon_sanctuary.plume_fossil_block": "Plume Fossil Stone",
+  "block.cobblemon_sanctuary.jaw_fossil_block": "Jaw Fossil Stone",
+  "block.cobblemon_sanctuary.sail_fossil_block": "Sail Fossil Stone",
+  "block.cobblemon_sanctuary.bird_fossil_block": "Fossilized Bird Stone",
+  "block.cobblemon_sanctuary.fish_fossil_block": "Fossilized Fish Stone",
+  "block.cobblemon_sanctuary.drake_fossil_block": "Fossilized Drake Stone",
+  "block.cobblemon_sanctuary.dino_fossil_block": "Fossilized Dino Stone"
 }

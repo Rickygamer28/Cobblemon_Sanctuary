@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "pattern": [
+  "SSS",
+  "SFS",
+  "SSS"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stone"
+  },
+  "F": {
+   "item": "cobblemon:jaw_fossil"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:jaw_fossil_block",
+  "count": 8
+ }
+}

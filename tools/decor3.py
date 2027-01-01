@@ -51,10 +51,10 @@ STONE = hexc(0xB9B4AA); STONE_D = hexc(0x8A857C); STONE_L = hexc(0xD8D4CA)
 
 # ================================================================== materials
 # glossy red/white of a Poké Ball: smooth, a sheen along the top edge
-tex('m_red', lambda x, y: mix(RED_L, RED, min(1, y / 6)) if y < 7 else mix(RED, RED_D, (y - 7) / 12))
-tex('m_red_top', lambda x, y: RED_L if (x - 5) ** 2 + (y - 5) ** 2 < 5 else (mix(RED, RED_L, 0.35) if (x - 5) ** 2 + (y - 5) ** 2 < 14 else RED))
-tex('m_white', lambda x, y: mix(WHITE_L, WHITE, min(1, y / 5)) if y < 8 else mix(WHITE, WHITE_D, (y - 8) / 10))
-tex('m_white_top', lambda x, y: WHITE_L if (x - 5) ** 2 + (y - 5) ** 2 < 8 else WHITE)
+tex('m_red', lambda x, y: mix(hexc(0xE8463C), RED, min(1, y / 7)) if y < 8 else mix(RED, RED_D, (y - 8) / 10))
+tex('m_red_top', lambda x, y: mix(hexc(0xFF9A90), hexc(0xE8463C), min(1, math.hypot(x - 5.5, y - 5.5) / 3.2)) if math.hypot(x - 5.5, y - 5.5) < 3.2 else hexc(0xE0403A))
+tex('m_white', lambda x, y: mix(WHITE_L, WHITE, min(1, y / 8)) if y < 9 else mix(WHITE, WHITE_D, (y - 9) / 8))
+tex('m_white_top', lambda x, y: WHITE_L if math.hypot(x - 5.5, y - 5.5) < 3 else WHITE)
 tex('m_ink', lambda x, y: INK_L if y == 0 else INK)
 def button(x, y):
     d = math.hypot(x - 7.5, y - 7.5)
@@ -206,8 +206,8 @@ tex('m_sign_arrow', sign_arrow)
 tex('m_marker_cap', lambda x, y: (WHITE_L if math.hypot(x - 7.5, y - 7.5) < 2 else jit(hexc(0x35A46E) if math.hypot(x - 7.5, y - 7.5) < 6.5 else hexc(0x237A4E), 4)))
 
 # the cushion: soft fabric with stitching
-tex('m_fabric_red', lambda x, y: (RED_D if (x + 2) % 5 == 0 and y % 2 == 0 and y in (2, 13) or y in (1, 14) and x % 2 == 0 else jit(mix(RED_L, RED, y / 10) if y < 10 else mix(RED, RED_D, (y - 10) / 6), 3)))
-tex('m_fabric_white', lambda x, y: (WHITE_D if y in (1, 14) and x % 2 == 0 else jit(mix(WHITE_L, WHITE, y / 10) if y < 10 else mix(WHITE, WHITE_D, (y - 10) / 6), 3)))
+tex('m_fabric_red', lambda x, y: jit(mix(hexc(0xE8463C), RED, y / 16) if (x + y) % 7 else mix(RED, RED_D, 0.3), 2))
+tex('m_fabric_white', lambda x, y: jit(mix(WHITE_L, WHITE_D, y / 20) if (x + y) % 7 else WHITE_D, 2))
 def ball_top(x, y):
     d = math.hypot(x - 7.5, y - 7.5)
     if d < 1.6: return WHITE_L
@@ -418,6 +418,27 @@ def octo(y0, y1, r, tex, top=None, bottom=None, cx=8, cz=8, k=0.62):
         box([cx - a, y0, cz - r], [cx + a, y1, cz + r], tex, top, bottom),
         box([cx - (r + a) / 2, y0, cz - (r + a) / 2], [cx + (r + a) / 2, y1, cz + (r + a) / 2], tex, top, bottom),
     ]
+def disc(y0, y1, r, tex, top=None, bottom=None, cx=8, cz=8):
+    """A round layer of radius [r]: three boxes, a circle from above."""
+    if r < 1.3: return [box([cx - r, y0, cz - r], [cx + r, y1, cz + r], tex, top, bottom)]
+    a, m = r * 0.56, r * 0.84
+    return [box([cx - r, y0, cz - a], [cx + r, y1, cz + a], tex, top, bottom),
+            box([cx - a, y0, cz - r], [cx + a, y1, cz + r], tex, top, bottom),
+            box([cx - m, y0, cz - m], [cx + m, y1, cz + m], tex, top, bottom)]
+def ball(cy, r, y0, y1, step, pick, cx=8, cz=8, ry=None):
+    """Layers of a ball (or, with [ry], a squashed one) from y0 to y1; pick(y) gives each layer's (side, top) textures."""
+    ry = ry or r
+    out = []
+    y = y0
+    while y < y1 - 1e-6:
+        yn = min(y1, y + step)
+        mid = (y + yn) / 2
+        k = 1 - ((mid - cy) / ry) ** 2
+        if k > 0:
+            side, top = pick(mid)
+            out += disc(y, yn, r * math.sqrt(k), side, top, top, cx, cz)
+        y = yn
+    return out
 def model(name, textures, elements, cutout=False, display=None):
     m = {}
     if cutout: m['render_type'] = 'minecraft:cutout'
@@ -430,18 +451,27 @@ def model(name, textures, elements, cutout=False, display=None):
 def cube(name, textures, parent):
     json.dump({'parent': parent, 'textures': textures}, open(f'{A}/models/block/{name}.json', 'w'), indent=1)
 
-# ---- Poké Ball lamp: a glossy ball on a little iron stand, its button on two sides
-els = [box([5, 0, 5], [11, 1, 11], '#iron', top='#iron'), box([6.5, 1, 6.5], [9.5, 2.5, 9.5], '#iron'), box([6, 2.2, 6], [10, 3, 10], '#iron')]
-els += octo(3, 4, 3.8, '#white', '#white_top') + octo(4, 5.5, 4.9, '#white', '#white_top') + octo(5.5, 7.5, 5.3, '#white', '#white_top')
-els += octo(7.5, 8.5, 5.5, '#ink', '#ink')
-els += octo(8.5, 10.5, 5.3, '#red', '#red_top') + octo(10.5, 12, 4.9, '#red', '#red_top') + octo(12, 13, 3.8, '#red', '#red_top')
-for z0, z1, z2 in ((2.4, 2.8, 2.1), (13.2, 13.6, 13.6)):
-    els.append(full_uv(box([5.6, 5.6, z0], [10.4, 10.4, z1], '#ink')))
-    c = box([6.6, 6.6, min(z2, z0)], [9.4, 9.4, max(z2, z1)], '#glow')
-    for k in c['faces']: c['faces'][k]['uv'] = [4, 4, 12, 12]
-    els.append(c)
+# ---- Poké Ball lamp: a round, glossy ball on an iron stand, a raised button glowing on its front and back
+els = disc(0, 0.8, 3.2, '#iron', '#iron') + disc(0.8, 2.2, 1.5, '#iron', '#iron') + disc(2.2, 3, 2.4, '#iron', '#iron')
+def lamp_pick(y):
+    if y < 7.6: return ('#white', '#white_top')
+    if y < 8.4: return ('#ink', '#ink')
+    return ('#red', '#red_top')
+els += ball(8, 5.2, 2.8, 13.2, 0.6, lamp_pick)
+els += disc(7.6, 8.4, 5.35, '#ink', '#ink')
+for sign in (-1, 1):
+    zf = 8 + sign * 5.15          # the ball's surface there
+    zo = zf + sign * 0.5
+    z0, z1 = min(zf, zo), max(zf, zo)
+    for (x0, x1, y0, y1) in ((5.6, 10.4, 6.6, 9.4), (6.6, 9.4, 5.6, 10.4), (6.1, 9.9, 6.1, 9.9)):
+        els.append(box([x0, y0, z0], [x1, y1, z1], '#ink', top='#ink'))
+    zi0, zi1 = (z0 - 0.3, z0) if sign < 0 else (z1, z1 + 0.3)
+    for (x0, x1, y0, y1) in ((6.5, 9.5, 7.1, 8.9), (7.1, 8.9, 6.5, 9.5)):
+        g = box([x0, y0, zi0], [x1, y1, zi1], '#glow')
+        for k in g['faces']: g['faces'][k]['uv'] = [5, 5, 11, 11]
+        els.append(g)
 model('poke_lamp', {'red': T('m_red'), 'red_top': T('m_red_top'), 'white': T('m_white'), 'white_top': T('m_white_top'), 'ink': T('m_ink'),
-                    'button': T('m_button'), 'glow': T('m_button'), 'iron': T('m_iron'), 'particle': T('m_red')}, els)
+                    'glow': T('m_button'), 'iron': T('m_iron'), 'particle': T('m_red')}, els)
 
 # ---- Poké Ball planter: a half ball for a pot, soil, three flowers with leaves
 els = octo(0, 1.5, 3.3, '#white', '#white_top') + octo(1.5, 3.5, 4.5, '#white', '#white_top') + octo(3.5, 5, 5.1, '#white', '#white_top')
@@ -512,17 +542,19 @@ els[-1]['faces']['north']['uv'] = [0, 0, 16, 16]
 model('healing_counter', {'body': T('m_counter_body'), 'top': T('m_counter_top'), 'tray': T('m_tray'), 'dark': T('m_iron_dark'), 'white': T('m_white'),
                           'ink': T('m_ink'), 'red': T('m_red'), 'red_top': T('m_red_top'), 'screen': T('m_screen'), 'particle': T('m_counter_body')}, els)
 
-# ---- Poké Ball cushion: a soft dome, the ball's pattern on top, a button in the middle
+# ---- Poké Ball cushion: a soft, squashed dome with the ball's pattern over it, a tufted button in the middle
 els = []
-for (y0, y1, r) in ((0, 2.5, 6.6), (2.5, 4, 6.1), (4, 5, 4.9)):
-    for e in octo(y0, y1, r, '#split_w', '#top'):
-        e['faces']['north']['texture'] = '#red'; e['faces']['south']['texture'] = '#white'; e['faces']['east']['texture'] = '#split_e'
-        e['faces']['down']['texture'] = '#white'
-        els.append(e)
-els.append(box([6.6, 5, 6.6], [9.4, 5.6, 9.4], '#button', top='#button'))
-els[-1]['faces']['up']['uv'] = [0, 0, 16, 16]
-model('ball_cushion', {'split_w': T('m_fabric_split_w'), 'split_e': T('m_fabric_split_e'), 'top': T('m_ball_top'), 'red': T('m_fabric_red'), 'white': T('m_fabric_white'), 'button': T('m_button'),
-                       'particle': T('m_fabric_red')}, els)
+for e in ball(0, 7.0, 0, 5.2, 0.55, lambda y: ('#split_w', '#top'), ry=5.4) + disc(0, 0.6, 6.6, '#split_w', '#top'):
+    e['faces']['north']['texture'] = '#red'; e['faces']['south']['texture'] = '#white'; e['faces']['east']['texture'] = '#split_e'
+    e['faces']['down']['texture'] = '#white'
+    els.append(e)
+for (x0, x1, z0, z1) in ((6.6, 9.4, 7.2, 8.8), (7.2, 8.8, 6.6, 9.4)):
+    bt = box([x0, 5.1, z0], [x1, 5.7, z1], '#ink', top='#button')
+    bt['faces']['up']['uv'] = [x0 * 16 / 16 - 0, z0, x1, z1]
+    bt['faces']['up']['uv'] = [(x0 - 6.6) / 2.8 * 16, (z0 - 6.6) / 2.8 * 16, (x1 - 6.6) / 2.8 * 16, (z1 - 6.6) / 2.8 * 16]
+    els.append(bt)
+model('ball_cushion', {'split_w': T('m_fabric_split_w'), 'split_e': T('m_fabric_split_e'), 'top': T('m_ball_top'), 'red': T('m_fabric_red'), 'white': T('m_fabric_white'),
+                       'button': T('m_button'), 'ink': T('m_ink'), 'particle': T('m_fabric_red')}, els)
 
 # ---- incense burner: a bronze censer on three legs, handles, a pierced lid glowing within
 els = [box([4, 0, 4], [5.2, 2, 5.2], '#plain'), box([10.8, 0, 4], [12, 2, 5.2], '#plain'), box([7.4, 0, 10.8], [8.6, 2, 12], '#plain')]

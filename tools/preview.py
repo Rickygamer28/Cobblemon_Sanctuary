@@ -77,16 +77,54 @@ def norm(v):
     l = math.sqrt(sum(c * c for c in v)) or 1
     return tuple(c / l for c in v)
 
+import numpy as np
+
+def _stone():
+    # (the game's stone isn't ours to copy: a stand-in grey for the preview only)
+    import random as _r
+    _r.seed(3)
+    im = Image.new('RGBA', (16, 16))
+    for y in range(16):
+        for x in range(16):
+            k = 125 + _r.randint(-14, 14)
+            im.putpixel((x, y), (k, k, k, 255))
+    return im
+
+def texture2(tex, key):
+    n = 0
+    while key.startswith('#') and n < 10: key = tex.get(key[1:], 'missing'); n += 1
+    if key == 'minecraft:block/stone':
+        if key not in _cache: _cache[key] = _stone()
+        return _cache[key]
+    return texture(tex, key)
+
 def render(ref, size=256, scale=None, yaw=0):
     tex, els = resolve(ref)
     S = scale or size / 30.0
-    img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
     ox, oy = size / 2, size * 0.58
+    colour = np.zeros((size, size, 4), dtype=np.uint8)
+    zbuf = np.full((size, size), -1e9)
     def proj(p):
         x, y, z = p[0] - 8, p[1] - 8, p[2] - 8
-        return (ox + (x - z) * S * 0.866, oy + (x + z) * S * 0.5 - y * S)
-    polys = []
+        return (ox + (x - z) * S * 0.866, oy + (x + z) * S * 0.5 - y * S, x * VIEW[0] + y * VIEW[1] + z * VIEW[2])
+    def tri(a, b, c, col):
+        minx = max(0, int(math.floor(min(a[0], b[0], c[0])))); maxx = min(size - 1, int(math.ceil(max(a[0], b[0], c[0]))))
+        miny = max(0, int(math.floor(min(a[1], b[1], c[1])))); maxy = min(size - 1, int(math.ceil(max(a[1], b[1], c[1]))))
+        if minx > maxx or miny > maxy: return
+        den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(den) < 1e-9: return
+        xs, ys = np.meshgrid(np.arange(minx, maxx + 1) + 0.5, np.arange(miny, maxy + 1) + 0.5)
+        w1 = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / den
+        w2 = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / den
+        w3 = 1 - w1 - w2
+        inside = (w1 >= -0.02) & (w2 >= -0.02) & (w3 >= -0.02)
+        if not inside.any(): return
+        z = w1 * a[2] + w2 * b[2] + w3 * c[2]
+        zb = zbuf[miny:maxy + 1, minx:maxx + 1]
+        upd = inside & (z >= zb - 1e-6)
+        zb[upd] = z[upd]
+        cb = colour[miny:maxy + 1, minx:maxx + 1]
+        cb[upd] = col
     L = norm(LIGHT)
     for e in els or []:
         a, b = e['from'], e['to']
@@ -94,45 +132,39 @@ def render(ref, size=256, scale=None, yaw=0):
         for fname, fd in e['faces'].items():
             corners, nrm = FACE[fname]
             q = [rot_point(c, rot) for c in corners(a, b)]
-            nr = rot_point((nrm[0] + 8, nrm[1] + 8, nrm[2] + 8), dict(rot, origin=[8, 8, 8], rescale=False)) if rot else None
-            n = norm((nr[0] - 8, nr[1] - 8, nr[2] - 8)) if nr else nrm
-            t = texture(tex, fd['texture'])
+            if rot:
+                r2 = dict(rot); r2['origin'] = [0, 0, 0]; r2['rescale'] = False
+                n = norm(rot_point(nrm, r2))
+            else: n = nrm
+            t = texture2(tex, fd['texture'])
             if t is None: continue
             facing = sum(n[i] * VIEW[i] for i in range(3))
-            two_sided = abs(a[0] - b[0]) < 0.01 or abs(a[1] - b[1]) < 0.01 or abs(a[2] - b[2]) < 0.01
-            if facing <= 0 and not two_sided: continue
+            flat = abs(a[0] - b[0]) < 0.01 or abs(a[1] - b[1]) < 0.01 or abs(a[2] - b[2]) < 0.01
+            if facing <= 0 and not flat: continue
             uv = fd.get('uv') or DEFAULT_UV[fname](a, b)
-            light = 1.0 if e.get('shade') is False else (0.55 + 0.45 * max(0, sum(abs(n[i]) * (1 if n[i] * L[i] > 0 else 0.35) * abs(L[i]) for i in range(3))))
-            light = {'up': 1.0, 'south': 0.86, 'east': 0.72, 'north': 0.8, 'west': 0.8, 'down': 0.5}.get(fname, 0.8) if not rot else light
             if e.get('shade') is False: light = 1.0
-            cen = [sum(p[i] for p in q) / 4 for i in range(3)]
-            depth = sum((cen[i] - 8) * VIEW[i] for i in range(3))
-            polys.append((depth, q, t, uv, light, fd.get('rotation', 0)))
-    polys.sort(key=lambda p: p[0])
-    for depth, q, t, uv, light, frot in polys:
-        pts = [proj(p) for p in q]
-        u0, v0, u1, v1 = uv
-        tw, th = t.size
-        sx, sy = tw / 16.0, th / 16.0
-        nu = max(1, int(round(abs(u1 - u0) * sx))); nv = max(1, int(round(abs(v1 - v0) * sy)))
-        nu = min(nu, 32); nv = min(nv, 32)
-        for i in range(nu):
-            for j in range(nv):
-                fu, fv = (i + 0.5) / nu, (j + 0.5) / nv
-                # face texture rotation
-                ru, rv = fu, fv
-                for _ in range((frot // 90) % 4): ru, rv = rv, 1 - ru
-                tu = u0 + (u1 - u0) * ru; tv = v0 + (v1 - v0) * rv
-                c = t.getpixel((min(tw - 1, max(0, int(tu * sx))), min(th - 1, max(0, int(tv * sy)))))
-                if c[3] < 100: continue
-                def at(uu, vv):
-                    top = (pts[0][0] + (pts[1][0] - pts[0][0]) * uu, pts[0][1] + (pts[1][1] - pts[0][1]) * uu)
-                    bot = (pts[3][0] + (pts[2][0] - pts[3][0]) * uu, pts[3][1] + (pts[2][1] - pts[3][1]) * uu)
-                    return (top[0] + (bot[0] - top[0]) * vv, top[1] + (bot[1] - top[1]) * vv)
-                poly = [at(i / nu, j / nv), at((i + 1) / nu, j / nv), at((i + 1) / nu, (j + 1) / nv), at(i / nu, (j + 1) / nv)]
-                col = tuple(min(255, int(c[k] * light)) for k in range(3)) + (255,)
-                d.polygon(poly, fill=col, outline=col)
-    return img
+            else: light = max(0.45, min(1.0, 0.5 + 0.5 * (n[0] * 0.35 + n[1] * 1.0 + n[2] * 0.6) / 1.2 + 0.18))
+            u0, v0, u1, v1 = uv
+            tw, th = t.size
+            sx, sy = tw / 16.0, th / 16.0
+            nu = min(32, max(1, int(round(abs(u1 - u0) * sx)))); nv = min(32, max(1, int(round(abs(v1 - v0) * sy))))
+            P = [proj(p) for p in q]
+            frot = fd.get('rotation', 0)
+            def at(uu, vv):
+                top = [P[0][k] + (P[1][k] - P[0][k]) * uu for k in range(3)]
+                bot = [P[3][k] + (P[2][k] - P[3][k]) * uu for k in range(3)]
+                return [top[k] + (bot[k] - top[k]) * vv for k in range(3)]
+            for i in range(nu):
+                for j in range(nv):
+                    ru, rv = (i + 0.5) / nu, (j + 0.5) / nv
+                    for _ in range((frot // 90) % 4): ru, rv = rv, 1 - ru
+                    tu = u0 + (u1 - u0) * ru; tv = v0 + (v1 - v0) * rv
+                    c = t.getpixel((min(tw - 1, max(0, int(tu * sx))), min(th - 1, max(0, int(tv * sy)))))
+                    if c[3] < 100: continue
+                    col = np.array([min(255, int(c[k] * light)) for k in range(3)] + [255], dtype=np.uint8)
+                    p00, p10, p11, p01 = at(i / nu, j / nv), at((i + 1) / nu, j / nv), at((i + 1) / nu, (j + 1) / nv), at(i / nu, (j + 1) / nv)
+                    tri(p00, p10, p11, col); tri(p00, p11, p01, col)
+    return Image.fromarray(colour, 'RGBA')
 
 def sheet(names, out, tile=220, cols=8, title=None, lang=None):
     rows = (len(names) + cols - 1) // cols

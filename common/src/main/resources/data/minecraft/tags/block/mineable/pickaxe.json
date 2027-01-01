@@ -29,6 +29,19 @@
   "cobblemon_sanctuary:dragon_type_statue",
   "cobblemon_sanctuary:ghost_type_statue",
   "cobblemon_sanctuary:poison_type_statue",
-  "cobblemon_sanctuary:fairy_type_statue"
+  "cobblemon_sanctuary:fairy_type_statue",
+  "cobblemon_sanctuary:amber_fossil_block",
+  "cobblemon_sanctuary:root_fossil_block",
+  "cobblemon_sanctuary:claw_fossil_block",
+  "cobblemon_sanctuary:skull_fossil_block",
+  "cobblemon_sanctuary:armor_fossil_block",
+  "cobblemon_sanctuary:cover_fossil_block",
+  "cobblemon_sanctuary:plume_fossil_block",
+  "cobblemon_sanctuary:jaw_fossil_block",
+  "cobblemon_sanctuary:sail_fossil_block",
+  "cobblemon_sanctuary:bird_fossil_block",
+  "cobblemon_sanctuary:fish_fossil_block",
+  "cobblemon_sanctuary:drake_fossil_block",
+  "cobblemon_sanctuary:dino_fossil_block"
  ]
 }

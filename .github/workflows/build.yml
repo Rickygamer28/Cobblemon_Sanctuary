@@ -135,6 +135,8 @@ jobs:
             curl -fsSL -o installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEO/neoforge-$NEO-installer.jar"
             java -jar installer.jar --installServer > "$OUT/install.log" 2>&1
             curl -fsSL -o mods/cobblemon.jar "$COBBLE_URL"
+            # (Cobblemon's fossil and amber pictures, for the fossil stone's models to use)
+            unzip -l mods/cobblemon.jar | grep -iE "textures/(item|block)/.*(fossil|amber)" > "$OUT/cobblemon-fossil-textures.txt" || true
             KFF_URL=$(curl -fsSL 'https://api.modrinth.com/v2/project/kotlin-for-forge/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D' | jq -r '.[0].files[0].url')
             curl -fsSL -o mods/kotlinforforge.jar "$KFF_URL"
             # other mods we're compatible with, to check the mod starts cleanly beside them

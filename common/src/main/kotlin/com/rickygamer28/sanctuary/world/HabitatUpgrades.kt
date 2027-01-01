@@ -2872,7 +2872,7 @@ object HabitatUpgrades {
                 h == 1 && wi in 1..3 -> axis(Blocks.BONE_BLOCK, bone)
                 wi == 2 && (h == 0 || h == 2) -> axis(Blocks.BONE_BLOCK, Direction.Axis.Y)
                 h == 0 && (wi == 0 || wi == 4) -> bs(Blocks.SUSPICIOUS_GRAVEL)
-                h == 2 && (wi == 1 || wi == 3) -> decor(if (wi == 1) DC.HELIX_FOSSIL else DC.DOME_FOSSIL, mountainStone(b, r))
+                h == 2 && (wi == 1 || wi == 3) -> decor(DC.fossil(r), mountainStone(b, r))
                 else -> mountainStone(b, r)
             }
             val p = BlockPos(f.x(0, wi), y, f.z(0, wi))

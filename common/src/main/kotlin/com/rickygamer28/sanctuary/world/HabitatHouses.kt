@@ -830,7 +830,7 @@ internal object HabitatHouses {
                 l.put(a, w, yy, when {
                     frame && yy == y + 4 -> log(t.log, l.right.axis)
                     frame -> log(t.log)
-                    ore -> if (r.chance(0.2)) dec(DC.HELIX_FOSSIL, bs(Blocks.STONE)) else bs(r.pick(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.STONE))
+                    ore -> if (r.chance(0.25)) dec(DC.fossil(r), bs(Blocks.STONE)) else bs(r.pick(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.STONE))
                     else -> HabitatUpgrades.mountainStone(b, r)
                 })
             }
@@ -981,9 +981,8 @@ internal object HabitatHouses {
             l.ground(a, w, gy, when {
                 spine -> log(Blocks.BONE_BLOCK, l.fwd.axis)
                 rib -> log(Blocks.BONE_BLOCK, l.right.axis)
-                r.chance(0.08) -> dec(DC.HELIX_FOSSIL, bs(Blocks.BONE_BLOCK))
-                r.chance(0.08) -> dec(DC.DOME_FOSSIL, bs(Blocks.BONE_BLOCK))
-                r.chance(0.05) -> dec(DC.OLD_AMBER, bs(Blocks.HONEYCOMB_BLOCK))
+                r.chance(0.18) -> dec(DC.fossil(r), bs(Blocks.BONE_BLOCK))
+                r.chance(0.04) -> dec(DC.OLD_AMBER, bs(Blocks.HONEYCOMB_BLOCK))
                 r.chance(0.3) -> bs(Blocks.SUSPICIOUS_SAND)
                 r.chance(0.3) -> bs(Blocks.SUSPICIOUS_GRAVEL)
                 else -> bs(if (r.nextBoolean()) sd.loose else Blocks.GRAVEL)

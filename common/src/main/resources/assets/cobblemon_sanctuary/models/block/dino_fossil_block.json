@@ -1,0 +1,87 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "particle": "minecraft:block/stone",
+  "stone": "minecraft:block/stone",
+  "fossil": "cobblemon_sanctuary:block/fossil_dino"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "down": {
+     "texture": "#stone",
+     "cullface": "down"
+    },
+    "up": {
+     "texture": "#stone",
+     "cullface": "up"
+    },
+    "north": {
+     "texture": "#stone",
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#stone",
+     "cullface": "south"
+    },
+    "east": {
+     "texture": "#stone",
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#stone",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "down": {
+     "texture": "#fossil",
+     "cullface": "down"
+    },
+    "up": {
+     "texture": "#fossil",
+     "cullface": "up"
+    },
+    "north": {
+     "texture": "#fossil",
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fossil",
+     "cullface": "south"
+    },
+    "east": {
+     "texture": "#fossil",
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#fossil",
+     "cullface": "west"
+    }
+   }
+  }
+ ]
+}
