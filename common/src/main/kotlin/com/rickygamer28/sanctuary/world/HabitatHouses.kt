@@ -133,7 +133,7 @@ internal object HabitatHouses {
         Blocks.POLISHED_BASALT, Blocks.POLISHED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICK_SLAB,
         Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Blocks.POLISHED_BLACKSTONE_BRICK_WALL, Blocks.POLISHED_BLACKSTONE_SLAB,
         Blocks.POLISHED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE_SLAB, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.POLISHED_DIORITE,
-        Blocks.POLISHED_GRANITE, Blocks.POPPY, Blocks.POTTED_CACTUS, Blocks.POTTED_FLOWERING_AZALEA_BUSH, Blocks.POTTED_RED_MUSHROOM,
+        Blocks.POLISHED_GRANITE, Blocks.POPPY, Blocks.POTTED_CACTUS, Blocks.POTTED_FLOWERING_AZALEA, Blocks.POTTED_RED_MUSHROOM,
         Blocks.POTTED_RED_TULIP, Blocks.PRISMARINE_BRICKS, Blocks.PUMPKIN, Blocks.PURPLE_CANDLE, Blocks.PURPLE_STAINED_GLASS_PANE,
         Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.RAIL, Blocks.RED_CARPET,
         Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK, Blocks.RED_NETHER_BRICKS, Blocks.RED_NETHER_BRICK_SLAB, Blocks.RED_SAND,
@@ -1522,7 +1522,7 @@ internal object HabitatHouses {
         // benches along two sides, flowers in the middle
         for (a in -1..1) { l.put(a, -2, y + 1, stairs(t.stairs, l.left)); l.put(a, 2, y + 1, stairs(t.stairs, l.right)) }
         l.put(1, 0, y + 1, bs(Blocks.CHISELED_QUARTZ_BLOCK))
-        l.put(1, 0, y + 2, bs(Blocks.POTTED_FLOWERING_AZALEA_BUSH))
+        l.put(1, 0, y + 2, bs(Blocks.POTTED_FLOWERING_AZALEA))
         l.spot(0, 0, y + 1, "gazebo")
         return b.ok
     }
