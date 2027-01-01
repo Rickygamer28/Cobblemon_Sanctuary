@@ -1341,7 +1341,7 @@ object SelfTest {
 
     private fun scan(level: ServerLevel, s: Sanctuary) {
         log("passes: ${com.rickygamer28.sanctuary.world.SanctuaryGenerator.timeline(s)}")
-        log("plan: ready ${com.rickygamer28.sanctuary.world.HeightPlan.isReady(s)}; its last check put right (pillars, dips) ${com.rickygamer28.sanctuary.world.HeightPlan.lastCheck[s.id]}")
+        log("plan: ready ${com.rickygamer28.sanctuary.world.HeightPlan.isReady(s)}; its last check put right (pillars, dips) ${com.rickygamer28.sanctuary.world.HeightPlan.lastCheck[s.id]}; patched round moved landmarks ${com.rickygamer28.sanctuary.world.HeightPlan.patches} times so far")
         log("time spent: ${Perf.report()}")
         Perf.reset()
         log("server thread: ${Sampler.report()}")

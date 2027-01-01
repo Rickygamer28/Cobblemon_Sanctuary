@@ -919,16 +919,19 @@ object BiomeDresser {
     }
 
     /** Everything the shape of the land depends on, as one number (a new one: the heights are worked out again). */
-    fun layoutKey(s: Sanctuary): Long {
+    fun layoutKey(s: Sanctuary): Long = baseLayoutKey(s) * 31 + landmarksKey(s)
+
+    /** The layout key but for where the landmarks and buildings stand (those only shape the ground round them). */
+    fun baseLayoutKey(s: Sanctuary): Long {
         // (the habitats' looks shape their ground too)
         var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.center.hashCode() + s.looksKey() * 13L +
             (if (SanctuaryConfig.reshapeTerrain.get()) 1 else 0) + (if (SanctuaryConfig.caves.get()) 2 else 0) + (if (Rivers.enabled(s)) 4 else 0) + s.routeStyle * 8L + s.riverStyle * 64L +
             s.customSubs.hashCode() * 5L + s.customPockets.hashCode() * 11L + s.caveStyle * 23L + s.pocketStyle * 37L +
             runCatching { SanctuaryConfig.townPercent.get() }.getOrDefault(0) * 41L
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z * 17L + (hb.radial * 7).toLong() + (hb.along * 3).toLong()
-        // (and where the landmarks and the town's buildings stand: a river's banks aren't cut beside them, so when
-        // one is taken down, the heights by it change; remembered from before, its spot was built again too high)
-        return k * 31 + landmarksKey(s)
+        // (where the landmarks and the town's buildings stand is in layoutKey: a river's banks aren't cut beside them,
+        // so when one is taken down, the heights by it change; remembered from before, its spot was built again too high)
+        return k
     }
 
     /** The layout key, remembered for a moment (it's asked for with every height outside the builder). */

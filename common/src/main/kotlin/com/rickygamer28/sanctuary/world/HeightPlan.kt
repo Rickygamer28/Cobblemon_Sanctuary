@@ -2,6 +2,7 @@ package com.rickygamer28.sanctuary.world
 
 import com.rickygamer28.sanctuary.Sanctuaries
 import com.rickygamer28.sanctuary.data.Sanctuary
+import net.minecraft.core.BlockPos
 import java.util.UUID
 
 /**
@@ -17,7 +18,8 @@ import java.util.UUID
  * is). While a plan is being worked out (a slice each tick), the builder waits for it.
  */
 object HeightPlan {
-    private class Plan(val key: Long, val n: Int, val h: ShortArray)
+    /** [base]: the layout but for the landmarks; [marks]: where the landmarks and buildings stood ("~": coming down). */
+    private class Plan(val key: Long, val base: Long, val marks: Map<String, Long>, val n: Int, val h: ShortArray)
     private class Work(val key: Long, val n: Int, val h: ShortArray, var next: Int, val started: Long)
 
     private val ready = HashMap<UUID, Plan>()
@@ -56,7 +58,11 @@ object HeightPlan {
      */
     fun ensure(s: Sanctuary, millis: Long): Boolean {
         val key = key(s)
-        if (ready[s.id]?.key == key) return true
+        val cur = ready[s.id]
+        if (cur?.key == key) return true
+        // only where the landmarks and buildings stand changed (one went up, or came down): just the ground round
+        // them is worked out again, at once, and the builder goes straight on
+        if (cur != null && work[s.id]?.key != key && patch(s, cur, key)) return true
         val n = columns(s)
         var w = work[s.id]
         if (w == null || w.key != key || w.n != n) { w = Work(key, n, ShortArray(n), 0, System.currentTimeMillis()); work[s.id] = w }
@@ -77,14 +83,81 @@ object HeightPlan {
         }
         if (w.next < n) return false
         work.remove(s.id)
-        com.rickygamer28.sanctuary.Perf.time("plan.check") { check(s, w.h, n, ring) }
+        com.rickygamer28.sanctuary.Perf.time("plan.check") { check(s, w.h, n, ring, null) }
         val before = ready[s.id]
-        val plan = Plan(key, n, w.h)
+        val plan = Plan(key, BiomeDresser.baseLayoutKey(s), marks(s), n, w.h)
         ready[s.id] = plan
         if (before != null) com.rickygamer28.sanctuary.Perf.time("plan.diff") { rebuildChanged(s, before, plan) }
         Trace.note(s.center.x, s.center.z, "plan ready (${n} columns, ${System.currentTimeMillis() - w.started} ms)")
         return true
     }
+
+    /** Where the landmarks and the buildings stand now (those coming down with "~" in front). */
+    private fun marks(s: Sanctuary): Map<String, Long> {
+        val m = HashMap<String, Long>(s.landmarks.size + s.staleLandmarks.size)
+        m.putAll(s.landmarks)
+        for ((k, v) in s.staleLandmarks) m["~$k"] = v
+        return m
+    }
+
+    /**
+     * The plan for the valley now that landmarks or buildings moved, from the one before: the columns round each
+     * one that went up, came down or moved are worked out again and checked, the rest kept. False when more than
+     * that changed (the whole plan is worked out again then).
+     */
+    private fun patch(s: Sanctuary, cur: Plan, key: Long): Boolean {
+        if (cur.base != BiomeDresser.baseLayoutKey(s)) return false
+        val n = columns(s)
+        if (n != cur.n) return false
+        val now = marks(s)
+        val spots = ArrayList<IntArray>()
+        for (k in cur.marks.keys + now.keys) {
+            val a = cur.marks[k]; val b = now[k]
+            if (a == b) continue
+            // (out as far as a landmark or building keeps its ground)
+            val r = maxOf(Landmarks.RADIUS, TownBuildings.reachOf(k.removePrefix("~"))) + 3
+            for (v in listOfNotNull(a, b)) if (v != Landmarks.NONE) BlockPos.of(v).let { spots += intArrayOf(it.x, it.z, r) }
+        }
+        if (spots.isEmpty()) return false
+        val redo = java.util.BitSet(n)
+        val look = java.util.BitSet(n)
+        for ((x, z, r) in spots.map { Triple(it[0], it[1], it[2]) }) {
+            val m = r + 3
+            for (dx in -m..m) for (dz in -m..m) {
+                if (dx * dx + dz * dz > m * m) continue
+                val idx = ColumnOrder.indexOf(x + dx - s.center.x, z + dz - s.center.z)
+                if (idx < 0 || idx >= n) continue
+                look.set(idx)
+                if (dx * dx + dz * dz <= r * r) redo.set(idx)
+            }
+        }
+        if (redo.cardinality() > n / 4) return false
+        val h = cur.h.copyOf()
+        val ring = ZoneLayout.ring()
+        computing = true
+        try {
+            com.rickygamer28.sanctuary.Perf.time("plan.patch") {
+                var idx = redo.nextSetBit(0)
+                while (idx >= 0) {
+                    h[idx] = BiomeDresser.rawHeight(s, s.center.x + ColumnOrder.dx[idx], s.center.z + ColumnOrder.dz[idx], ring).toShort()
+                    idx = redo.nextSetBit(idx + 1)
+                }
+            }
+        } finally {
+            computing = false
+        }
+        com.rickygamer28.sanctuary.Perf.time("plan.check") { check(s, h, n, ring, look) }
+        val plan = Plan(key, cur.base, now, n, h)
+        ready[s.id] = plan
+        rebuildChanged(s, cur, plan)
+        patches++
+        Trace.note(s.center.x, s.center.z, "plan patched round ${spots.size} landmark spots (${redo.cardinality()} columns)")
+        return true
+    }
+
+    /** For the self test: how many times the plan was patched rather than worked out whole. */
+    var patches = 0
+        private set
 
     /** The columns whose planned height changed are built again (the landmarks' and dens' own ground excepted). */
     private fun rebuildChanged(s: Sanctuary, a: Plan, b: Plan) {
@@ -118,35 +191,40 @@ object HeightPlan {
      * neighbours, then small dips (up to 20 columns, at most three deep) that only a climb of two blocks or more
      * leads out of are filled to a block under their lowest side.
      */
-    private fun check(s: Sanctuary, h: ShortArray, n: Int, ring: List<String>) {
+    private fun check(s: Sanctuary, h: ShortArray, n: Int, ring: List<String>, only: java.util.BitSet?) {
         val r = s.size.radius - 2
         val r2 = r * r
         var pillars = 0
         var dips = 0
         fun at(x: Int, z: Int): Int { val i = idx(s, x, z, n); return if (i < 0) Int.MIN_VALUE else h[i].toInt() }
         val sides = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
+        // (all of it, or only [only]: round what moved)
+        fun each(f: (Int) -> Unit) {
+            if (only == null) for (i in 0 until n) f(i)
+            else { var i = only.nextSetBit(0); while (i >= 0) { f(i); i = only.nextSetBit(i + 1) } }
+        }
         // lone pillars
-        for (i in 0 until n) {
+        each { i ->
             val x = s.center.x + ColumnOrder.dx[i]; val z = s.center.z + ColumnOrder.dz[i]
             val g = h[i].toInt()
             val ns = sides.map { at(x + it[0], z + it[1]) }
-            if (ns.any { it == Int.MIN_VALUE }) continue
+            if (ns.any { it == Int.MIN_VALUE }) return@each
             val lower = ns.filter { it <= g - 3 }
-            if (lower.size < 3) continue
-            if (fixed(s, x, z, g, r2)) continue
+            if (lower.size < 3) return@each
+            if (fixed(s, x, z, g, r2)) return@each
             h[i] = (lower.max() + 1).coerceAtMost(g).toShort()
             pillars++
         }
         // small dips with no easy way out
         val seen = java.util.BitSet(n)
-        for (i in 0 until n) {
-            if (seen.get(i)) continue
+        each { i ->
+            if (seen.get(i)) return@each
             val x0 = s.center.x + ColumnOrder.dx[i]; val z0 = s.center.z + ColumnOrder.dz[i]
             val g0 = h[i].toInt()
             // a dip starts where every side is at least as high, and one is two higher
             val ns0 = sides.map { at(x0 + it[0], z0 + it[1]) }
-            if (ns0.any { it == Int.MIN_VALUE || it < g0 } || ns0.none { it >= g0 + 2 }) continue
-            if (fixed(s, x0, z0, g0, r2)) continue
+            if (ns0.any { it == Int.MIN_VALUE || it < g0 } || ns0.none { it >= g0 + 2 }) return@each
+            if (fixed(s, x0, z0, g0, r2)) return@each
             // grow it over the columns at its floor's height
             val cells = ArrayList<Int>()
             val queue = ArrayDeque<Int>()
@@ -173,7 +251,7 @@ object HeightPlan {
                     if (!ok) break
                 }
             }
-            if (!ok || lowestSide == Int.MAX_VALUE || lowestSide - g0 > 3) continue
+            if (!ok || lowestSide == Int.MAX_VALUE || lowestSide - g0 > 3) return@each
             val fill = lowestSide - 1
             for (c in cells) if (h[c] < fill) h[c] = fill.toShort()
             dips++
