@@ -856,7 +856,10 @@ object SanctuaryGenerator {
             val under = if (surface.`is`(net.minecraft.tags.BlockTags.DIRT) && !surface.`is`(net.minecraft.world.level.block.Blocks.DIRT)) net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState() else surface
             if (under !== surface) level.setBlock(BlockPos(cx, g, cz), under, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
             for (y in g + 1..fillTo) level.setBlock(BlockPos(cx, y, cz), if (y == fillTo) surface else under, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)
-            Trace.note(cx, cz, "small hole filled $g->$fillTo")
+            Trace.note(cx, cz, "small hole filled $g->$fillTo (sides " + net.minecraft.core.Direction.Plane.HORIZONTAL.joinToString(",") { d ->
+                val nx = cx + d.stepX; val nz = cz + d.stepZ
+                "${ground(nx, nz)}/${BiomeDresser.targetHeight(s, nx, nz, ring)}${if (HabitatUpgrades.covers(s, nx, nz)) "p" else ""}${if (Landmarks.near(s, nx, nz)) "L" else ""}${ColumnOrder.indexOf(nx - s.center.x, nz - s.center.z).let { if (it >= 0 && !s.dressed.get(it)) "u" else "" }}"
+            } + ")")
         }
         return "filled"
     }

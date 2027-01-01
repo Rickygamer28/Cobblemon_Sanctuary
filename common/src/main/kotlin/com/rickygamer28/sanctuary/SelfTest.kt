@@ -1486,7 +1486,10 @@ object SelfTest {
             if (ground >= target + 3 && !decorOnly) {
                 var lower = 0
                 for (d in Direction.Plane.HORIZONTAL) if (level.getHeight(Heightmap.Types.OCEAN_FLOOR, x + d.stepX, z + d.stepZ) - 1 <= ground - 2) lower++
-                if (lower >= 3) find("lone pillar").add(s, x, ground, z)
+                if (lower >= 3) find("lone pillar").add(s, x, ground, z, "target $target; beside: " + Direction.Plane.HORIZONTAL.joinToString(" | ") { d ->
+                    val nx = x + d.stepX; val nz = z + d.stepZ
+                    "${level.getHeight(Heightmap.Types.OCEAN_FLOOR, nx, nz) - 1}/${BiomeDresser.targetHeight(s, nx, nz, ZoneLayout.ring())} ${com.rickygamer28.sanctuary.world.Trace.of(nx, nz)}"
+                })
             }
             // the cave must have rock over it (except at its mouths)
             if (cave != null && !cave.mouth) {
