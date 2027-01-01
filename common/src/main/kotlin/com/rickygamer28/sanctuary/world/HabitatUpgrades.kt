@@ -2032,6 +2032,10 @@ object HabitatUpgrades {
         else -> bs(r.pick(Blocks.CALCITE, Blocks.CALCITE, Blocks.DIORITE))
     }
 
+    /** One of the valley's decoration blocks (or [plain] where they aren't there). */
+    private fun decor(r: com.rickygamer28.sanctuary.Reg<out Block>, plain: BlockState): BlockState = runCatching { r.get().defaultBlockState() }.getOrElse { plain }
+    private val DC get() = com.rickygamer28.sanctuary.registry.Decor
+
     private val RING12 = listOf(2 to 0, 2 to 1, 1 to 2, 0 to 2, -1 to 2, -2 to 1, -2 to 0, -2 to -1, -1 to -2, 0 to -2, 1 to -2, 2 to -1)
 
     // ================================================================== wave 1: details
@@ -2759,8 +2763,9 @@ object HabitatUpgrades {
                 for (y in fl + 1..W) b.inWater(BlockPos(x, y, z), bs(w.fence).setValue(BlockStateProperties.WATERLOGGED, true))
             }
         }
-        // a railing at the end
+        // a railing at the end, a crate of the catch by it
         for (wi in 0..1) b.put(BlockPos(f.x(len, wi), deck + 1, f.z(len, wi)), bs(w.fence))
+        b.put(BlockPos(f.x(len - 1, 1), deck + 1, f.z(len - 1, 1)), decor(DC.BERRY_CRATES.getValue("oran"), bs(Blocks.BARREL)), optional = true)
         b.spot(BlockPos(f.x(len - 1, 0), deck, f.z(len - 1, 0)), "pier")
         return b.ok
     }
@@ -2837,6 +2842,8 @@ object HabitatUpgrades {
         fun ore() = bs(if (b.look() == 2) listOf(Blocks.DEEPSLATE_COAL_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.COBBLED_DEEPSLATE)[r.nextInt(3)] else ores[r.nextInt(ores.size)])
         for (wi in -1..1) b.put(BlockPos(f.x(7, wi), g + 1, f.z(7, wi)), ore())
         b.put(BlockPos(f.x(7, 0), g + 2, f.z(7, 0)), ore())
+        // an evolution stone's crystal on top of the pile
+        b.put(BlockPos(f.x(7, 0), g + 3, f.z(7, 0)), runCatching { DC.CRYSTALS.getValue(listOf("fire", "water", "thunder", "leaf")[r.nextInt(4)]).get().defaultBlockState() }.getOrElse { bs(Blocks.AMETHYST_CLUSTER) }, optional = true)
         b.put(BlockPos(f.x(4, -1), g + 1, f.z(4, -1)), ore(), optional = true)
         b.spot(BlockPos(f.x(7, 0), g + 1, f.z(7, 0)), "ore_pile")
         return b.ok
@@ -2865,6 +2872,7 @@ object HabitatUpgrades {
                 h == 1 && wi in 1..3 -> axis(Blocks.BONE_BLOCK, bone)
                 wi == 2 && (h == 0 || h == 2) -> axis(Blocks.BONE_BLOCK, Direction.Axis.Y)
                 h == 0 && (wi == 0 || wi == 4) -> bs(Blocks.SUSPICIOUS_GRAVEL)
+                h == 2 && (wi == 1 || wi == 3) -> decor(if (wi == 1) DC.HELIX_FOSSIL else DC.DOME_FOSSIL, mountainStone(b, r))
                 else -> mountainStone(b, r)
             }
             val p = BlockPos(f.x(0, wi), y, f.z(0, wi))
@@ -3261,6 +3269,8 @@ object HabitatUpgrades {
             b.ground(BlockPos(f.x(a, front), ground[a to front]!!, f.z(a, front)), mound)
         }
         for ((a, wi) in listOf(3 to 2, -3 to -2)) b.put(BlockPos(f.x(a, wi), ground[a to wi]!! + 1, f.z(a, wi)), bs(Blocks.COBWEB), optional = true)
+        // incense burning by the way in
+        b.put(BlockPos(f.x(-3, 1), ground[-3 to 1]!! + 1, f.z(-3, 1)), decor(DC.INCENSE_BURNER, candle(Blocks.WHITE_CANDLE, 2)), optional = true)
         b.spot(BlockPos(f.x(0, 2), ground[0 to 2]!! + 1, f.z(0, 2)), "graveyard")
         return b.ok
     }
@@ -3365,6 +3375,8 @@ object HabitatUpgrades {
             val p = BlockPos(f.x(da, dw), ground[da to dw]!! + 1, f.z(da, dw))
             b.put(p, (if (cfTable != null) cf.state("white_chair", back.opposite) else null) ?: facing(w.stairs, back))
         }
+        // planters of flowers in two corners of the garden
+        for ((da, dw) in listOf(2 to 2, 2 to -2)) b.put(BlockPos(f.x(da, dw), ground[da to dw]!! + 1, f.z(da, dw)), decor(DC.POKE_PLANTER, bs(Blocks.POTTED_RED_TULIP)), optional = true)
         b.spot(table, "tea_party")
         return b.ok
     }
