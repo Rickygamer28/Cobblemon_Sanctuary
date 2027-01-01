@@ -86,7 +86,7 @@ object SanctuaryGenerator {
     private val missedUnloaded = HashMap<UUID, Boolean>()
     private val recheckMeadow = HashSet<UUID>()
 
-    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); Escapes.forget(id); HeightPlan.forget(id); toCheck.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
+    fun forget(id: UUID) { redone.remove(id); cuts.remove(id); clearCursors.remove(id); natureCursors.remove(id); extrasCursors.remove(id); BiomeDresser.forgetPending(id); deferred.remove(id); com.rickygamer28.sanctuary.ui.RegionMap.forget(id); Caves.forget(id); grounded.remove(id); recheckMeadow.remove(id); cursors.remove(id); retryAt.remove(id); missedUnloaded.remove(id); requested.remove(id); waiting.remove(id); BiomePainter.forget(id); Rivers.forget(id); riversMarked.remove(id); builtPockets.remove(id); heldLeaves.remove(id); passStart.remove(id); passWork.remove(id); Escapes.forget(id); HeightPlan.forget(id); toCheck.remove(id); checking.remove(id); checkFull.remove(id); checkList.remove(id); lastFullCheck.remove(id) }
 
     // ------------------------------------------------------------------ loading the chunks it builds in
     // Building only where players happen to have chunks loaded (their render distance) split the valley into
@@ -295,6 +295,8 @@ object SanctuaryGenerator {
      * new layout, and at most every [FULL_CHECK_MS] while building goes on (a safety net for anything else).
      */
     private val toCheck = HashMap<UUID, java.util.BitSet>()
+    /** What the check going on now is for (taken from [toCheck] when it began: what changes meanwhile waits for the next). */
+    private val checking = HashMap<UUID, java.util.BitSet>()
     /** The current check covers the whole valley. */
     private val checkFull = HashMap<UUID, Boolean>()
     /** The current (partial) check's columns, in building order. */
@@ -324,7 +326,7 @@ object SanctuaryGenerator {
      * round it: a pond redone meant checking 2 300 columns for every one that changed.)
      */
     private fun focusList(s: Sanctuary, total: Int): IntArray? {
-        val t = toCheck[s.id] ?: return IntArray(0)
+        val t = checking[s.id] ?: return IntArray(0)
         val side = 2 * MARGIN + 1
         if (t.cardinality().toLong() * side * side > total) {
             // (so many that the margins would cover most of it: by chunk, as before, or the whole valley)
@@ -433,6 +435,8 @@ object SanctuaryGenerator {
     }
 
     fun scheduleCheck(id: UUID, full: Boolean = true) {
+        // (a check started over: what it was for is still to check)
+        checking.remove(id)?.let { toCheck.getOrPut(id) { java.util.BitSet() }.or(it) }
         repairCursor[id] = 0; repaired[id] = 0; heldLeaves.remove(id)
         // (a whole-valley check still to do stays one; a long while since the last one: this is one)
         val due = System.currentTimeMillis() - (lastFullCheck[id] ?: 0L) > FULL_CHECK_MS
@@ -449,6 +453,8 @@ object SanctuaryGenerator {
         var i = repairCursor[s.id] ?: return false
         val ring = ZoneLayout.ring()
         val total = ColumnOrder.countWithin(s.size.radius - 2)
+        // (what this check is for, taken as it begins: a column changed while it goes on is kept for the next one)
+        if (!checking.containsKey(s.id)) checking[s.id] = toCheck.remove(s.id) ?: java.util.BitSet()
         // the whole valley, or only where the builder worked since the last check (and the chunks around)
         val list: IntArray? = if (checkFull[s.id] != false) null else checkList[s.id] ?: focusList(s, total).also {
             if (it == null) checkFull[s.id] = true else checkList[s.id] = it
@@ -608,10 +614,15 @@ object SanctuaryGenerator {
             grounded.remove(s.id)
             // parts of the valley weren't loaded: look again later, while someone is there to load them (the same
             // columns: what's to check is kept)
-            if (repairMissed.remove(s.id)) repairAgainAt[s.id] = level.gameTime + 2400L else {
+            val was = checking.remove(s.id)
+            if (repairMissed.remove(s.id)) {
+                repairAgainAt[s.id] = level.gameTime + 2400L
+                was?.let { toCheck.getOrPut(s.id) { java.util.BitSet() }.or(it) }
+            } else {
                 repairAgainAt.remove(s.id)
-                toCheck.remove(s.id)
                 if (checkFull.remove(s.id) != false) lastFullCheck[s.id] = System.currentTimeMillis()
+                // (what changed while it went on gets its own look soon)
+                if (toCheck[s.id]?.isEmpty == false && !cursors.containsKey(s.id)) scheduleCheck(s.id, full = false)
             }
             if (found > 0) CobblemonSanctuary.LOGGER.info("Sanctuary: repaired {} columns", found)
             return false
