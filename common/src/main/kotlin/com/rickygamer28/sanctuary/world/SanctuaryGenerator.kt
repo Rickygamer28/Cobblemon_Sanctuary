@@ -320,35 +320,11 @@ object SanctuaryGenerator {
     }
 
     /**
-     * The columns a partial check goes over: those the builder worked on and everything within [MARGIN] blocks of
-     * them (trees, water and the checks' own look at the neighbours reach that far), in building order. Null when
-     * that's most of the valley anyway: then it's all checked. (It used to be the whole chunk of each, and the chunks
-     * round it: a pond redone meant checking 2 300 columns for every one that changed.)
+     * The columns a partial check goes over: those in every chunk the builder worked in, and the chunks around
+     * them (trees, water and the checks' own look at the neighbours reach over, and ground a rebuilt column's
+     * neighbours left lower), in building order. Null when that's most of the valley anyway: then it's all checked.
      */
-    private fun focusList(s: Sanctuary, total: Int): IntArray? {
-        val t = checking[s.id] ?: return IntArray(0)
-        val side = 2 * MARGIN + 1
-        if (t.cardinality().toLong() * side * side > total) {
-            // (so many that the margins would cover most of it: by chunk, as before, or the whole valley)
-            return byChunk(s, t, total)
-        }
-        val out = java.util.BitSet(total)
-        var c = t.nextSetBit(0)
-        while (c >= 0) {
-            val x = ColumnOrder.dx[c]
-            val z = ColumnOrder.dz[c]
-            for (ox in -MARGIN..MARGIN) for (oz in -MARGIN..MARGIN) {
-                val idx = ColumnOrder.indexOf(x + ox, z + oz)
-                if (idx in 0 until total) out.set(idx)
-            }
-            c = t.nextSetBit(c + 1)
-        }
-        if (out.cardinality() > total / 2) return null
-        return out.stream().toArray()
-    }
-
-    /** How far round a changed column the partial check looks. */
-    private const val MARGIN = 8
+    private fun focusList(s: Sanctuary, total: Int): IntArray? = byChunk(s, checking[s.id] ?: return IntArray(0), total)
 
     /** The partial check by chunk: every chunk the builder worked in, and the chunks round them. */
     private fun byChunk(s: Sanctuary, t: java.util.BitSet, total: Int): IntArray? {
