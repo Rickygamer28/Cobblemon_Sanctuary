@@ -176,15 +176,37 @@ internal object HabitatHouses {
         fun g(a: Int, w: Int): Int = g[k(a, w)] ?: b.ctx.target(x(a, w), z(a, w))
         fun has(a: Int, w: Int) = g.containsKey(k(a, w))
 
-        /** Finished dry ground all over the rectangle, no more than [spread] blocks between its highest and lowest. */
-        fun survey(a: IntRange, w: IntRange, spread: Int = 1, shore: Boolean = false): Boolean {
+        /**
+         * The top of the finished ground at (x, z), at the land's planned height (under any snow, carpet of moss or
+         * plant lying on it), or null: not finished, under water, a tree or a rock there. [low]: the ground may be level
+         * with the water too (a beach), not only over it.
+         */
+        fun land(x: Int, z: Int, low: Boolean = false): Int? {
+            if (!b.column(x, z)) return null
+            val t = b.ctx.target(x, z)
+            var top = b.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+            while (top > t) { val st = b.level.getBlockState(BlockPos(x, top, z)); if (st.isAir || !Build.isFree(st)) break; top-- }
+            val st = b.level.getBlockState(BlockPos(x, top, z))
+            if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return null
+            if (top != t || top < (if (low) W else W + 1)) return null
+            return top
+        }
+
+        private fun at(x: Int, z: Int, shore: Boolean, low: Boolean) = if (shore) b.shore(x, z) else land(x, z, low)
+
+        /**
+         * Finished dry ground all over the rectangle, no more than [spread] blocks between its highest and lowest
+         * ([shore]: the water's edge; [low]: dry ground or a beach).
+         */
+        fun survey(a: IntRange, w: IntRange, spread: Int = 1, shore: Boolean = false, low: Boolean = false): Boolean {
             var hi = Int.MIN_VALUE
             var lo = Int.MAX_VALUE
+            val why = if (shore) "not shore" else "not dry"
             // (the corners and the middle first: most spots fail there, before the rest is looked at)
             for ((aa, ww) in listOf(a.first to w.first, a.last to w.last, a.first to w.last, a.last to w.first, (a.first + a.last) / 2 to (w.first + w.last) / 2))
-                if ((if (shore) b.shore(x(aa, ww), z(aa, ww)) else b.dry(x(aa, ww), z(aa, ww))) == null) return b.no(if (shore) "not shore" else "not dry")
+                if (at(x(aa, ww), z(aa, ww), shore, low) == null) return b.no(why)
             for (aa in a) for (ww in w) {
-                val gy = (if (shore) b.shore(x(aa, ww), z(aa, ww)) else b.dry(x(aa, ww), z(aa, ww))) ?: return b.no(if (shore) "not shore" else "not dry")
+                val gy = at(x(aa, ww), z(aa, ww), shore, low) ?: return b.no(why)
                 g[k(aa, ww)] = gy
                 hi = max(hi, gy); lo = min(lo, gy)
             }
@@ -407,11 +429,11 @@ internal object HabitatHouses {
         val y = W + 2
         // the shore where the walk starts, the lake under the hut and the deck
         if (!l.survey(-2..0, 0..0, spread = 2, shore = true)) return false
-        for (a in 2..7) for (w in -2..2) if (b.floor(l.x(a, w), l.z(a, w)) == null) return b.no("no lake")
+        for (a in 2..9) for (w in -2..2) if (b.ctx.target(l.x(a, w), l.z(a, w)) >= W || !b.column(l.x(a, w), l.z(a, w))) return b.no("no lake")
         if (l.top > y) return b.no("high shore")
         // the stilts: down to the lake's floor
         for (a in listOf(2, 6)) for (w in listOf(-2, 2)) {
-            val fl = b.floor(l.x(a, w), l.z(a, w)) ?: return b.no("no lake")
+            val fl = lakeFloor(b, l.x(a, w), l.z(a, w)) ?: return b.no("no lake")
             for (yy in fl + 1..W) b.inWater(l.p(a, w, yy), log(t.log))
             for (yy in W + 1 until y) l.put(a, w, yy, log(t.log))
         }
@@ -439,13 +461,24 @@ internal object HabitatHouses {
         return b.ok
     }
 
+    /** The lake's floor at (x, z) with water over it up to the surface (whatever floats on it), or null. */
+    private fun lakeFloor(b: Build, x: Int, z: Int): Int? {
+        if (!b.column(x, z)) return null
+        val t = b.ctx.target(x, z)
+        if (t >= W) return null
+        val st = b.level.getBlockState(BlockPos(x, t, z))
+        if (!BiomeDresser.isNatural(st) || !st.fluidState.isEmpty) return null
+        for (y in t + 1..W) if (!Build.isWater(b.level.getBlockState(BlockPos(x, y, z)))) return null
+        return t
+    }
+
     private fun furniWood(t: Timber): String = com.rickygamer28.sanctuary.compat.Furniture.wood(t.planks)
 
     /** A lighthouse on the shore: white and red, a gallery round the top and a lamp that's always lit. */
     private fun lighthouse(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
         // (on the land behind the shore, facing the lake)
-        if (!l.survey(-7..-1, -3..3, spread = 1)) return false
+        if (!l.survey(-7..-1, -3..3, spread = 2, low = true)) return false
         val y = l.top
         val ca = -4
         fun ring(a: Int, w: Int, r: Double) = ((a - ca) * (a - ca) + w * w).let { it <= r * r && it > (r - 1) * (r - 1) }
@@ -490,15 +523,15 @@ internal object HabitatHouses {
         var deepest = Int.MAX_VALUE
         var shallowest = Int.MIN_VALUE
         val fl = HashMap<Pair<Int, Int>, Int>()
-        for (a in -7..7) for (w in -3..3) {
-            val f0 = b.floor(l.x(a, w), l.z(a, w)) ?: return b.no("no lake")
+        for (a in -6..6) for (w in -3..3) {
+            val f0 = lakeFloor(b, l.x(a, w), l.z(a, w)) ?: return b.no("no lake")
             fl[a to w] = f0
             deepest = min(deepest, f0); shallowest = max(shallowest, f0)
         }
         if (shallowest - deepest > 2) return b.no("uneven")
         val y = shallowest + 1
         // deep enough that its deck stays under the water
-        if (W - y < 4) return b.no("shallow")
+        if (W - y < 3) return b.no("shallow")
         val t = timber("dark_oak")
         val r = Random(site.x * 13L + site.z)
         fun hull(a: Int): Int = when { a >= 5 -> 0; a >= 3 -> 1; a <= -5 -> 1; else -> 2 }
@@ -518,7 +551,7 @@ internal object HabitatHouses {
             }
         }
         // the bow and the stern
-        b.inWater(l.p(6, 0, y + 1), log(t.log, l.fwd.axis)); b.inWater(l.p(7, 0, y + 2), wet(stairs(t.stairs, l.back)))
+        b.inWater(l.p(6, 0, y + 1), log(t.log, l.fwd.axis)); b.inWater(l.p(6, 0, y + 2), wet(stairs(t.stairs, l.back)))
         for (w in -2..2) for (yy in y + 1..y + 3) if (!(w == 0 && yy == y + 2)) b.inWater(l.p(-6, w, yy), bs(t.planks))
         b.inWater(l.p(-6, 0, y + 2), wet(trapdoor(t.trapdoor, l.back, open = true)))
         // half a deck left, some barrels in the hold, the broken mast
@@ -529,7 +562,7 @@ internal object HabitatHouses {
         for (yy in y + 1..W) b.inWater(l.p(1, 0, yy), log(t.log))
         l.put(1, 0, W + 1, log(t.log))
         // sea pickles glowing on it, seagrass round it
-        for ((a, w) in listOf(-4 to 1, 3 to -1, 0 to 0)) b.inWater(l.p(a, w, y + if (a == -4) 4 else 1), bs(Blocks.SEA_PICKLE).setValue(BlockStateProperties.PICKLES, 2 + r.nextInt(3)).setValue(BlockStateProperties.WATERLOGGED, true))
+        for ((a, w) in listOf(-4 to 1, 3 to -1, 0 to 0)) if (y + (if (a == -4) 4 else 1) <= W) b.inWater(l.p(a, w, y + if (a == -4) 4 else 1), bs(Blocks.SEA_PICKLE).setValue(BlockStateProperties.PICKLES, 2 + r.nextInt(3)).setValue(BlockStateProperties.WATERLOGGED, true))
         l.spot(1, 0, W + 2, "shipwreck")
         return b.ok
     }
@@ -537,7 +570,7 @@ internal object HabitatHouses {
     /** Rock pools along the water's edge, with sea pickles and coral in them. */
     private fun tidePools(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-4..0, -4..4, spread = 2, shore = true)) return false
+        if (!l.survey(-4..0, -4..4, spread = 2, low = true)) return false
         val r = Random(site.x * 17L + site.z)
         // three pools, each dug a block into the ground, walled by rocks
         val pools = listOf(Triple(-2, -2, 1), Triple(-1, 2, 0), Triple(-3, 1, 0))
@@ -672,7 +705,8 @@ internal object HabitatHouses {
             val st = when (sag) { 0 -> bs(t.planks); 1 -> slab(t.slab); else -> slab(t.slab, top = true) }
             val yy = if (sag == 2) deck - 1 else deck
             l.put(a, 0, yy, st)
-            for (w in listOf(-1, 1)) l.put(a, w, yy + 1, bs(t.fence))
+            // (the rails run level from platform to platform)
+            for (w in listOf(-1, 1)) l.put(a, w, deck + 1, bs(t.fence))
         }
         if (r.nextBoolean()) l.put(-5, 1, deck + 1, lantern(), opt = true)
         l.spot(0, 0, deck, "rope_bridge")
@@ -1704,7 +1738,7 @@ internal object HabitatHouses {
     /** A rest spot a little off the route: a campfire, logs to sit on round it, a lantern on a post. */
     private fun restSpot(b: Build, site: Site, @Suppress("UNUSED_PARAMETER") lights: Boolean): Boolean {
         val l = Lot(b, site)
-        if (!l.survey(-3..2, -2..2, spread = 1)) return false
+        if (!l.survey(-3..2, -2..2, spread = 1, low = true)) return false
         val t = timber(b)
         val soul = b.zone == "ghost" || b.zone == "poison"
         val g0 = l.g(0, 0)

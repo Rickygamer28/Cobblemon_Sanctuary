@@ -664,7 +664,8 @@ object HabitatUpgrades {
             Where.LAND -> {
                 val out = ArrayList<Site>()
                 var loaded = 0
-                repeat(60) {
+                // (the habitats' buildings are bigger: more spots looked at)
+                repeat(if (f.name in HabitatHouses.NAMES) 110 else 60) {
                     val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
                     if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
                     loaded++
@@ -690,11 +691,11 @@ object HabitatUpgrades {
                 // out on the lake, where it's deep
                 val out = ArrayList<Site>()
                 var loaded = 0
-                repeat(80) {
+                repeat(160) {
                     val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
                     if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
                     loaded++
-                    if (ctx.target(x, z) <= W - 5) out += Site(x, z, dirs[rs.nextInt(4)])
+                    if (ctx.target(x, z) <= W - 4) out += Site(x, z, dirs[rs.nextInt(4)])
                 }
                 if (loaded == 0) null else out
             }
