@@ -778,24 +778,38 @@ object SanctuaryGenerator {
     /** For the self-test: what the small-hole fill makes of column (x, z), without changing anything. */
     fun holeWhy(level: ServerLevel, s: Sanctuary, x: Int, z: Int): String = smallHole(level, s, x, z, ZoneLayout.ring(), dry = true)
 
+    /** For the self test: what the quick look at a column before the hole check says ("go on": the check is done). */
+    fun holeQuick(level: ServerLevel, s: Sanctuary, x: Int, z: Int): String = quickNoHole(level, s, x, z) ?: "go on"
+
+    /** For the self test: whether the column is waiting for a check, or in the one going on. */
+    fun checkState(s: Sanctuary, x: Int, z: Int): String {
+        val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
+        return "to check ${idx >= 0 && toCheck[s.id]?.get(idx) == true}, checking ${idx >= 0 && checking[s.id]?.get(idx) == true}, a check going on ${repairCursor.containsKey(s.id)}"
+    }
+
+    /** The quick look: why the column can't be the edge of a hole (null: it might be). */
+    private fun quickNoHole(level: ServerLevel, s: Sanctuary, x: Int, z: Int): String? {
+        fun ground(px: Int, pz: Int) = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz) - 1
+        val top = ground(x, z)
+        var wall = false
+        for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            val nx = x + d.stepX
+            val nz = z + d.stepZ
+            if (!level.hasChunk(nx shr 4, nz shr 4)) return "unloaded"
+            val g = ground(nx, nz)
+            if (g < top - 1) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
+            if (g >= top + 2) wall = true
+        }
+        return if (wall) null else "no wall beside"
+    }
+
     private fun smallHole(level: ServerLevel, s: Sanctuary, x: Int, z: Int, ring: List<String>, dry: Boolean = false): String {
         fun ground(px: Int, pz: Int) = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz) - 1
         fun pack(px: Int, pz: Int) = (px.toLong() shl 32) or (pz.toLong() and 0xFFFFFFFFL)
         val top = ground(x, z)
         // (quickly first: a hole's edge always has a side two or more higher, and no side lower than a block down;
         // most columns have neither, and a hole is filled from its edge, so the rest needn't be looked round)
-        if (!dry) {
-            var wall = false
-            for (d in net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                val nx = x + d.stepX
-                val nz = z + d.stepZ
-                if (!level.hasChunk(nx shr 4, nz shr 4)) return "unloaded"
-                val g = ground(nx, nz)
-                if (g < top - 1) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
-                if (g >= top + 2) wall = true
-            }
-            if (!wall) return "no wall beside"
-        }
+        if (!dry) quickNoHole(level, s, x, z)?.let { return it }
         // (dry ground only: a pool or a stream is meant to lie low; and never a cave's mouth)
         if (!level.getFluidState(BlockPos(x, top + 1, z)).isEmpty || !level.getFluidState(BlockPos(x, top, z)).isEmpty) return "wet"
         if (Caves.at(s, x, z) != null) return "cave"

@@ -1500,7 +1500,7 @@ object SelfTest {
         // dens: their way in must be open
         // places a player could never get out of (they can't break blocks here)
         for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$what; pieces here: ${com.rickygamer28.sanctuary.world.HabitatUpgrades.describeColumn(level, s, at.x, at.z)}; " +
-            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z))
+            com.rickygamer28.sanctuary.world.Escapes.explain(s, at.x, at.z, ZoneLayout.ring()) + "; small hole: " + SanctuaryGenerator.holeWhy(level, s, at.x, at.z) + " (quick look: " + SanctuaryGenerator.holeQuick(level, s, at.x, at.z) + "; by a landmark ${com.rickygamer28.sanctuary.world.Landmarks.near(s, at.x, at.z)}, a piece ${com.rickygamer28.sanctuary.world.HabitatUpgrades.covers(s, at.x, at.z)}, a den ${com.rickygamer28.sanctuary.world.Dens.covers(s, at.x, at.z)}; " + SanctuaryGenerator.checkState(s, at.x, at.z) + ")")
         var dens = 0
         for (d in Dens.all(s)) {
             dens++
