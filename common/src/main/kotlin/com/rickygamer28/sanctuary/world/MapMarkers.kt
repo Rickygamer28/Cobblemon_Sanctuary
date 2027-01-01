@@ -37,6 +37,14 @@ object MapMarkers {
             val title = if (kind == "rise") st.title + (guardianName(s)?.let { " ($it)" } ?: "") else st.title
             out += Mark(kind, title, BlockPos.of(packed).above(), st.color, st.tag)
         }
+        // the habitats' own buildings (habitat pieces "f:<zone>:<name>"; each with an icon of its own)
+        for ((key, piece) in s.habitatPieces) {
+            if (!key.startsWith("f:")) continue
+            val name = key.substringAfterLast(':')
+            val t = HabitatHouses.TITLES[name] ?: continue
+            val at = piece.spots.firstOrNull()?.let { BlockPos.of(it) } ?: BlockPos(piece.info[0], piece.blocks.firstOrNull()?.let { BlockPos.of(it).y } ?: s.center.y, piece.info[1])
+            out += Mark("h_$name", t.title, at, t.color, t.tag)
+        }
         // the legends' shrines (habitat pieces "m:<zone>:<species>")
         for ((key, piece) in s.habitatPieces) {
             if (!key.startsWith("m:")) continue

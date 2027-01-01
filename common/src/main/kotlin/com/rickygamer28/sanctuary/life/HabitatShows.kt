@@ -315,7 +315,8 @@ object HabitatShows {
             // the rod lights up for a moment (vanilla does that for real lightning), the pylons' bulbs come on
             runCatching { (level.getBlockState(rod).block as? net.minecraft.world.level.block.LightningRodBlock)?.onLightningStrike(level.getBlockState(rod), level, rod) }
             runCatching {
-                s.habitatPieces["f:electric:pylons"]?.spots?.forEach { sp -> if (BlockPos.of(sp).distSqr(rod) < 20.0 * 20.0) HabitatUpgrades.powerUp(level, s, BlockPos.of(sp)) }
+                for (k in listOf("f:electric:pylons", "f:electric:lightning_tower"))
+                    s.habitatPieces[k]?.spots?.forEach { sp -> if (BlockPos.of(sp).distSqr(rod) < 20.0 * 20.0) HabitatUpgrades.powerUp(level, s, BlockPos.of(sp)) }
             }
             // and it runs along the cables to the next pylon
             val other = st.rods.filter { it != rod && it.distSqr(rod) < 18.0 * 18.0 }.minByOrNull { it.distSqr(rod) }

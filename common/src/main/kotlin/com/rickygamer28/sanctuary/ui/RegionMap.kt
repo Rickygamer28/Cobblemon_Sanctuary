@@ -33,7 +33,7 @@ object RegionMap {
     private fun key(s: Sanctuary): Long {
         var k = s.layoutSalt * 1_000_003L + s.size.radius * 31L + s.unlocked.hashCode() * 7L + s.landmarks.hashCode() + s.looksKey() * 13L +
             s.routeStyle * 101L + (if (com.rickygamer28.sanctuary.world.Rivers.enabled(s)) 7_919L else 0L) + s.riverStyle * 104_729L +
-            s.habitatPieces.keys.count { it.startsWith("m:") } * 7_727L + s.habitatPieces.keys.filter { it.startsWith("m:") }.hashCode()
+            s.habitatPieces.keys.count { it.startsWith("m:") || it.startsWith("f:") } * 7_727L + s.habitatPieces.keys.filter { it.startsWith("m:") || it.startsWith("f:") }.sorted().hashCode()
         for ((zone, hb) in s.habitats) k = k * 31 + zone.hashCode() + hb.x * 131L + hb.z
         return k
     }

@@ -118,6 +118,13 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
     private var listFirst = 0
     private var listCols = 1
     private var maxScroll = 0.0
+    // the Region page's map: how far it's zoomed in, and where its view is (the middle of it, -1..1 across the map)
+    private var mapZoom = 1.0
+    private var mapOx = 0.0
+    private var mapOz = 0.0
+    /** Where the map was drawn last (x, y, size): scrolling and dragging over it move the map, not the list. */
+    private var mapRect = IntArray(3)
+    private var mapDragging = false
     private var toast: String? = null
     private var toastColor = TEXT
     private var toastTicks = 0
@@ -591,11 +598,61 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 return true
             }
         }
+        // the map: held to drag it about, right-clicked to see all of it again
+        if (overMap(mouseX, mouseY)) {
+            if (button == 0) mapDragging = true
+            if (button == 1) { mapZoom = 1.0; mapOx = 0.0; mapOz = 0.0 }
+            return true
+        }
         portrait?.let { if (tab == "resident" && it.isMouseOver(mouseX, mouseY)) return it.mouseClicked(mouseX, mouseY, button) }
         return super.mouseClicked(mouseX, mouseY, button)
     }
 
+    /** The map's view kept over the map (zoomed in, it can't be moved off its edge). */
+    private fun clampMap() {
+        mapZoom = mapZoom.coerceIn(1.0, 6.0)
+        val room = 1.0 - 1.0 / mapZoom
+        mapOx = mapOx.coerceIn(-room, room)
+        mapOz = mapOz.coerceIn(-room, room)
+    }
+
+    private fun overMap(mouseX: Double, mouseY: Double): Boolean {
+        val (x, y, size) = mapRect.let { Triple(it[0], it[1], it[2]) }
+        return tab == "biomes" && size > 0 && mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size && !popupOpen()
+    }
+
+    /** Something drawn over the page (a picker, a question) takes the mouse instead. */
+    private fun popupOpen() = lookZone != null || typePicker || homeType != null || confirmCrowd > 0
+
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, dragX: Double, dragY: Double): Boolean {
+        if (button == 0 && mapDragging && tab == "biomes") {
+            val half = mapRect[2] / 2.0 * mapZoom
+            if (half > 0) { mapOx -= dragX / half; mapOz -= dragY / half; clampMap() }
+            return true
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY)
+    }
+
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button == 0) mapDragging = false
+        return super.mouseReleased(mouseX, mouseY, button)
+    }
+
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (overMap(mouseX, mouseY) && scrollY != 0.0) {
+            // zoomed round the spot under the mouse: it stays under the mouse
+            val x = mapRect[0]; val y = mapRect[1]; val size = mapRect[2]
+            val before = size / 2.0 * mapZoom
+            val nx = (mouseX - x - size / 2.0) / before + mapOx
+            val nz = (mouseY - y - size / 2.0) / before + mapOz
+            mapZoom *= if (scrollY > 0) 1.25 else 0.8
+            mapZoom = mapZoom.coerceIn(1.0, 6.0)
+            val after = size / 2.0 * mapZoom
+            mapOx = nx - (mouseX - x - size / 2.0) / after
+            mapOz = nz - (mouseY - y - size / 2.0) / after
+            clampMap()
+            return true
+        }
         scroll = (scroll - scrollY * 24).coerceIn(0.0, max(0.0, maxScroll))
         return true
     }
@@ -1630,10 +1687,16 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         val flags = data.getByteArray("mapF")
         val n = kotlin.math.sqrt(map.size.toDouble()).toInt().coerceAtLeast(1)
         val size = min(h - 6, w / 2 - 6).coerceAtLeast(96)
-        val cell = size.toDouble() / n
         val mx0 = x
         val my0 = y + 2
+        mapRect = intArrayOf(mx0, my0, size)
+        clampMap()
         box(g, mx0 - 2, my0 - 2, size + 4, size + 4, 0xFF5E5A50.toInt())
+        // (zoomed: everything on the map is drawn from the view's middle, [zoom] times as far apart)
+        val half = size / 2.0 * mapZoom
+        fun sx(nx: Float) = (mx0 + size / 2.0 + (nx - mapOx) * half).roundToInt()
+        fun sy(nz: Float) = (my0 + size / 2.0 + (nz - mapOz) * half).roundToInt()
+        fun inMap(px: Int, pz: Int) = px in mx0 - 3 until mx0 + size + 3 && pz in my0 - 3 until my0 + size + 3
         val colorOf = HashMap<Int, Int>()
         biomes.forEach { b -> val k = mapKey(b.zone); if (k > 0) colorOf[k] = opaque(b.color) }
         fun heightAt(i: Int, j: Int): Int = if (heights.size == n * n) (heights[j.coerceIn(0, n - 1) * n + i.coerceIn(0, n - 1)].toInt() and 0xFF) - 40 else 0
@@ -1645,27 +1708,37 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         if (pic != null) {
             val side = RegionMapTexture.side
             g.fill(mx0, my0, mx0 + size, my0 + size, 0xFF2E2B25.toInt())
-            g.blit(pic, mx0, my0, size, size, 0f, 0f, side, side, side, side)
+            g.enableScissor(mx0, my0, mx0 + size, my0 + size)
+            g.pose().pushPose()
+            g.pose().translate((mx0 + size / 2.0 - (mapOx + 1) * half).toFloat(), (my0 + size / 2.0 - (mapOz + 1) * half).toFloat(), 0f)
+            g.pose().scale(mapZoom.toFloat(), mapZoom.toFloat(), 1f)
+            g.blit(pic, 0, 0, size, size, 0f, 0f, side, side, side, side)
+            g.pose().popPose()
+            g.disableScissor()
         } else if (map.isEmpty()) g.drawCenteredString(font, "Drawing the map…", mx0 + size / 2, my0 + size / 2 - 4, DIM)
         if (map.size == n * n && mx in mx0 until mx0 + size && my in my0 until my0 + size) {
-            val i = ((mx - mx0) / cell).toInt().coerceIn(0, n - 1)
-            val j = ((my - my0) / cell).toInt().coerceIn(0, n - 1)
+            val i = (((mx - mx0 - size / 2.0) / half + mapOx + 1) / 2 * n).toInt().coerceIn(0, n - 1)
+            val j = (((my - my0 - size / 2.0) / half + mapOz + 1) / 2 * n).toInt().coerceIn(0, n - 1)
             val v = map[j * n + i].toInt()
             if (v != 0) { hovered = v; hoveredFlags = flagAt(i, j) }
         }
         // the town
-        val cx = mx0 + size / 2
-        val cy = my0 + size / 2
-        box(g, cx - 4, cy - 4, 8, 8, 0xFF5E5A50.toInt())
-        box(g, cx - 3, cy - 3, 6, 6, 0xFFF4EEDC.toInt())
-        if (over(mx, my, cx - 4, cy - 4, 8, 8)) tooltip = listOf(Component.literal("The town").withColor(TEXT), Component.literal("Where the routes start").withColor(SUB))
+        val cx = sx(0f)
+        val cy = sy(0f)
+        val townShown = inMap(cx, cy)
+        if (townShown) {
+            box(g, cx - 4, cy - 4, 8, 8, 0xFF5E5A50.toInt())
+            box(g, cx - 3, cy - 3, 6, 6, 0xFFF4EEDC.toInt())
+        }
+        if (townShown && over(mx, my, cx - 4, cy - 4, 8, 8)) tooltip = listOf(Component.literal("The town").withColor(TEXT), Component.literal("Where the routes start").withColor(SUB))
         // markers
         val marks = data.getList("mapMarks", 10)
         var pop: Triple<String, Int, Int>? = null
         for (k in 0 until marks.size) {
             val m = marks.getCompound(k)
-            val px = cx + (m.getFloat("x") * size / 2).toInt()
-            val pz = cy + (m.getFloat("z") * size / 2).toInt()
+            val px = sx(m.getFloat("x"))
+            val pz = sy(m.getFloat("z"))
+            if (!inMap(px, pz)) continue
             val zc = colorOf[mapKey(m.getString("zone"))] ?: 0xFFFFFFFF.toInt()
             when (m.getString("k")) {
                 "landmark" -> { box(g, px - 3, pz - 3, 7, 7, 0xFF1A1A1A.toInt()); box(g, px - 2, pz - 2, 5, 5, 0xFFFFFFFF.toInt()); box(g, px - 1, pz - 1, 3, 3, zc) }
@@ -1708,8 +1781,8 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
         }
         // where you are, and which way you're looking
         if (data.contains("mapX")) {
-            val ux = cx + (data.getFloat("mapX") * size / 2).toInt()
-            val uz = cy + (data.getFloat("mapZ") * size / 2).toInt()
+            val ux = sx(data.getFloat("mapX")).coerceIn(mx0 + 3, mx0 + size - 4)
+            val uz = sy(data.getFloat("mapZ")).coerceIn(my0 + 3, my0 + size - 4)
             val yaw = Math.toRadians(data.getFloat("mapYaw").toDouble())
             val fx = -kotlin.math.sin(yaw)
             val fz = kotlin.math.cos(yaw)
@@ -1735,6 +1808,16 @@ class SanctuaryScreen(initial: CompoundTag) : Screen(Component.literal("Sanctuar
                 if (hoveredFlags and 16 != 0) lines += Component.literal("A cave entrance").withColor(SUB)
                 tooltip = lines
             }
+        }
+        // how far it's zoomed in, and a way back out
+        if (pic != null) {
+            val label = if (mapZoom > 1.01) "×${"%.1f".format(mapZoom).removeSuffix(".0")}" else "Scroll to zoom"
+            val lw0 = font.width(label) + 8
+            val zx = mx0 + size - lw0 - 3
+            val zy = my0 + 3
+            g.fill(zx, zy, zx + lw0, zy + 12, 0xA0101418.toInt())
+            text(g, label, zx + 4, zy + 2, if (mapZoom > 1.01) TEXT else SUB)
+            if (over(mx, my, zx, zy, lw0, 12)) tooltip = listOf(Component.literal("Map").withColor(TEXT), Component.literal("Scroll over the map to zoom in and out").withColor(SUB), Component.literal("Drag to move it · right-click to see all of it").withColor(SUB))
         }
         // the habitats
         val lx = mx0 + size + 12

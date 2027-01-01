@@ -91,6 +91,8 @@ object RouteDecor {
     private fun spot(level: ServerLevel, s: Sanctuary, x: Int, z: Int): BlockPos? {
         if (!level.hasChunk(x shr 4, z shr 4)) return null
         if (BiomeDresser.routeDistance(s, x, z) < 2.2 || Landmarks.near(s, x, z)) return null
+        // (nor in a habitat piece: an arch's pillar, a rest spot)
+        if (HabitatUpgrades.covers(s, x, z)) return null
         // not by a river's water, nor where a bridge meets the bank
         if (Rivers.at(s, x, z)?.let { it.dist < it.half + 7 } == true) return null
         val idx = ColumnOrder.indexOf(x - s.center.x, z - s.center.z)
@@ -101,10 +103,26 @@ object RouteDecor {
         val here = level.getBlockState(pos)
         if (!here.isAir && !here.canBeReplaced()) return null
         if (!level.getBlockState(pos.above()).isAir) return null
+        // (not down in a dip of the ground, walled in on two sides or more: it would look sunk into the path)
+        if (sunk(level, pos)) return null
         // (nothing of wood by lava: a lava field's pool, a vent)
         for (dx in -4..4) for (dz in -4..4) for (dy in -2..1) if (level.getFluidState(pos.offset(dx, dy, dz)).`is`(net.minecraft.tags.FluidTags.LAVA)) return null
         return pos
     }
+
+    /** A decoration at [pos] has solid ground beside it, at its own height, on two sides or more. */
+    private fun sunk(level: ServerLevel, pos: BlockPos): Boolean {
+        var n = 0
+        for (d in Direction.Plane.HORIZONTAL) {
+            val q = pos.relative(d)
+            if (!level.hasChunk(q.x shr 4, q.z shr 4)) continue
+            val st = level.getBlockState(q)
+            if (!st.isAir && !st.canBeReplaced() && st.isCollisionShapeFullBlock(level, q) && s0(st)) n++
+        }
+        return n >= 2
+    }
+    /** (the valley's own ground, not another decoration or a piece) */
+    private fun s0(st: BlockState) = BiomeDresser.isNatural(st)
 
     private fun put(level: ServerLevel, s: Sanctuary, zone: String, p: BiomeDresser.RoutePoint, kind: String, side: Int, last: Boolean): Boolean {
         put0(level, s, zone, p, kind, side, last)
@@ -160,7 +178,9 @@ object RouteDecor {
                 val rot = Math.floorMod((angle / (Math.PI / 8)).roundToInt(), 16)
                 level.setBlock(a, b(Blocks.OAK_SIGN).setValue(StandingSignBlock.ROTATION, rot), FLAGS)
                 val name = Residents.zoneName(zone)
-                val lines = if (last) listOf("Welcome to", "the", name, "") else listOf("This way to", "the", name, "→")
+                // (the arrow points along the route, the way to the habitat, as seen by someone reading it from the path:
+                // their right hand is along the route on one side of it, back along it on the other)
+                val lines = if (last) listOf("Welcome to", "the", name, "") else listOf("This way to", "the", name, if (side > 0) "→" else "←")
                 (level.getBlockEntity(a) as? SignBlockEntity)?.let { be ->
                     var text = SignText()
                     lines.forEachIndexed { i, l -> text = text.setMessage(i, Component.literal(l)) }
@@ -208,6 +228,27 @@ object RouteDecor {
         return true
     }
 
+    /** Signs whose arrow was looked at since the server started (older signs all pointed right). */
+    private val arrowsLooked = HashSet<Long>()
+
+    /** An older signpost's arrow turned to point along its route, the way to its habitat. */
+    private fun fixArrow(level: ServerLevel, s: Sanctuary, pos: BlockPos) {
+        val be = level.getBlockEntity(pos) as? SignBlockEntity ?: return
+        val text = be.frontText
+        val arrow = text.getMessage(3, false).string
+        if (arrow != "→" && arrow != "←") return
+        val name = text.getMessage(2, false).string
+        val zone = s.habitats.keys.firstOrNull { Residents.zoneName(it) == name } ?: return
+        val p = BiomeDresser.routePoints(s, zone, STEP).getOrNull(1) ?: return
+        // which side of the path it stands on
+        val side = if ((pos.x + 0.5 - p.x) * p.dz - (pos.z + 0.5 - p.z) * p.dx >= 0) 1 else -1
+        val want = if (side > 0) "→" else "←"
+        if (want == arrow) return
+        be.setText(text.setMessage(3, Component.literal(want)), true)
+        be.setChanged()
+        level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), Block.UPDATE_ALL)
+    }
+
     /** Decorations a rebuild took away: let their route put them up again. */
     private fun heal(level: ServerLevel, s: Sanctuary) {
         if (s.decor.isEmpty()) return
@@ -220,7 +261,16 @@ object RouteDecor {
                 "bench" -> st.`is`(Blocks.SPRUCE_STAIRS) || com.rickygamer28.sanctuary.compat.Furniture.isFurniture(st)
                 "flowers", "lamp" -> st.`is`(Blocks.SPRUCE_FENCE); else -> st.`is`(Blocks.OAK_SIGN)
             }
-            if (!ok) missing += packed
+            // (still there, but the ground rose round it since: a sign down in the path, a bench half buried)
+            val buried = ok && sunk(level, p)
+            if (buried) {
+                val air = Blocks.AIR.defaultBlockState()
+                val n = when (kind) { "lamp" -> 3; "flowers" -> 2; else -> 1 }
+                for (k in n - 1 downTo 0) level.setBlock(p.above(k), air, FLAGS)
+                if (s.props[packed] in BENCH_SPOTS) s.props.remove(packed)
+            }
+            if (!ok || buried) missing += packed
+            else if (kind == "sign" && arrowsLooked.add(packed)) fixArrow(level, s, p)
             // (benches put up before residents sat on them: spots of their own now)
             else if (kind == "bench" && !s.props.containsKey(packed))
                 s.props[packed] = if (st.`is`(Blocks.SPRUCE_STAIRS)) "bench" else if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block).path.endsWith("_table")) "furni_table" else "furni_chair"

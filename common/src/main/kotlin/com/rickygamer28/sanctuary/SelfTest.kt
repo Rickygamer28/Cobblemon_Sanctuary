@@ -55,6 +55,7 @@ object SelfTest {
     }
 
     private var announced = false
+    private var housePictures = false
 
     /** The first valley is built without rivers, then they come (as they do to a world made before them). */
     var riversOff = active
@@ -770,16 +771,15 @@ object SelfTest {
     }
 
     /** A rough picture of a building (each block a little cube in its map colour, seen from the south-east corner). */
-    private fun picture(level: ServerLevel, at: BlockPos, file: String) {
-        val r = 9
-        val w = 560; val h = 520
+    private fun picture(level: ServerLevel, at: BlockPos, file: String, r: Int = 9, high: Int = 13) {
+        val u = if (r > 9) 11 else 13 // half a cube's width
+        val w = (r * 4 + 6) * u; val h = (r * 2 + high + 6) * u + 80
         val img = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics()
         g.color = java.awt.Color(0x2B3A4A); g.fillRect(0, 0, w, h)
-        val u = 13 // half a cube's width
         fun shade(c: Int, f: Double) = java.awt.Color(((c shr 16 and 255) * f).toInt().coerceIn(0, 255), ((c shr 8 and 255) * f).toInt().coerceIn(0, 255), ((c and 255) * f).toInt().coerceIn(0, 255))
         // back to front: far corner first, low before high
-        for (sum in -2 * r..2 * r) for (y in -1..13) for (x in -r..r) {
+        for (sum in -2 * r..2 * r) for (y in -1..high) for (x in -r..r) {
             val z = sum - x
             if (z !in -r..r) continue
             val p = at.offset(x, y, z)
@@ -788,7 +788,7 @@ object SelfTest {
             val col = runCatching { st.getMapColor(level, p).col }.getOrDefault(0x888888).let { if (it == 0) 0x9AA4AE else it }
             // (seen from the south-east: x goes right and down, z goes left and down)
             val sx = w / 2 + (x - z) * u
-            val sy = h / 2 + 40 + (x + z) * u / 2 - y * u
+            val sy = (r + 2) * u + high * u + (x + z) * u / 2 - y * u
             val top = java.awt.Polygon(intArrayOf(sx, sx + u, sx, sx - u), intArrayOf(sy - u, sy - u / 2, sy, sy - u / 2), 4)
             val left = java.awt.Polygon(intArrayOf(sx - u, sx, sx, sx - u), intArrayOf(sy - u / 2, sy, sy + u, sy + u / 2), 4)
             val right = java.awt.Polygon(intArrayOf(sx, sx + u, sx + u, sx), intArrayOf(sy, sy - u / 2, sy + u / 2, sy + u), 4)
@@ -1497,6 +1497,28 @@ object SelfTest {
         caveCheck(level, s, ::find)
         // the Valley Heart's pieces in the habitats: whole, standing, their water and lava kept in, off the routes
         log(com.rickygamer28.sanctuary.world.HabitatUpgrades.check(level, s) { name, x, y, z, note -> find(name).add(s, x, y, z, note) })
+        // the habitats' buildings and arches: what's up, every block of them one the valley counts as its own (else the
+        // cleanup would take it for a player's), and a picture of each (once)
+        runCatching {
+            val H = com.rickygamer28.sanctuary.world.HabitatHouses
+            val mine = s.habitatPieces.filterKeys { it.startsWith("g:") || it.startsWith("f:") && it.substringAfterLast(':') in H.NAMES }
+            for ((key, p) in mine) for (i in p.blocks.indices) {
+                if (p.placed[i] == "minecraft:air") continue
+                val q = BlockPos.of(p.blocks[i])
+                val st = level.getBlockState(q)
+                if (!com.rickygamer28.sanctuary.world.ValleyBlocks.belongs(st)) { find("habitat building block not the valley's").add(s, q.x, q.y, q.z, "$key ${net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block)}"); break }
+            }
+            val wanted = ZoneLayout.HABITATS.filter { it in s.unlocked && s.habitats.containsKey(it) }.flatMap { z -> H.features(z).map { "f:$z:${it.name}" } + "g:$z" }
+            log("habitat buildings: ${mine.size}/${wanted.size} up (${mine.keys.sorted().joinToString { it.removePrefix("f:") }}); not up: ${wanted.filter { it !in mine }.joinToString()}")
+            if (!housePictures) {
+                housePictures = true
+                for ((key, p) in mine) {
+                    val xs = p.blocks.map { BlockPos.of(it).x }; val zs = p.blocks.map { BlockPos.of(it).z }; val ys = p.blocks.map { BlockPos.of(it).y }
+                    val at = BlockPos((xs.min() + xs.max()) / 2, ys.min(), (zs.min() + zs.max()) / 2)
+                    runCatching { picture(level, at, "selftest-build-${key.replace(':', '-')}.png", r = 11, high = 21) }
+                }
+            }
+        }.onFailure { log("habitat buildings: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] habitat buildings", it) }
         // dens: their way in must be open
         // places a player could never get out of (they can't break blocks here)
         for ((at, what) in trapped(level, s)) find("inescapable spot").add(s, at.x, at.y - 1, at.z, "$what; pieces here: ${com.rickygamer28.sanctuary.world.HabitatUpgrades.describeColumn(level, s, at.x, at.z)}; " +

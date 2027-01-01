@@ -25,6 +25,7 @@ object ValleyOptions {
         Option("visitors", "Visitors", "Wild Pokémon come to visit", { on(C.visitorsEnabled) }),
         Option("greetings", "Greetings", "Residents greet you when you come", { on(C.greetings) }),
         Option("shows", "World events", "Eruptions, auroras, meteor showers and the other events", { true }),
+        Option("habitatbuildings", "Habitat buildings", "Cabins, camps, a lighthouse, igloos and more go up in the habitats with Blooming Valley, and an arch where each route comes in", { true }),
     ) + (if (com.rickygamer28.sanctuary.compat.TrainerVisits.present) listOf(
         Option("trainers", "Trainers", "Trainers visit the town", { on(C.trainerVisits) }),
     ) else emptyList()) + (if (com.rickygamer28.sanctuary.compat.ProjectFusionBridge.present) listOf(

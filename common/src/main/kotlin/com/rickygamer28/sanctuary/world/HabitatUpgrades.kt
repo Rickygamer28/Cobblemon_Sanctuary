@@ -62,7 +62,7 @@ import kotlin.random.Random
  */
 object HabitatUpgrades {
     private const val FLAGS = Block.UPDATE_CLIENTS
-    private const val W = BiomeDresser.WATER_Y
+    internal const val W = BiomeDresser.WATER_Y
     private const val AIR_ID = "minecraft:air"
     private const val WATER_ID = "minecraft:water"
 
@@ -122,7 +122,7 @@ object HabitatUpgrades {
         }
     }
 
-    private fun pack(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
+    internal fun pack(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
     private fun id(st: BlockState): String = BuiltInRegistries.BLOCK.getKey(st.block).toString()
     private fun block(id: String): Block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id))
 
@@ -220,14 +220,14 @@ object HabitatUpgrades {
         Blocks.POLISHED_ANDESITE, Blocks.AZALEA_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES, Blocks.CHERRY_LEAVES, Blocks.OAK_LEAVES,
         Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_LOG, Blocks.OAK_LOG, Blocks.JACK_O_LANTERN, Blocks.WATER, Blocks.LAVA,
         Blocks.MUD, Blocks.CLAY, Blocks.GRAVEL, Blocks.SAND,
-    ) + BRIDGE_BLOCKS
+    ) + BRIDGE_BLOCKS + HabitatHouses.BLOCKS
 
     // ================================================================== the waves
 
     private class Detail(val name: String, val build: (Build, Int, Int, Random) -> Boolean)
-    private class Site(val x: Int, val z: Int, val dir: Direction)
-    private enum class Where { LAND, SHORE, GREAT_TREE }
-    private class Feature(val name: String, val where: Where, val lit: Boolean, val build: (Build, Site, Boolean) -> Boolean)
+    internal class Site(val x: Int, val z: Int, val dir: Direction)
+    internal enum class Where { LAND, SHORE, GREAT_TREE, LAKE, HILL, ROUTE }
+    internal class Feature(val name: String, val where: Where, val lit: Boolean, val build: (Build, Site, Boolean) -> Boolean)
 
     private val DETAILS: Map<String, List<Detail>> by lazy {
         mapOf(
@@ -258,7 +258,7 @@ object HabitatUpgrades {
             "poison" to listOf(Feature("boardwalk", Where.LAND, true, ::boardwalk)),
             "fairy" to listOf(Feature("tea_party", Where.LAND, true, ::teaParty)),
             "electric" to listOf(Feature("pylons", Where.LAND, true, ::pylons)),
-        )
+        ).let { m -> ZONES.associateWith { z -> m[z].orEmpty() + HabitatHouses.features(z) } }
     }
 
     private val POND: Feature by lazy { Feature("pond", Where.LAND, false, ::pond) }
@@ -307,7 +307,12 @@ object HabitatUpgrades {
         // job spots (at any level of the Heart), while workers work in this valley
         if (com.rickygamer28.sanctuary.compat.Workers.active(s)) for (k in WORK_SPOTS[zone].orEmpty()) add("w:$zone:$k")
         if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
-        if (lv >= Requests.BLOOM_LEVEL) for (f in FEATURES[zone].orEmpty()) add("f:$zone:${f.name}")
+        if (lv >= Requests.BLOOM_LEVEL) {
+            val houses = HabitatHouses.on(s)
+            for (f in FEATURES[zone].orEmpty()) if (houses || f.name !in HabitatHouses.NAMES) add("f:$zone:${f.name}")
+            // the arch (and its signpost) where the habitat's route comes in
+            if (houses) add("g:$zone")
+        }
         if (lv >= Requests.LANTERNS_LEVEL) {
             for (f in FEATURES[zone].orEmpty()) if (f.lit) add("a:$zone:${f.name}")
             for (i in 0 until lights(s, zone)) add("l:$zone:$i")
@@ -468,7 +473,7 @@ object HabitatUpgrades {
             for (key in keys(s, zone, lv)) {
                 if (key in s.habitatPieces || key in gone) continue
                 if (key.startsWith("a:") && "f:" + key.removePrefix("a:") !in s.habitatPieces) continue
-                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p' || key[0] == 'v') { if (searches-- <= 0) break@outer }
+                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p' || key[0] == 'v' || key[0] == 'g') { if (searches-- <= 0) break@outer }
                 val t = (tries[s.id to key] ?: 0)
                 val result = runCatching { attempt(ctx, zone, key, t) }.getOrElse {
                     com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat piece {} failed: {}", key, it.toString())
@@ -551,7 +556,7 @@ object HabitatUpgrades {
         return true
     }
 
-    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b' || key[0] == 'v' || key[0] == 'r') 8 else 5
+    private fun maxTries(key: String) = if (key[0] == 'f' || key[0] == 'p' || key[0] == 'b' || key[0] == 'v' || key[0] == 'r' || key[0] == 'g') 8 else 5
 
     /** Tries to build [key]: true if it went up, false if no spot fitted, null if the land there isn't loaded. */
     private fun attempt(ctx: Ctx, zone: String, key: String, t: Int): Boolean? {
@@ -600,6 +605,18 @@ object HabitatUpgrades {
                     }
                 }
                 return if (loaded == 0) null else false
+            }
+            'g' -> {
+                val sites = HabitatHouses.gateSites(ctx, zone) ?: return null
+                val reasons = HashMap<String, Int>()
+                for (site in sites) {
+                    val b = Build(ctx, zone)
+                    if (HabitatHouses.gate(b, site) && b.ok) return commit(ctx, key, b, intArrayOf(site.x, site.z, site.dir.get2DDataValue(), 0), null) != null
+                    val why = b.why.ifEmpty { "no room" }
+                    reasons[why] = (reasons[why] ?: 0) + 1
+                }
+                whyNot[s.id to key] = "${sites.size} spots: " + reasons.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key} ×${it.value}" }
+                return false
             }
             'f', 'a', 'p', 'v' -> {
                 val feature = (if (key[0] == 'p') POND else if (key[0] == 'v') LAVA_CHANNEL else FEATURES[zone]?.firstOrNull { it.name == kind }) ?: return false
@@ -654,6 +671,51 @@ object HabitatUpgrades {
                     val d = dirs[rs.nextInt(4)]
                     out += Site(x, z, d)
                     out += Site(x, z, d.clockWise)
+                }
+                if (loaded == 0) null else out
+            }
+            Where.HILL -> {
+                // (the highest of the spots a feature on land could have)
+                val out = ArrayList<Site>()
+                var loaded = 0
+                repeat(80) {
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    out += Site(x, z, dirs[rs.nextInt(4)])
+                }
+                if (loaded == 0) null else out.sortedByDescending { ctx.target(it.x, it.z) }.take(40)
+            }
+            Where.LAKE -> {
+                // out on the lake, where it's deep
+                val out = ArrayList<Site>()
+                var loaded = 0
+                repeat(80) {
+                    val (x, z) = ZoneLayout.randomPoint(s, zone, rs, front = false) ?: return@repeat
+                    if (!level.hasChunk(x shr 4, z shr 4)) return@repeat
+                    loaded++
+                    if (ctx.target(x, z) <= W - 5) out += Site(x, z, dirs[rs.nextInt(4)])
+                }
+                if (loaded == 0) null else out
+            }
+            Where.ROUTE -> {
+                // a few blocks off the habitat's route, facing it
+                val out = ArrayList<Site>()
+                var loaded = 0
+                val pts = BiomeDresser.routePoints(s, zone, 5.0).shuffled(java.util.Random(rs.nextLong()))
+                for (p in pts) {
+                    val x = kotlin.math.floor(p.x).toInt()
+                    val z = kotlin.math.floor(p.z).toInt()
+                    if (!level.hasChunk(x shr 4, z shr 4)) continue
+                    loaded++
+                    val hit = ZoneLayout.locate(s, x, z) ?: continue
+                    if (hit.zone != zone || hit.edgeDistance < 6) continue
+                    for (side in listOf(1, -1)) {
+                        val cx = kotlin.math.floor(p.x + p.dz * side * 6.5).toInt()
+                        val cz = kotlin.math.floor(p.z - p.dx * side * 6.5).toInt()
+                        out += Site(cx, cz, Direction.getNearest(-p.dz * side, 0.0, p.dx * side))
+                    }
+                    if (out.size >= 40) break
                 }
                 if (loaded == 0) null else out
             }
@@ -716,8 +778,10 @@ object HabitatUpgrades {
         for (b in p.blocks) { val q = BlockPos.of(b); if (!level.hasChunk(q.x shr 4, q.z shr 4)) return null }
         if (p.parent != null && p.parent !in s.habitatPieces) return broke(s, key, "feature gone")
         // what it's for is no longer here (the Heart lost levels: a reset)
-        val need = when (key[0]) { 'p', 'b', 'v', 'r', 'w', 'm' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
+        val need = when (key[0]) { 'p', 'b', 'v', 'r', 'w', 'm' -> 0; 'd' -> Requests.DECOR_LEVEL; 'f', 'g' -> Requests.BLOOM_LEVEL; else -> Requests.LANTERNS_LEVEL }
         if (lv < need) return broke(s, key, "heart level")
+        // the habitats' buildings and arches: only while the owner has them on
+        if ((key[0] == 'g' || key[0] == 'f' && key.substringAfterLast(':') in HabitatHouses.NAMES) && !HabitatHouses.on(s)) return broke(s, key, "turned off")
         // a job spot: only while workers work in this valley (the mod is there, and they're on)
         if (key[0] == 'w' && !com.rickygamer28.sanctuary.compat.Workers.active(s)) return broke(s, key, "workers off")
         // a legend's shrine: only while that legend lives here (and calls this habitat home)
@@ -737,6 +801,8 @@ object HabitatUpgrades {
             if (s.riverStyle >= 4 && (p.info.size < 6 || p.info[5] < 2)) return broke(s, key, "new look")
             if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
         } else {
+            // an arch: its route still runs under it
+            if (key[0] == 'g' && BiomeDresser.routeDistance(s, ax, az) > 2.0) return broke(s, key, "route moved")
             // the habitat moved, fell asleep or got another look
             if (ZoneLayout.locate(s, ax, az)?.zone != p.zone || p.zone !in s.unlocked) return broke(s, key, "habitat moved")
             if (BiomeDresser.lookOf(s, p.zone) != p.look) return broke(s, key, "new look")
@@ -944,8 +1010,7 @@ object HabitatUpgrades {
 
     /** An Electric type powered up a pylon: its bulbs light (for a minute, until the lanterns come: then for good). */
     fun powerUp(level: ServerLevel, s: Sanctuary, at: BlockPos) {
-        val p = s.habitatPieces["f:electric:pylons"] ?: return
-        if (at.asLong() !in p.spots) return
+        val p = POWERED.mapNotNull { s.habitatPieces[it] }.firstOrNull { at.asLong() in it.spots } ?: return
         val until = level.gameTime + 1200L
         for (i in p.blocks.indices) {
             if (p.placed[i] != "minecraft:waxed_copper_bulb") continue
@@ -961,11 +1026,13 @@ object HabitatUpgrades {
         }
     }
 
+    /** The pieces whose copper bulbs an Electric type lights up (the pylons, the lightning tower). */
+    private val POWERED = listOf("f:electric:pylons", "f:electric:lightning_tower")
+
     /** With Lanterns Everywhere the pylons' bulbs stay lit; before it, the ones an Electric type lit go out again. */
     private fun bulbs(level: ServerLevel, s: Sanctuary, lv: Int) {
-        val p = s.habitatPieces["f:electric:pylons"] ?: return
         val now = level.gameTime
-        for (i in p.blocks.indices) {
+        for (p in POWERED.mapNotNull { s.habitatPieces[it] }) for (i in p.blocks.indices) {
             if (p.placed[i] != "minecraft:waxed_copper_bulb") continue
             val q = BlockPos.of(p.blocks[i])
             if (!level.hasChunk(q.x shr 4, q.z shr 4)) continue
@@ -1055,7 +1122,7 @@ object HabitatUpgrades {
         val byWave = pieces.keys.groupingBy { it[0] }.eachCount()
         val features = pieces.entries.filter { it.key.startsWith("f:") }.map { "${it.key.removePrefix("f:")}@(${it.value.info[0] - s.center.x}, ${it.value.info[1] - s.center.z})" }
         val mends = mended.entries.filter { it.key.first == s.id && it.value > 0 }.map { "${it.key.second} ×${it.value}: ${brokeWhy[it.key] ?: "?"}" }
-        val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { (it.startsWith("f:") || it.startsWith("v:")) && it !in pieces } }
+        val missing = awake(s).flatMap { z -> keys(s, z, lv).filter { (it.startsWith("f:") || it.startsWith("v:") || it.startsWith("g:")) && it !in pieces } }
         val crossings = Rivers.crossings(s)
         for (c in crossings) if (c.key !in pieces) find("bridge missing", c.x, W, c.z, "${c.key} (${whyNot[s.id to c.key] ?: "-"})")
         val bridges = "bridges ${crossings.count { it.key in pieces }}/${crossings.size} " +
@@ -1654,7 +1721,7 @@ object HabitatUpgrades {
     // ================================================================== building
 
     /** What a pass knows about the valley (worked out once per pass). */
-    private class Ctx(val level: ServerLevel, val s: Sanctuary) {
+    internal class Ctx(val level: ServerLevel, val s: Sanctuary) {
         val decorCols: HashSet<Long> = s.decor.keys.mapTo(HashSet()) { BlockPos.of(it).let { p -> pack(p.x, p.z) } }
         val propCols: HashSet<Long> = s.props.keys.mapTo(HashSet()) { BlockPos.of(it).let { p -> pack(p.x, p.z) } }
         val berryCols: HashSet<Long> = s.berrySpots.mapTo(HashSet()) { BlockPos.of(it).let { p -> pack(p.x, p.z) } }
@@ -1672,7 +1739,7 @@ object HabitatUpgrades {
     /**
      * A piece being planned: nothing changes in the world until [commit], so a plan that doesn't fit is just dropped.
      */
-    private class Build(val ctx: Ctx, val zone: String, val attach: Boolean = false, val allowLandmark: Boolean = false, val bridge: Boolean = false) {
+    internal class Build(val ctx: Ctx, val zone: String, val attach: Boolean = false, val allowLandmark: Boolean = false, val bridge: Boolean = false) {
         val level get() = ctx.level
         val s get() = ctx.s
         val plan = LinkedHashMap<Long, BlockState>()
@@ -1895,26 +1962,26 @@ object HabitatUpgrades {
 
     // ------------------------------------------------------------------ block helpers
 
-    private fun bs(block: Block): BlockState = block.defaultBlockState()
-    private fun axis(block: Block, a: Direction.Axis): BlockState = bs(block).setValue(BlockStateProperties.AXIS, a)
-    private fun leaves(block: Block): BlockState = bs(block).setValue(BlockStateProperties.PERSISTENT, true)
-    private fun facing(block: Block, d: Direction): BlockState = bs(block).setValue(BlockStateProperties.HORIZONTAL_FACING, d)
-    private fun lantern(soul: Boolean = false, hanging: Boolean = false): BlockState =
+    internal fun bs(block: Block): BlockState = block.defaultBlockState()
+    internal fun axis(block: Block, a: Direction.Axis): BlockState = bs(block).setValue(BlockStateProperties.AXIS, a)
+    internal fun leaves(block: Block): BlockState = bs(block).setValue(BlockStateProperties.PERSISTENT, true)
+    internal fun facing(block: Block, d: Direction): BlockState = bs(block).setValue(BlockStateProperties.HORIZONTAL_FACING, d)
+    internal fun lantern(soul: Boolean = false, hanging: Boolean = false): BlockState =
         bs(if (soul) Blocks.SOUL_LANTERN else Blocks.LANTERN).setValue(BlockStateProperties.HANGING, hanging)
-    private fun candle(block: Block, n: Int): BlockState = bs(block).setValue(BlockStateProperties.CANDLES, n.coerceIn(1, 4)).setValue(BlockStateProperties.LIT, true)
+    internal fun candle(block: Block, n: Int): BlockState = bs(block).setValue(BlockStateProperties.CANDLES, n.coerceIn(1, 4)).setValue(BlockStateProperties.LIT, true)
     private fun <T> Random.pick(vararg l: T): T = l[nextInt(l.size)]
 
     private val HORIZONTAL = Direction.Plane.HORIZONTAL.toList()
 
     /** Positions along a direction: [a] blocks ahead, [w] to the right. */
-    private class Frame(val x: Int, val z: Int, val d: Direction) {
+    internal class Frame(val x: Int, val z: Int, val d: Direction) {
         private val side = d.clockWise
         fun x(a: Int, w: Int) = x + d.stepX * a + side.stepX * w
         fun z(a: Int, w: Int) = z + d.stepZ * a + side.stepZ * w
     }
 
     /** A habitat's wood: planks, slab, fence, stairs, log. */
-    private class Wood(val planks: Block, val slab: Block, val fence: Block, val stairs: Block)
+    internal class Wood(val planks: Block, val slab: Block, val fence: Block, val stairs: Block)
 
     private val OAK = Wood(Blocks.OAK_PLANKS, Blocks.OAK_SLAB, Blocks.OAK_FENCE, Blocks.OAK_STAIRS)
     private val SPRUCE = Wood(Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_FENCE, Blocks.SPRUCE_STAIRS)
@@ -1926,7 +1993,7 @@ object HabitatUpgrades {
     private val ACACIA = Wood(Blocks.ACACIA_PLANKS, Blocks.ACACIA_SLAB, Blocks.ACACIA_FENCE, Blocks.ACACIA_STAIRS)
 
     /** The wood that goes with each habitat's look (the fourth look last). */
-    private fun wood(b: Build): Wood {
+    internal fun wood(b: Build): Wood {
         val l = b.look().coerceIn(0, 3)
         return when (b.zone) {
             "water" -> listOf(OAK, JUNGLE, SPRUCE, BIRCH)[l]
@@ -1940,7 +2007,7 @@ object HabitatUpgrades {
     }
 
     /** The lake's rocks, by its look (clear lake, lagoon, rocky coast, chalk coast). */
-    private fun lakeStone(b: Build, r: Random): BlockState = when (b.look().coerceIn(0, 3)) {
+    internal fun lakeStone(b: Build, r: Random): BlockState = when (b.look().coerceIn(0, 3)) {
         0 -> bs(r.pick(Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.COBBLESTONE))
         1 -> bs(r.pick(Blocks.SMOOTH_SANDSTONE, Blocks.SANDSTONE))
         2 -> bs(r.pick(Blocks.STONE, Blocks.ANDESITE, Blocks.COBBLESTONE))
@@ -1948,7 +2015,7 @@ object HabitatUpgrades {
     }
 
     /** The mountain's rock, by its look (rugged, mossy, tuff, amethyst ridge). */
-    private fun mountainStone(b: Build, r: Random): BlockState = when (b.look().coerceIn(0, 3)) {
+    internal fun mountainStone(b: Build, r: Random): BlockState = when (b.look().coerceIn(0, 3)) {
         0 -> bs(r.pick(Blocks.STONE, Blocks.ANDESITE, Blocks.COBBLESTONE))
         1 -> bs(r.pick(Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.MOSSY_COBBLESTONE))
         2 -> bs(r.pick(Blocks.TUFF, Blocks.COBBLED_DEEPSLATE))
@@ -2092,7 +2159,7 @@ object HabitatUpgrades {
     // ------------------------------------------------------------------ a legend's shrine
 
     /** Its stone, pedestal, corner posts and light, by habitat. */
-    private fun shrineLook(zone: String): List<BlockState> = when (zone) {
+    internal fun shrineLook(zone: String): List<BlockState> = when (zone) {
         "water" -> listOf(bs(Blocks.PRISMARINE_BRICKS), bs(Blocks.SEA_LANTERN), bs(Blocks.DARK_PRISMARINE), bs(Blocks.AIR))
         "grass" -> listOf(bs(Blocks.MOSSY_STONE_BRICKS), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.MOSSY_COBBLESTONE), bs(Blocks.LANTERN))
         "rock" -> listOf(bs(Blocks.POLISHED_ANDESITE), bs(Blocks.CHISELED_STONE_BRICKS), bs(Blocks.STONE_BRICKS), bs(Blocks.LANTERN))
