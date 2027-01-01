@@ -306,13 +306,14 @@ object HabitatUpgrades {
             for (sp in com.rickygamer28.sanctuary.life.Legends.shrineSpecies(s, System.currentTimeMillis() / 50L).get(zone).orEmpty()) add("m:$zone:$sp")
         // job spots (at any level of the Heart), while workers work in this valley
         if (com.rickygamer28.sanctuary.compat.Workers.active(s)) for (k in WORK_SPOTS[zone].orEmpty()) add("w:$zone:$k")
-        if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
+        // (the features first: they're the big ones, and need the room before the little details take it)
         if (lv >= Requests.BLOOM_LEVEL) {
             val houses = HabitatHouses.on(s)
             for (f in FEATURES[zone].orEmpty()) if (houses || f.name !in HabitatHouses.NAMES) add("f:$zone:${f.name}")
             // the arch (and its signpost) where the habitat's route comes in
             if (houses) add("g:$zone")
         }
+        if (lv >= Requests.DECOR_LEVEL) for (i in 0 until details(s, zone)) add("d:$zone:$i")
         if (lv >= Requests.LANTERNS_LEVEL) {
             for (f in FEATURES[zone].orEmpty()) if (f.lit) add("a:$zone:${f.name}")
             for (i in 0 until lights(s, zone)) add("l:$zone:$i")
@@ -473,7 +474,8 @@ object HabitatUpgrades {
             for (key in keys(s, zone, lv)) {
                 if (key in s.habitatPieces || key in gone) continue
                 if (key.startsWith("a:") && "f:" + key.removePrefix("a:") !in s.habitatPieces) continue
-                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p' || key[0] == 'v' || key[0] == 'g') { if (searches-- <= 0) break@outer }
+                // (the searches for a spot are few each time: the rest wait, but the little pieces still go up)
+                if (key[0] == 'f' || key[0] == 'a' || key[0] == 'p' || key[0] == 'v' || key[0] == 'g') { if (searches <= 0) continue; searches-- }
                 val t = (tries[s.id to key] ?: 0)
                 val result = runCatching { attempt(ctx, zone, key, t) }.getOrElse {
                     com.rickygamer28.sanctuary.CobblemonSanctuary.LOGGER.warn("Sanctuary: habitat piece {} failed: {}", key, it.toString())

@@ -811,7 +811,7 @@ object SanctuaryGenerator {
                 val g = ground(nx, nz)
                 if (nk in seen) continue
                 // (a habitat piece's blocks beside it aren't ground to fill up to: it may be taken down again)
-                if (HabitatUpgrades.covers(s, nx, nz) && g > top + 1) return "a piece beside"
+                if (g > top + 1 && (HabitatUpgrades.covers(s, nx, nz) || Landmarks.near(s, nx, nz) || Dens.covers(s, nx, nz))) return "a piece beside"
                 // a way out: lower ground beside it, or a step of one up
                 if (g < top - 1 || g <= hc + 1 && (g > top + 1)) return "way out at ${nx - s.center.x},${nz - s.center.z} ground $g (hole $top)"
                 if (g <= top + 1) {

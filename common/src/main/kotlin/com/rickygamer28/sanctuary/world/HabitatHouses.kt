@@ -197,7 +197,23 @@ internal object HabitatHouses {
         /** Why (x, z) is no good to build on (for the self-test's notes). */
         private fun why(x: Int, z: Int, shore: Boolean): String {
             if (!b.level.hasChunk(x shr 4, z shr 4)) return "unloaded"
-            if (!b.column(x, z)) return if (shore) "not shore (taken)" else "taken"
+            if (!b.column(x, z)) {
+                val ctx = b.ctx
+                val s = b.s
+                val k = HabitatUpgrades.pack(x, z)
+                val hit = ZoneLayout.locate(s, x, z)
+                return "taken: " + when {
+                    ctx.route(x, z) < b.minRoute -> "route"
+                    hit == null || hit.zone != b.zone || hit.edgeDistance < 3 -> "edge"
+                    Landmarks.near(s, x, z) -> "landmark"
+                    Dens.covers(s, x, z) -> "den"
+                    k in ctx.propCols -> "spot"
+                    k in ctx.decorCols -> "decor"
+                    k in ctx.berryCols -> "berry"
+                    (-1..1).any { dx -> (-1..1).any { dz -> HabitatUpgrades.pack(x + dx, z + dz) in ctx.pieceCols } } -> "piece"
+                    else -> "meadow or cave"
+                }
+            }
             if (shore) return "not shore"
             val t = b.ctx.target(x, z)
             var top = b.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
@@ -931,11 +947,10 @@ internal object HabitatHouses {
         val sd = sand(b)
         for (a in -3..3) for (w in -3..3) {
             val gy = l.g(a, w)
-            l.ground(a, w, gy, Blocks.AIR.defaultBlockState())
-            // the fossil: a spine and ribs of bone in the pit's floor
+            // the fossil: a spine and ribs of bone in the dig's floor (flush with the ground: nothing dug out)
             val spine = w == 0 && abs(a) <= 2
             val rib = a % 2 == 0 && abs(a) <= 2 && abs(w) in 1..2
-            l.ground(a, w, gy - 1, when {
+            l.ground(a, w, gy, when {
                 spine -> log(Blocks.BONE_BLOCK, l.fwd.axis)
                 rib -> log(Blocks.BONE_BLOCK, l.right.axis)
                 r.chance(0.3) -> bs(Blocks.SUSPICIOUS_SAND)
@@ -943,9 +958,10 @@ internal object HabitatHouses {
                 else -> bs(if (r.nextBoolean()) sd.loose else Blocks.GRAVEL)
             })
         }
-        // a rib or two standing up out of it
-        l.put(2, 2, l.g(2, 2), log(Blocks.BONE_BLOCK))
-        l.put(-2, -2, l.g(-2, -2), log(Blocks.BONE_BLOCK))
+        // a rib or two standing up out of it, a low rim of sandstone round it
+        l.put(2, 2, l.g(2, 2) + 1, log(Blocks.BONE_BLOCK))
+        l.put(-2, -2, l.g(-2, -2) + 1, log(Blocks.BONE_BLOCK))
+        for (a in -4..4) for (w in -4..4) if ((abs(a) == 4 || abs(w) == 4) && !(abs(a) == 4 && abs(w) == 4) && (a + w) % 3 != 0) l.put(a, w, l.g(a, w) + 1, slab(sd.slab), opt = true)
         // posts round the pit
         for ((a, w) in listOf(-4 to -4, -4 to 4, 4 to -4, 4 to 4, -4 to 0, 4 to 0, 0 to -4, 0 to 4)) {
             l.put(a, w, l.g(a, w) + 1, bs(Blocks.SPRUCE_FENCE))
@@ -956,7 +972,7 @@ internal object HabitatHouses {
         l.put(5, -3, l.g(5, -3) + 1, facing6(Blocks.BARREL, l.back), opt = true)
         l.put(5, 2, l.g(5, 2) + 1, bs(Blocks.CARTOGRAPHY_TABLE), opt = true)
         l.put(-5, 3, l.g(-5, 3) + 1, facing6(Blocks.BARREL, Direction.UP), opt = true)
-        l.spot(0, 1, l.g(0, 1), "excavation")
+        l.spot(0, 1, l.g(0, 1) + 1, "excavation")
         return b.ok
     }
 
