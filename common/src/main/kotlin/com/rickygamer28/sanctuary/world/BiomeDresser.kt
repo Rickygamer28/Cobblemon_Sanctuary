@@ -362,8 +362,21 @@ object BiomeDresser {
                 val base = if (dx == 0 && dz == 0) y else groundAt(x + dx, z + dz)
                 // lower ground beside it (more than a step down): leave that side off rather than hang it in the air
                 if (base < y - 1) continue
-                for (yy in base + 1..top) at(BlockPos(x + dx, yy, z + dz), if (random.nextInt(4) == 0) accent else main)
+                for (yy in base + 1..top) BlockPos(x + dx, yy, z + dz).let { p -> clearPlant(p); at(p, if (random.nextInt(4) == 0) accent else main) }
             }
+        }
+
+        /**
+         * A flower or other small plant in the way of a rock or spike goes first (it isn't ground, so the rock's part
+         * there went in on top of it, and stood on a flower in the air).
+         */
+        fun clearPlant(p: BlockPos) {
+            if (!decorating) return
+            val cur = level.getBlockState(p)
+            if (cur.isAir || !cur.fluidState.isEmpty || cur.hasBlockEntity() || cur.canBeReplaced()) return
+            if (!cur.getCollisionShape(level, p).isEmpty) return
+            if (cur.`is`(net.minecraft.tags.BlockTags.FLOWERS) || cur.`is`(net.minecraft.tags.BlockTags.SAPLINGS) || cur.block is net.minecraft.world.level.block.BushBlock)
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS)
         }
 
         /**
@@ -379,7 +392,7 @@ object BiomeDresser {
                 val top = y + max(1, (height * Math.pow(t, 1.7)).toInt())
                 val base = if (dx == 0 && dz == 0) y else groundAt(x + dx, z + dz)
                 if (base >= top) continue
-                for (yy in base + 1..top) at(BlockPos(x + dx, yy, z + dz), if (yy == top && dx == 0 && dz == 0) tip else main)
+                for (yy in base + 1..top) BlockPos(x + dx, yy, z + dz).let { p -> clearPlant(p); at(p, if (yy == top && dx == 0 && dz == 0) tip else main) }
             }
         }
         /** A cluster of crystals or columns: a tall centre with shorter ones around it. */
