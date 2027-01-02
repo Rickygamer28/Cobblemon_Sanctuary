@@ -98,6 +98,8 @@ internal object HabitatHouses {
 
     /** Every block these buildings are made of (so the builder's cleanup knows they belong to the valley). */
     val BLOCKS: Set<Block> = setOf(
+        // (the pots of flowers on houses' window sills)
+        Blocks.POTTED_POPPY, Blocks.POTTED_DANDELION, Blocks.POTTED_AZURE_BLUET, Blocks.POTTED_CORNFLOWER, Blocks.POTTED_FERN,
         Blocks.ACACIA_DOOR, Blocks.ACACIA_FENCE, Blocks.ACACIA_FENCE_GATE, Blocks.ACACIA_LEAVES, Blocks.ACACIA_LOG, Blocks.ACACIA_PLANKS,
         Blocks.ACACIA_SLAB, Blocks.ACACIA_STAIRS, Blocks.ACACIA_TRAPDOOR, Blocks.ACACIA_WALL_SIGN, Blocks.ALLIUM, Blocks.AMETHYST_BLOCK,
         Blocks.AMETHYST_CLUSTER, Blocks.ANDESITE, Blocks.ANVIL, Blocks.AZURE_BLUET, Blocks.BARREL, Blocks.BASALT, Blocks.BELL,
