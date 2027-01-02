@@ -128,7 +128,9 @@ object TownBuildings {
             val p = BlockPos.of(v)
             val kind = k.removePrefix(PREFIX)
             val there = level.getBlockState(p)
-            val standing = if (kind == "rise") there.block in GuardianRise.BLOCKS else if (kind == "ruins") true else there.`is`(floorBlock(kind))
+            // (the Rest House's floor is tiled now; older ones have planks)
+            val standing = if (kind == "rise") there.block in GuardianRise.BLOCKS else if (kind == "ruins") true
+                else there.`is`(floorBlock(kind)) || kind == "rest" && runCatching { there.`is`(D.POKE_TILES.get()) }.getOrDefault(false)
             if (level.hasChunk(p.x shr 4, p.z shr 4) && !standing) {
                 s.landmarks.remove(k); s.staleLandmarks[k] = v
                         return
