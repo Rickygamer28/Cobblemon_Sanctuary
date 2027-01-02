@@ -396,15 +396,22 @@ internal object HabitatHouses {
      * Walls round a0..a1 × w0..w1 (outer wall lines) on a floor at [y], [h] high, logs at the corners, a door at
      * ([da], [dw]) on one of the walls, windows here and there, and a gable roof of [roof] stairs with its ridge along
      * a ([alongA]) or along w. Returns the ridge's height.
+     *
+     * Dressed as a real house would be: a stone [plinth] along the foot of the walls, a timber frame ([frame]: a beam
+     * along the top of each wall, posts in the middle of the long ones), sills under the windows with a pot of flowers
+     * on some, a hood over the door and [steps] down from it wherever the ground outside is lower than the floor, and a
+     * smoking [chimney] on a gable end.
      */
     private fun house(
         l: Lot, a0: Int, a1: Int, w0: Int, w1: Int, y: Int, h: Int, t: Timber,
         wall: (Int, Int, Int) -> BlockState, corner: BlockState, floor: BlockState, footing: BlockState?,
         roof: Block, gable: BlockState, glass: Block, da: Int, dw: Int, alongA: Boolean, door: Block = t.door, windows: Boolean = true,
-        ridgeSlab: Block = t.slab,
+        ridgeSlab: Block = t.slab, plinth: BlockState? = bs(Blocks.COBBLESTONE), frame: Boolean = true, steps: Boolean = true, chimney: Boolean = false,
     ): Int {
-        l.floor(a0..a1, w0..w1, y, footing) { _, _ -> floor }
+        l.floor(a0..a1, w0..w1, y, footing) { a, w -> if (plinth != null && (a == a0 || a == a1 || w == w0 || w == w1)) plinth else floor }
         val outDoor = l.outward(da, dw, a0, a1, w0, w1)
+        val r = Random(l.x(0, 0) * 53L + l.z(0, 0))
+        val flowers = listOf(Blocks.POTTED_POPPY, Blocks.POTTED_DANDELION, Blocks.POTTED_AZURE_BLUET, Blocks.POTTED_RED_TULIP, Blocks.POTTED_CORNFLOWER, Blocks.POTTED_FERN)
         for (a in a0..a1) for (w in w0..w1) {
             val edge = a == a0 || a == a1 || w == w0 || w == w1
             if (!edge) { for (yy in y + 1..y + h + 1) l.clear(a, w, yy); continue }
@@ -418,10 +425,21 @@ internal object HabitatHouses {
                 val hi = if (a == a0 || a == a1) w1 else a1
                 val win = windows && yy == y + 2 && h >= 3 && alongWall - lo >= 2 && hi - alongWall >= 2 && (alongWall - lo) % 2 == 0 &&
                     !(abs(a - da) + abs(w - dw) <= 1)
-                if (win) {
-                    val axis = if (a == a0 || a == a1) l.right.axis else l.fwd.axis
+                val axis = if (a == a0 || a == a1) l.right.axis else l.fwd.axis
+                // (the frame: a beam along the top, a post half way along a long wall)
+                val mid = hi - lo >= 6 && alongWall - lo == (hi - lo) / 2 && !(abs(a - da) + abs(w - dw) <= 1)
+                if (win && !mid) {
                     l.put(a, w, yy, pane(glass, axis))
-                } else l.put(a, w, yy, wall(a, w, yy))
+                    // a sill under it outside, and now and then a pot of flowers on it
+                    val (na, nw) = when (l.outward(a, w, a0, a1, w0, w1)) { l.back -> -1 to 0; l.fwd -> 1 to 0; l.left -> 0 to -1; else -> 0 to 1 }
+                    if (l.has(a + na, w + nw) && l.g(a + na, w + nw) < y + 1 && l.free(a + na, w + nw, y + 1)) {
+                        l.put(a + na, w + nw, y + 1, trapdoor(t.trapdoor, l.outward(a, w, a0, a1, w0, w1), top = true), opt = true)
+                        if (r.nextInt(3) != 0 && l.free(a + na, w + nw, y + 2)) l.put(a + na, w + nw, y + 2, bs(flowers[r.nextInt(flowers.size)]), opt = true)
+                    }
+                }
+                else if (frame && yy == y + h) l.put(a, w, yy, log(t.log, axis))
+                else if (frame && mid) l.put(a, w, yy, corner)
+                else l.put(a, w, yy, wall(a, w, yy))
             }
         }
         door(l.b, l.p(da, dw, y + 1), door, outDoor.opposite)
@@ -429,6 +447,22 @@ internal object HabitatHouses {
         val (oa, ow) = when (outDoor) { l.back -> -1 to 0; l.fwd -> 1 to 0; l.left -> 0 to -1; else -> 0 to 1 }
         val (sa, sw) = if (oa != 0) 0 to 1 else 1 to 0
         if (l.has(da + oa, dw + ow) && l.g(da + oa, dw + ow) == y) l.surface(da + oa, dw + ow, bs(Blocks.DIRT_PATH))
+        // steps down from the door where the ground outside is lower than the floor (each on something solid)
+        if (steps) {
+            var top = y
+            for (k in 1..3) {
+                val ca = da + oa * k; val cw = dw + ow * k
+                if (!l.has(ca, cw)) break
+                val gy = l.g(ca, cw)
+                if (gy >= top) break
+                if (!(gy + 1..top).all { l.free(ca, cw, it) }) break
+                for (yy in gy + 1 until top) l.put(ca, cw, yy, plinth ?: bs(t.planks))
+                l.put(ca, cw, top, stairs(t.stairs, outDoor.opposite))
+                top--
+            }
+        }
+        // a hood over the door
+        if (h >= 3 && l.has(da + oa, dw + ow) && l.free(da + oa, dw + ow, y + 3)) l.put(da + oa, dw + ow, y + 3, slab(t.slab, top = true), opt = true)
         val pa = da + oa + sa * 2
         val pw = dw + ow + sw * 2
         if (l.has(pa, pw) && l.g(pa, pw) <= y && (1..3).all { l.free(pa, pw, l.g(pa, pw) + it) }) {
@@ -447,6 +481,14 @@ internal object HabitatHouses {
         for (a in ra - 1..ra + 1) for (w in rw..rw) if (a in a0 + 1 until a1 && w in w0 + 1 until w1) l.put(a, w, y + 1, rug, opt = true)
         // the roof
         val ridge = gableRoof(l, a0, a1, w0, w1, y + h + 1, roof, ridgeSlab, gable, alongA)
+        // a chimney up the far gable end, smoke from it
+        if (chimney) {
+            val (ca, cw) = if (alongA) (a1 + 1) to ((w0 + w1) / 2 + 1) else ((a0 + a1) / 2 + 1) to (w1 + 1)
+            if (l.has(ca, cw) && l.g(ca, cw) <= y) {
+                for (yy in l.g(ca, cw) + 1..ridge + 1) l.put(ca, cw, yy, bs(if (yy > ridge - 1) Blocks.STONE_BRICKS else Blocks.COBBLESTONE))
+                l.put(ca, cw, ridge + 2, campfire(), opt = true)
+            }
+        }
         // a lantern hanging in the middle
         val ca = (a0 + a1) / 2
         val cw = (w0 + w1) / 2
@@ -539,7 +581,7 @@ internal object HabitatHouses {
         for (a in 7..8) for (w in listOf(-1, 1)) if (a == 8) l.put(a, w, y + 1, bs(t.fence))
         // the hut
         house(l, 2, 6, -2, 2, y, 3, t, { _, _, _ -> bs(t.planks) }, log(t.log), bs(t.planks), null,
-            t.stairs, bs(t.planks), Blocks.GLASS_PANE, 2, 0, alongA = true)
+            t.stairs, bs(t.planks), Blocks.GLASS_PANE, 2, 0, alongA = true, plinth = null, steps = false)
         // a barrel and a stool inside, a fishing rod rack (a fence with a tripwire hook) by the door
         l.put(5, -1, y + 1, crate("oran"), opt = true)
         l.put(5, 1, y + 1, furni("${furniWood(t)}_chair", l.left, stairs(t.stairs, l.right)), opt = true)
@@ -704,7 +746,7 @@ internal object HabitatHouses {
         val t = timber(b)
         val y = l.top
         house(l, -2, 4, -3, 3, y, 3, t, { a, w, _ -> if (a == -2 || a == 4) log(t.log, l.right.axis) else log(t.log, l.fwd.axis) },
-            log(t.stripped), bs(t.planks), bs(Blocks.COBBLESTONE), t.stairs, bs(t.planks), Blocks.GLASS_PANE, -2, 0, alongA = false)
+            log(t.stripped), bs(t.planks), bs(Blocks.COBBLESTONE), t.stairs, bs(t.planks), Blocks.GLASS_PANE, -2, 0, alongA = false, chimney = true)
         // the porch: a floor of slabs in front, two posts, a bench
         for (w in -2..2) { val gy = l.g(-3, w); if (gy < y) l.put(-3, w, y, slab(t.slab, top = true)) else l.ground(-3, w, y, bs(t.planks)) }
         l.put(-3, -2, y + 1, furni("${furniWood(t)}_chair", l.back, stairs(t.stairs, l.fwd)), opt = true)
@@ -1257,7 +1299,7 @@ internal object HabitatHouses {
         val y = l.top
         val ridge = house(l, -4, 3, -3, 3, y, 4, t,
             { a, w, yy -> if (yy == y + 1) bs(Blocks.COBBLESTONE) else if (a == -4 || a == 3) log(t.log, l.right.axis) else log(t.log, l.fwd.axis) },
-            log(t.stripped), bs(t.planks), bs(Blocks.COBBLESTONE), t.stairs, bs(t.planks), Blocks.GLASS_PANE, -4, 0, alongA = true)
+            log(t.stripped), bs(t.planks), bs(Blocks.COBBLESTONE), t.stairs, bs(t.planks), Blocks.GLASS_PANE, -4, 0, alongA = true, plinth = bs(Blocks.STONE_BRICKS))
         // the chimney on the side, the fire in the wall
         for (yy in l.g(0, 4) + 1..ridge + 1) l.put(0, 4, yy, bs(if (yy % 3 == 0) Blocks.MOSSY_COBBLESTONE else Blocks.COBBLESTONE))
         l.put(0, 4, ridge + 2, campfire())
@@ -1453,7 +1495,8 @@ internal object HabitatHouses {
         val t = timber("dark_oak")
         val y = l.top
         val ridge = house(l, -2, 2, -2, 2, y, 3, t, { _, _, _ -> bs(if (r.chance(0.3)) t.stripped else t.planks).let { if (it.hasProperty(BlockStateProperties.AXIS)) it.setValue(BlockStateProperties.AXIS, Direction.Axis.Y) else it } },
-            log(t.log), bs(t.planks), bs(Blocks.COBBLESTONE), Blocks.DARK_OAK_STAIRS, bs(t.planks), Blocks.PURPLE_STAINED_GLASS_PANE, -2, 0, alongA = true)
+            log(t.log), bs(t.planks), bs(Blocks.COBBLESTONE), Blocks.DARK_OAK_STAIRS, bs(t.planks), Blocks.PURPLE_STAINED_GLASS_PANE, -2, 0, alongA = true,
+            plinth = bs(Blocks.MOSSY_COBBLESTONE))
         // the chimney, leaning out as it goes up
         for (yy in l.g(1, 3) + 1..y + 4) l.put(1, 3, yy, bs(Blocks.COBBLESTONE))
         for (yy in y + 4..ridge + 1) l.put(1, 4, yy, bs(if (r.chance(0.3)) Blocks.MOSSY_COBBLESTONE else Blocks.COBBLESTONE))
@@ -1547,7 +1590,8 @@ internal object HabitatHouses {
         for ((a, w) in listOf(-2 to -2, -2 to 2, 2 to -2, 2 to 2)) for (yy in l.g(a, w) + 1 until y) l.put(a, w, yy, log(t.log))
         for (yy in l.g(-3, 0) + 1 until y) l.put(-3, 0, yy, log(t.log))
         for (yy in l.g(-4, 0) + 1..y) l.put(-4, 0, yy, facing(Blocks.LADDER, l.back))
-        house(l, -2, 2, -2, 2, y, 3, t, { _, _, _ -> bs(t.planks) }, log(t.log), bs(t.planks), null, t.stairs, bs(t.planks), Blocks.GLASS_PANE, -2, 0, alongA = true)
+        house(l, -2, 2, -2, 2, y, 3, t, { _, _, _ -> bs(t.planks) }, log(t.log), bs(t.planks), null, t.stairs, bs(t.planks), Blocks.GLASS_PANE, -2, 0, alongA = true,
+            plinth = null, steps = false)
         // the porch
         l.put(-3, 0, y, bs(t.planks))
         for (w in listOf(-1, 1)) { l.put(-3, w, y, slab(t.slab, top = true)); l.put(-3, w, y + 1, bs(t.fence)) }
@@ -1680,6 +1724,15 @@ internal object HabitatHouses {
             }
         }
         door(b, l.p(ca - 2, cw, y + 1), t.door, l.fwd)
+        // steps down from the door to the ground (each on something solid)
+        var top = y
+        for (k in 3..5) {
+            val sa = ca - k
+            if (!l.has(sa, cw) || l.g(sa, cw) >= top || !(l.g(sa, cw) + 1..top).all { l.free(sa, cw, it) }) break
+            for (yy in l.g(sa, cw) + 1 until top) l.put(sa, cw, yy, bs(Blocks.MUSHROOM_STEM))
+            l.put(sa, cw, top, stairs(t.stairs, l.fwd))
+            top--
+        }
         // the cap: it hangs down over the walls a little
         val red = cap == Blocks.RED_MUSHROOM_BLOCK
         for (da in -3..3) for (dw in -3..3) {
@@ -1742,7 +1795,8 @@ internal object HabitatHouses {
         val t = timber("spruce")
         val y = l.top
         val ridge = house(l, -2, 2, -2, 2, y, 3, t, { _, _, _ -> bs(Blocks.BRICKS) }, bs(Blocks.WAXED_COPPER_BLOCK), bs(Blocks.SMOOTH_STONE), bs(Blocks.STONE),
-            Blocks.WAXED_CUT_COPPER_STAIRS, bs(Blocks.BRICKS), Blocks.IRON_BARS, -2, 0, alongA = true, door = Blocks.WAXED_COPPER_DOOR, ridgeSlab = Blocks.WAXED_CUT_COPPER_SLAB)
+            Blocks.WAXED_CUT_COPPER_STAIRS, bs(Blocks.BRICKS), Blocks.IRON_BARS, -2, 0, alongA = true, door = Blocks.WAXED_COPPER_DOOR, ridgeSlab = Blocks.WAXED_CUT_COPPER_SLAB,
+            plinth = bs(Blocks.STONE_BRICKS), frame = false)
         l.put(0, 0, ridge + 1, facing6(Blocks.LIGHTNING_ROD, Direction.UP))
         // the generator
         for (w in -1..1) l.floor(3..4, w..w, y, bs(Blocks.STONE)) { _, _ -> bs(Blocks.SMOOTH_STONE) }

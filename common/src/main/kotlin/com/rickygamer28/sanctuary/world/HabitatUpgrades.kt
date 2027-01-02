@@ -1089,8 +1089,8 @@ object HabitatUpgrades {
                 }
             }
             for (b in set) if (b !in held) { val q = BlockPos.of(b); find("habitat piece floating", q.x, q.y, q.z, "$key ${id(level.getBlockState(q))}"); break }
-            // every door: something to stand on either side of it (ground, a floor, a step or water) no more than a step
-            // down, and nothing solid right in front of it
+            // every door: something to stand on either side of it (ground, a floor, a path, a step or water) no more than
+            // a step down, and nothing solid right in front of it
             for (b in set) {
                 val q = BlockPos.of(b)
                 val st = level.getBlockState(q)
@@ -1100,7 +1100,7 @@ object HabitatUpgrades {
                     val c = q.relative(d)
                     val stand = (1..2).any { k ->
                         val u = level.getBlockState(c.below(k))
-                        Build.isWater(u) || !u.isAir && (u.isFaceSturdy(level, c.below(k), Direction.UP) || u.block is net.minecraft.world.level.block.StairBlock || u.block is net.minecraft.world.level.block.SlabBlock)
+                        Build.isWater(u) || !u.isAir && !u.getCollisionShape(level, c.below(k)).isEmpty
                     } || level.getBlockState(c).let { it.block is net.minecraft.world.level.block.StairBlock || it.block is net.minecraft.world.level.block.SlabBlock }
                     if (!stand) { find("habitat door over a drop", c.x, c.y, c.z, key); break }
                     if (level.getBlockState(c).isCollisionShapeFullBlock(level, c)) { find("habitat door blocked", c.x, c.y, c.z, key); break }
