@@ -161,10 +161,14 @@ object Decor {
     }
     fun gravestone(facing: Direction, style: Int): BlockState = st(GRAVESTONE).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(GravestoneBlock.STYLE, Math.floorMod(style, 3))
 
-    /** The routes' own decorations (lamp posts, benches, flower stands, signposts, trail markers and the lamps on them). */
+    /**
+     * The valley's small decorations set about the land (the routes' lamp posts, benches, signs and stones, the
+     * gravestones, the park's fountain, the stones round a fire): like plants, a bridge or a change of the land clears them.
+     */
     fun isPath(state: BlockState): Boolean = state.block in path
     private val path: Set<Block> by lazy {
-        runCatching { setOf(LAMP_POST.get(), ROUTE_BENCH.get(), FLOWER_STAND.get(), ROUTE_SIGNPOST.get(), TRAIL_MARKER.get(), POKE_LAMP.get(), ROUTE_SIGN.get(), ROUTE_STONE.get()) }.getOrDefault(emptySet())
+        runCatching { setOf(LAMP_POST.get(), ROUTE_BENCH.get(), FLOWER_STAND.get(), ROUTE_SIGNPOST.get(), TRAIL_MARKER.get(), POKE_LAMP.get(), ROUTE_SIGN.get(), ROUTE_STONE.get(),
+            GRAVESTONE.get(), POKE_FOUNTAIN.get(), FIRE_RING.get()) }.getOrDefault(emptySet())
     }
     fun banner(type: String): Reg<out Block>? = BANNERS[type]
 }
