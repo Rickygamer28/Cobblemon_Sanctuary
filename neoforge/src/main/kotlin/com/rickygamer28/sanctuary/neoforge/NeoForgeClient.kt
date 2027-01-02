@@ -21,6 +21,10 @@ object NeoForgeClient {
             e.register(ModContent.BASKET_MENU.get()) { menu: BasketMenu, inv: Inventory, title: Component -> BasketScreen(menu, inv, title) }
         }
         // the Sanctuary Charm on the player (Accessories / Curios), once the items exist
+        // the writing on the valley's own signs
+        modBus.addListener(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers::class.java) { e ->
+            e.registerBlockEntityRenderer(com.rickygamer28.sanctuary.registry.Decor.TEXT_ENTITY.get()) { com.rickygamer28.sanctuary.client.ValleyTextRenderer(it) }
+        }
         modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent::class.java) { e ->
             e.enqueueWork { com.rickygamer28.sanctuary.client.CharmRender.register(); com.rickygamer28.sanctuary.client.PhoneApps.register() }
         }

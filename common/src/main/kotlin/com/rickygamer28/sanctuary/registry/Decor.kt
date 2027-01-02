@@ -5,6 +5,13 @@ import com.rickygamer28.sanctuary.block.AmberBlock
 import com.rickygamer28.sanctuary.block.BallCushionBlock
 import com.rickygamer28.sanctuary.block.FacingDecorBlock
 import com.rickygamer28.sanctuary.block.BenchPart
+import com.rickygamer28.sanctuary.block.FireRingBlock
+import com.rickygamer28.sanctuary.block.GravestoneBlock
+import com.rickygamer28.sanctuary.block.PokeFountainBlock
+import com.rickygamer28.sanctuary.block.TextDecorBlock
+import com.rickygamer28.sanctuary.block.TextStyle
+import com.rickygamer28.sanctuary.block.ValleyTextBlockEntity
+import com.rickygamer28.sanctuary.block.facingShapes
 import com.rickygamer28.sanctuary.block.IncenseBurnerBlock
 import com.rickygamer28.sanctuary.block.LampPostBlock
 import com.rickygamer28.sanctuary.block.RouteBenchBlock
@@ -20,6 +27,7 @@ import net.minecraft.world.level.block.SlabBlock
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.StairBlock
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties
+import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.MapColor
 import net.minecraft.world.level.material.PushReaction
@@ -94,6 +102,29 @@ object Decor {
         ValleyDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.5f).noOcclusion().forceSolidOn(), Shapes.or(box(5.5, 0.0, 5.5, 10.5, 16.0, 10.5), box(3.5, 0.0, 3.5, 12.5, 2.8, 12.5)))
     }
 
+    // writing of the valley's own: a route sign (on the signpost), a signpost's arm at each arch, a route's number stone
+    val ROUTE_SIGN = block("route_sign") {
+        TextDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.0f).noOcclusion(), TextStyle.SIGN,
+            facingShapes(doubleArrayOf(6.5, 0.0, 6.5, 9.5, 3.0, 9.5), doubleArrayOf(0.5, 3.0, 6.6, 15.5, 15.8, 9.4)), wall = false)
+    }
+    val DIRECTION_BOARD = block("direction_board") {
+        TextDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.0f).noOcclusion().noCollission(), TextStyle.BOARD,
+            facingShapes(doubleArrayOf(0.8, 4.5, 14.4, 16.0, 11.5, 16.0)), wall = true)
+    }
+    val ROUTE_STONE = block("route_stone") {
+        TextDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.5f).noOcclusion(), TextStyle.STONE,
+            facingShapes(doubleArrayOf(2.0, 0.0, 4.0, 14.0, 1.5, 12.0), doubleArrayOf(3.0, 1.5, 5.0, 13.0, 14.2, 11.0)), wall = false)
+    }
+    val TEXT_ENTITY: Reg<BlockEntityType<ValleyTextBlockEntity>> = Reg("valley_text") {
+        BlockEntityType.Builder.of({ pos, state -> ValleyTextBlockEntity(pos, state) }, ROUTE_SIGN.get(), DIRECTION_BOARD.get(), ROUTE_STONE.get()).build(null)
+    }.also { ModContent.BLOCK_ENTITIES += it }
+    // the haunted habitat's gravestones, the stones round a rest spot's fire, the park's fountain
+    val GRAVESTONE = block("gravestone") { GravestoneBlock(props(MapColor.STONE, SoundType.STONE, 1.5f).noOcclusion()) }
+    val FIRE_RING = block("fire_ring") { FireRingBlock(props(MapColor.STONE, SoundType.STONE, 1.2f).noOcclusion()) }
+    val POKE_FOUNTAIN = block("poke_ball_fountain", translucent = true) { PokeFountainBlock(props(MapColor.COLOR_RED, SoundType.STONE, 1.5f).noOcclusion().lightLevel { 10 }) }
+    /** Each habitat type's own paving, laid where its route comes in under the arch. */
+    val PATH_TILES = TYPES.associateWith { t -> block("${t}_path_tiles") { Block(props(MapColor.STONE, SoundType.STONE, 1.5f)) } }
+
     /** (touched by ModContent, so all of the above is in its lists before the loader registers them) */
     fun init() {}
 
@@ -108,10 +139,32 @@ object Decor {
     fun bench(facing: Direction, part: BenchPart = BenchPart.SINGLE): BlockState =
         st(ROUTE_BENCH).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(RouteBenchBlock.PART, part)
     fun flowerStand(facing: Direction): BlockState = st(FLOWER_STAND).setValue(HorizontalDirectionalBlock.FACING, facing)
+    /** Writes [lines] on the valley's text block at [pos] (a route sign, a signpost's arm, a route stone). */
+    fun write(level: net.minecraft.world.level.Level, pos: net.minecraft.core.BlockPos, lines: List<String>) {
+        (level.getBlockEntity(pos) as? ValleyTextBlockEntity)?.write(lines)
+    }
+    /** What a text block at [pos] says (empty if there's none there). */
+    fun lines(level: net.minecraft.world.level.Level, pos: net.minecraft.core.BlockPos): List<String> = (level.getBlockEntity(pos) as? ValleyTextBlockEntity)?.lines.orEmpty()
+    fun isText(state: BlockState): Boolean = state.block is TextDecorBlock
+    fun textBlock(r: Reg<out Block>, facing: Direction): BlockState = st(r).setValue(HorizontalDirectionalBlock.FACING, facing)
+    /**
+     * The piece of a fire's ring of stones at ([dx], [dz]) from the fire (one of the eight round it): along a side, or at
+     * a corner, turned towards the fire.
+     */
+    fun fireRing(dx: Int, dz: Int): BlockState? {
+        if (dx == 0 && dz == 0 || kotlin.math.abs(dx) > 1 || kotlin.math.abs(dz) > 1) return null
+        if (dx == 0 || dz == 0) return st(FIRE_RING).setValue(HorizontalDirectionalBlock.FACING, Direction.getNearest(-dx.toDouble(), 0.0, -dz.toDouble()))
+            .setValue(FireRingBlock.CORNER, false)
+        val a = Direction.getNearest(-dx.toDouble(), 0.0, 0.0)
+        val b = Direction.getNearest(0.0, 0.0, -dz.toDouble())
+        return st(FIRE_RING).setValue(HorizontalDirectionalBlock.FACING, if (a.clockWise == b) a else b).setValue(FireRingBlock.CORNER, true)
+    }
+    fun gravestone(facing: Direction, style: Int): BlockState = st(GRAVESTONE).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(GravestoneBlock.STYLE, Math.floorMod(style, 3))
+
     /** The routes' own decorations (lamp posts, benches, flower stands, signposts, trail markers and the lamps on them). */
     fun isPath(state: BlockState): Boolean = state.block in path
     private val path: Set<Block> by lazy {
-        runCatching { setOf(LAMP_POST.get(), ROUTE_BENCH.get(), FLOWER_STAND.get(), ROUTE_SIGNPOST.get(), TRAIL_MARKER.get(), POKE_LAMP.get()) }.getOrDefault(emptySet())
+        runCatching { setOf(LAMP_POST.get(), ROUTE_BENCH.get(), FLOWER_STAND.get(), ROUTE_SIGNPOST.get(), TRAIL_MARKER.get(), POKE_LAMP.get(), ROUTE_SIGN.get(), ROUTE_STONE.get()) }.getOrDefault(emptySet())
     }
     fun banner(type: String): Reg<out Block>? = BANNERS[type]
 }
