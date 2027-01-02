@@ -1,0 +1,85 @@
+{
+ "textures": {
+  "stone": "cobblemon_sanctuary:block/m_grave",
+  "face": "cobblemon_sanctuary:block/m_grave_face",
+  "particle": "cobblemon_sanctuary:block/m_grave"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    0,
+    6
+   ],
+   "to": [
+    13,
+    6.8,
+    10
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      0,
+      3,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    3.8,
+    6.8,
+    6.2
+   ],
+   "to": [
+    12.2,
+    8,
+    9.8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      1,
+      1,
+      15,
+      3
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  }
+ ]
+}

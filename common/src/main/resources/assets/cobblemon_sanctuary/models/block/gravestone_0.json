@@ -1,0 +1,155 @@
+{
+ "textures": {
+  "stone": "cobblemon_sanctuary:block/m_grave",
+  "face": "cobblemon_sanctuary:block/m_grave_face",
+  "particle": "cobblemon_sanctuary:block/m_grave"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    0,
+    5.5
+   ],
+   "to": [
+    13,
+    1.2,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stone"
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    1.2,
+    6.5
+   ],
+   "to": [
+    12,
+    9,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      0,
+      4,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    4.6,
+    9,
+    6.5
+   ],
+   "to": [
+    11.4,
+    10.2,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      1,
+      2,
+      15,
+      4
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    5.8,
+    10.2,
+    6.5
+   ],
+   "to": [
+    10.2,
+    11,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      3,
+      0,
+      13,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  }
+ ]
+}

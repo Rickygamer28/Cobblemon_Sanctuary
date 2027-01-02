@@ -1,0 +1,34 @@
+{
+ "variants": {
+  "corner=false,facing=north": {
+   "model": "cobblemon_sanctuary:block/fire_ring_edge"
+  },
+  "corner=true,facing=north": {
+   "model": "cobblemon_sanctuary:block/fire_ring_corner"
+  },
+  "corner=false,facing=east": {
+   "model": "cobblemon_sanctuary:block/fire_ring_edge",
+   "y": 90
+  },
+  "corner=true,facing=east": {
+   "model": "cobblemon_sanctuary:block/fire_ring_corner",
+   "y": 90
+  },
+  "corner=false,facing=south": {
+   "model": "cobblemon_sanctuary:block/fire_ring_edge",
+   "y": 180
+  },
+  "corner=true,facing=south": {
+   "model": "cobblemon_sanctuary:block/fire_ring_corner",
+   "y": 180
+  },
+  "corner=false,facing=west": {
+   "model": "cobblemon_sanctuary:block/fire_ring_edge",
+   "y": 270
+  },
+  "corner=true,facing=west": {
+   "model": "cobblemon_sanctuary:block/fire_ring_corner",
+   "y": 270
+  }
+ }
+}

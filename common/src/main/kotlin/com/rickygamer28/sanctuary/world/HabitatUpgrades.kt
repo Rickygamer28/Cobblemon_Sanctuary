@@ -1112,7 +1112,7 @@ object HabitatUpgrades {
                     burnable?.let { find("habitat lava by something that burns", q.x, q.y, q.z, "$key $it") }
                 }
                 // (an arch's paw-print paving is the path itself)
-                if (!p.cave && key[0] != 'b' && p.placed[i] != AIR_ID && !p.placed[i].contains("paw_paving") && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
+                if (!p.cave && key[0] != 'b' && p.placed[i] != AIR_ID && !p.placed[i].contains("paw_paving") && !p.placed[i].contains("path_tiles") && BiomeDresser.routeDistance(s, q.x, q.z) < 1.3 &&
                     q.y <= BiomeDresser.targetHeight(s, q.x, q.z, ZoneLayout.HABITATS) + 3) find("habitat piece on a route", q.x, q.y, q.z, key)
             }
             for (i in p.spots.indices) if (s.props[p.spots[i]] != p.spotKinds[i]) { val q = BlockPos.of(p.spots[i]); find("habitat spot missing", q.x, q.y, q.z, "$key ${p.spotKinds[i]}") }
@@ -1479,7 +1479,7 @@ object HabitatUpgrades {
                 val q = BlockPos(cx(a, w), y + 1, cz(a, w))
                 if (a in posts) {
                     if (!set(q, if (st.post.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.post, Direction.Axis.Y) else bs(st.post))) return false
-                    set(q.above(), lantern(st.soul), true)
+                    bridgeLamp(q, st.soul, ::set)
                 } else if (!set(q, bs(st.rail))) return false
             }
         }
@@ -1675,7 +1675,7 @@ object HabitatUpgrades {
             val q = BlockPos(r[0], y + 1, r[1])
             if (pack(r[0], r[1]) in posts) {
                 if (!set(q, if (st.post.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.post, Direction.Axis.Y) else bs(st.post))) return false
-                set(q.above(), lantern(st.soul), true)
+                bridgeLamp(q, st.soul, ::set)
             } else if (!set(q, bs(st.rail))) return false
         }
         return b.ok
@@ -1976,6 +1976,17 @@ object HabitatUpgrades {
     internal fun axis(block: Block, a: Direction.Axis): BlockState = bs(block).setValue(BlockStateProperties.AXIS, a)
     internal fun leaves(block: Block): BlockState = bs(block).setValue(BlockStateProperties.PERSISTENT, true)
     internal fun facing(block: Block, d: Direction): BlockState = bs(block).setValue(BlockStateProperties.HORIZONTAL_FACING, d)
+    /**
+     * The lamp on a bridge's post at [q]: a length of the valley's lamp post with a Poké Ball lamp on it (a soul
+     * lantern on the ghostly ones), or the lamp on the post itself where there's no room for both.
+     */
+    private fun bridgeLamp(q: BlockPos, soul: Boolean, set: (BlockPos, BlockState, Boolean) -> Boolean) {
+        val top = if (soul) lantern(true) else valleyLamp()
+        val post = runCatching { DC.lampPost(true) }.getOrNull()
+        if (post != null && set(q.above(), post, true)) { if (!set(q.above(2), top, true)) set(q.above(), top, true) }
+        else set(q.above(), top, true)
+    }
+
     /** The valley's lamp post, one high (a spruce fence without it), and the Poké Ball lamp for it (a lantern without it). */
     private fun valleyPost(): BlockState = runCatching { DC.lampPost(true) }.getOrElse { bs(Blocks.SPRUCE_FENCE) }
     private fun valleyLamp(): BlockState = runCatching { DC.st(DC.POKE_LAMP) }.getOrElse { bs(Blocks.LANTERN) }

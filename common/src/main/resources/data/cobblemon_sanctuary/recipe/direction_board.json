@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "decorations",
+ "ingredients": [
+  {
+   "item": "minecraft:oak_sign"
+  },
+  {
+   "item": "minecraft:stick"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:direction_board",
+  "count": 1
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "decorations",
+ "ingredients": [
+  {
+   "item": "minecraft:oak_sign"
+  },
+  {
+   "item": "minecraft:red_dye"
+  },
+  {
+   "item": "minecraft:white_dye"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:route_sign",
+  "count": 1
+ }
+}

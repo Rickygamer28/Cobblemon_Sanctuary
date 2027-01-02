@@ -1835,6 +1835,11 @@ internal object HabitatHouses {
         val g0 = l.g(0, 0)
         for (a in -1..1) for (w in -1..1) if ((a != 0 || w != 0) && l.g(a, w) == g0) l.surface(a, w, bs(if ((a + w) % 2 == 0) Blocks.GRAVEL else Blocks.COARSE_DIRT))
         l.put(0, 0, g0 + 1, campfire(soul))
+        // a ring of stones round it
+        for (a in -1..1) for (w in -1..1) {
+            if (a == 0 && w == 0 || l.g(a, w) != g0) continue
+            runCatching { DC.fireRing(l.x(a, w) - l.x(0, 0), l.z(a, w) - l.z(0, 0)) }.getOrNull()?.let { l.put(a, w, g0 + 1, it, opt = true) }
+        }
         // log seats on three sides (the route's side left open)
         for (w in -1..1) l.put(-2, w, l.g(-2, w) + 1, log(t.stripped, l.right.axis))
         for (ws in listOf(-2, 2)) l.put(0, ws, l.g(0, ws) + 1, log(t.stripped, l.fwd.axis))
@@ -1910,6 +1915,17 @@ internal object HabitatHouses {
             val cur = b.level.getBlockState(BlockPos(x, gy, z))
             if (gy == b.ctx.target(x, z) && BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && b.column(x, z)) b.ground(BlockPos(x, gy, z), paving)
         }
+        // the habitat's own paving on into it, a few steps past the arch
+        DC.PATH_TILES[b.zone]?.let { r ->
+            val tiles = dec(r, paving)
+            for (a in 1..4) for (w in -(hw - 1)..(hw - 1)) {
+                val x = l.x(a, w); val z = l.z(a, w)
+                if (b.ctx.route(x, z) > 2.2) continue
+                val gy = b.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
+                val cur = b.level.getBlockState(BlockPos(x, gy, z))
+                if (gy == b.ctx.target(x, z) && BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && b.column(x, z)) b.ground(BlockPos(x, gy, z), tiles)
+            }
+        }
         // the welcome, facing the way you come in
         val t = timber(b)
         sign(b, l.p(-1, 0, top + 1), t.sign, l.back, listOf("", "Welcome to", "the ${com.rickygamer28.sanctuary.life.Residents.zoneName(b.zone)}", ""))
@@ -1936,7 +1952,13 @@ internal object HabitatHouses {
                 val yy = pg + 3 - i
                 if (!used.add(face to yy)) continue
                 val dist = sqrt(((hx - post.x) * (hx - post.x) + (hz - post.z) * (hz - post.z)).toDouble()).roundToInt()
-                sign(b, BlockPos(post.x, yy, post.z).relative(face), t.sign, face, listOf("", com.rickygamer28.sanctuary.life.Residents.zoneName(z), "$dist blocks →", ""))
+                val at = BlockPos(post.x, yy, post.z).relative(face)
+                val arm = runCatching { DC.textBlock(DC.DIRECTION_BOARD, face) }.getOrNull()
+                // (an arm of the signpost pointing the way: the habitat, and how far)
+                if (arm != null) {
+                    val lines = listOf(com.rickygamer28.sanctuary.life.Residents.zoneName(z), "$dist blocks →")
+                    if (b.put(at, arm, optional = true)) b.after += { level -> DC.write(level, at, lines) }
+                } else sign(b, at, t.sign, face, listOf("", com.rickygamer28.sanctuary.life.Residents.zoneName(z), "$dist blocks →", ""))
             }
         }
         return b.ok

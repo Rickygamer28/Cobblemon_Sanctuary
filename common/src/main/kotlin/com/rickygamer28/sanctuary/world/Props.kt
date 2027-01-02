@@ -181,6 +181,12 @@ object Props {
         },
         Kind("campfire", "a campfire", Action.WARM, false, setOf("fire", "normal", "ground", "fighting"), gathering = true) { c ->
             c.place(b(Blocks.CAMPFIRE).setValue(CampfireBlock.LIT, true))
+            // a ring of stones round it, where the ground round it is level with it
+            for (dx in -1..1) for (dz in -1..1) {
+                val q = c.above.offset(dx, 0, dz)
+                if (!c.level.getBlockState(q).isAir || !c.level.getBlockState(q.below()).isFaceSturdy(c.level, q.below(), Direction.UP)) continue
+                runCatching { com.rickygamer28.sanctuary.registry.Decor.fireRing(dx, dz) }.getOrNull()?.let { c.at(q, it) }
+            }
             for ((dx, dz) in HORIZONTAL) {
                 val axis = if (dx != 0) Direction.Axis.Z else Direction.Axis.X
                 c.at(c.above.offset(dx * 2, 0, dz * 2), axisLog(Blocks.STRIPPED_OAK_LOG, axis))

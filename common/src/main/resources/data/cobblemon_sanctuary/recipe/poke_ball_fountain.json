@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  " B ",
+  "SWS",
+  "SSS"
+ ],
+ "key": {
+  "B": {
+   "item": "cobblemon:poke_ball"
+  },
+  "W": {
+   "item": "minecraft:water_bucket"
+  },
+  "S": {
+   "item": "minecraft:stone_bricks"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:poke_ball_fountain",
+  "count": 1
+ }
+}

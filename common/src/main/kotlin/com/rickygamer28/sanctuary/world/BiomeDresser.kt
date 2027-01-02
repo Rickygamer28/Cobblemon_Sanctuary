@@ -426,6 +426,14 @@ object BiomeDresser {
             place(parts.first); place(parts.second, 2); place(parts.third, 3)
         }
         fun gravestone() {
+            // the valley's own gravestones, in rows looking south, a flower left in front of some
+            val D = com.rickygamer28.sanctuary.registry.Decor
+            val stone = runCatching { D.gravestone(Direction.SOUTH, Math.floorMod(x * 31 + z * 17, 3)) }.getOrNull()
+            if (stone != null) {
+                place(stone)
+                if (chance(0.35)) at(above.south(), if (chance(0.5)) b(Blocks.WITHER_ROSE) else b(Blocks.POPPY))
+                return
+            }
             place(pick(b(Blocks.COBBLESTONE_WALL), b(Blocks.MOSSY_COBBLESTONE_WALL), b(Blocks.STONE_BRICK_WALL), b(Blocks.MOSSY_STONE_BRICK_WALL)))
             if (chance(0.4)) place(b(Blocks.STONE_BUTTON), 2)
             if (chance(0.3)) at(above.south(), if (chance(0.5)) b(Blocks.WITHER_ROSE) else b(Blocks.POPPY))
@@ -2403,7 +2411,8 @@ object BiomeDresser {
                 val fd = sqrt((fx * fx + fz * fz).toDouble())
                 val fountainHere = d > 12 && d < hubR - 11 && Noise.hash(c.s.seed + 51, Math.floorDiv(dx, 24), Math.floorDiv(dz, 24)) > 0.45
                 when {
-                    fountainHere && fd < 0.8 -> { c.column(b(Blocks.STONE_BRICKS), 2); c.place(b(Blocks.LANTERN), 3) }
+                    fountainHere && fd < 0.8 -> runCatching { c.place(com.rickygamer28.sanctuary.registry.Decor.st(com.rickygamer28.sanctuary.registry.Decor.POKE_FOUNTAIN)) }
+                        .getOrElse { c.column(b(Blocks.STONE_BRICKS), 2); c.place(b(Blocks.LANTERN), 3) }
                     fountainHere && fd < 2.6 -> { c.pool(b(Blocks.STONE_BRICKS)) }
                     fountainHere && fd < 3.4 -> c.place(b(Blocks.STONE_BRICK_SLAB))
                     // low hedges along the walkways, with a lamp every so often and gaps (some with a bench)

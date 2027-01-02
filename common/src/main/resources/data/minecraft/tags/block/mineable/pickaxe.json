@@ -43,6 +43,21 @@
   "cobblemon_sanctuary:fish_fossil_block",
   "cobblemon_sanctuary:drake_fossil_block",
   "cobblemon_sanctuary:dino_fossil_block",
-  "cobblemon_sanctuary:lamp_post"
+  "cobblemon_sanctuary:lamp_post",
+  "cobblemon_sanctuary:route_stone",
+  "cobblemon_sanctuary:gravestone",
+  "cobblemon_sanctuary:fire_ring",
+  "cobblemon_sanctuary:poke_ball_fountain",
+  "cobblemon_sanctuary:water_path_tiles",
+  "cobblemon_sanctuary:grass_path_tiles",
+  "cobblemon_sanctuary:fire_path_tiles",
+  "cobblemon_sanctuary:electric_path_tiles",
+  "cobblemon_sanctuary:ice_path_tiles",
+  "cobblemon_sanctuary:rock_path_tiles",
+  "cobblemon_sanctuary:ground_path_tiles",
+  "cobblemon_sanctuary:dragon_path_tiles",
+  "cobblemon_sanctuary:ghost_path_tiles",
+  "cobblemon_sanctuary:poison_path_tiles",
+  "cobblemon_sanctuary:fairy_path_tiles"
  ]
 }

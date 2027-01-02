@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "decorations",
+ "ingredients": [
+  {
+   "item": "minecraft:mossy_cobblestone"
+  },
+  {
+   "item": "minecraft:stone_button"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:gravestone",
+  "count": 1
+ }
+}

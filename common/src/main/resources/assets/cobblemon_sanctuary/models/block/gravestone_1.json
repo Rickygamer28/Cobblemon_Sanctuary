@@ -1,0 +1,149 @@
+{
+ "textures": {
+  "stone": "cobblemon_sanctuary:block/m_grave",
+  "face": "cobblemon_sanctuary:block/m_grave_face",
+  "particle": "cobblemon_sanctuary:block/m_grave"
+ },
+ "elements": [
+  {
+   "from": [
+    4,
+    0,
+    5.5
+   ],
+   "to": [
+    12,
+    1.5,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stone"
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    1.5,
+    6.5
+   ],
+   "to": [
+    11,
+    2.5,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stone"
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    6.8,
+    2.5,
+    7
+   ],
+   "to": [
+    9.2,
+    13,
+    9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      5.5,
+      2,
+      10.5,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  },
+  {
+   "from": [
+    4.2,
+    8.5,
+    7
+   ],
+   "to": [
+    11.8,
+    10.5,
+    9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#face",
+     "uv": [
+      1,
+      4,
+      15,
+      7
+     ]
+    },
+    "south": {
+     "texture": "#stone"
+    },
+    "east": {
+     "texture": "#stone"
+    },
+    "west": {
+     "texture": "#stone"
+    },
+    "up": {
+     "texture": "#stone"
+    },
+    "down": {
+     "texture": "#stone"
+    }
+   }
+  }
+ ]
+}

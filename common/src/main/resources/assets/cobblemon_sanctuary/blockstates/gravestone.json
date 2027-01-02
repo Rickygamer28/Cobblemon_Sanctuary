@@ -1,0 +1,49 @@
+{
+ "variants": {
+  "facing=north,style=0": {
+   "model": "cobblemon_sanctuary:block/gravestone_0"
+  },
+  "facing=north,style=1": {
+   "model": "cobblemon_sanctuary:block/gravestone_1"
+  },
+  "facing=north,style=2": {
+   "model": "cobblemon_sanctuary:block/gravestone_2"
+  },
+  "facing=east,style=0": {
+   "model": "cobblemon_sanctuary:block/gravestone_0",
+   "y": 90
+  },
+  "facing=east,style=1": {
+   "model": "cobblemon_sanctuary:block/gravestone_1",
+   "y": 90
+  },
+  "facing=east,style=2": {
+   "model": "cobblemon_sanctuary:block/gravestone_2",
+   "y": 90
+  },
+  "facing=south,style=0": {
+   "model": "cobblemon_sanctuary:block/gravestone_0",
+   "y": 180
+  },
+  "facing=south,style=1": {
+   "model": "cobblemon_sanctuary:block/gravestone_1",
+   "y": 180
+  },
+  "facing=south,style=2": {
+   "model": "cobblemon_sanctuary:block/gravestone_2",
+   "y": 180
+  },
+  "facing=west,style=0": {
+   "model": "cobblemon_sanctuary:block/gravestone_0",
+   "y": 270
+  },
+  "facing=west,style=1": {
+   "model": "cobblemon_sanctuary:block/gravestone_1",
+   "y": 270
+  },
+  "facing=west,style=2": {
+   "model": "cobblemon_sanctuary:block/gravestone_2",
+   "y": 270
+  }
+ }
+}

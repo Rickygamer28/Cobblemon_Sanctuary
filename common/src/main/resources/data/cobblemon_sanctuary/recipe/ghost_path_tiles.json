@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "decorations",
+ "ingredients": [
+  {
+   "item": "minecraft:stone_bricks"
+  },
+  {
+   "item": "minecraft:stone_bricks"
+  },
+  {
+   "item": "minecraft:stone_bricks"
+  },
+  {
+   "item": "minecraft:stone_bricks"
+  },
+  {
+   "item": "minecraft:black_dye"
+  }
+ ],
+ "result": {
+  "id": "cobblemon_sanctuary:ghost_path_tiles",
+  "count": 4
+ }
+}
