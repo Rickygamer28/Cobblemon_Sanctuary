@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "R",
+  "L",
+  "C"
+ ],
+ "key": {
+  "R": {
+   "item": "minecraft:red_dye"
+  },
+  "L": {
+   "tag": "minecraft:logs"
+  },
+  "C": {
+   "item": "minecraft:cobblestone"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:route_signpost",
+  "count": 2
+ }
+}

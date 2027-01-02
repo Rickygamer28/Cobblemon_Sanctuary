@@ -4,13 +4,18 @@ import com.rickygamer28.sanctuary.Reg
 import com.rickygamer28.sanctuary.block.AmberBlock
 import com.rickygamer28.sanctuary.block.BallCushionBlock
 import com.rickygamer28.sanctuary.block.FacingDecorBlock
+import com.rickygamer28.sanctuary.block.BenchPart
 import com.rickygamer28.sanctuary.block.IncenseBurnerBlock
+import com.rickygamer28.sanctuary.block.LampPostBlock
+import com.rickygamer28.sanctuary.block.RouteBenchBlock
 import com.rickygamer28.sanctuary.block.TypeBannerBlock
 import com.rickygamer28.sanctuary.block.ValleyDecorBlock
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.AmethystClusterBlock
+import net.minecraft.core.Direction
 import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.HorizontalDirectionalBlock
 import net.minecraft.world.level.block.SlabBlock
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.StairBlock
@@ -18,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour.Properties
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.MapColor
 import net.minecraft.world.level.material.PushReaction
+import net.minecraft.world.phys.shapes.Shapes
 
 /**
  * The valley's decoration blocks: the Poké Ball lamp, crates of berries, apricorn baskets, planters, paw-print paving,
@@ -79,6 +85,15 @@ object Decor {
     val BALL_CUSHION = block("ball_cushion") { BallCushionBlock(props(MapColor.COLOR_RED, SoundType.WOOL, 0.4f).noOcclusion()) }
     val TRAIL_MARKER = block("trail_marker") { ValleyDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.0f).noOcclusion(), box(4.0, 0.0, 4.0, 12.0, 16.0, 12.0)) }
 
+    // the routes' own: a lamp post, a bench, a flower stand and a signpost
+    val LAMP_POST = block("lamp_post") { LampPostBlock(props(MapColor.COLOR_GREEN, SoundType.LANTERN, 2.0f).noOcclusion()) }
+    val ROUTE_BENCH = block("route_bench") { RouteBenchBlock(props(MapColor.WOOD, SoundType.WOOD, 1.5f).noOcclusion()) }
+    val FLOWER_STAND = block("flower_stand", cutout = true) { FacingDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.0f).noOcclusion(), box(1.0, 0.0, 1.0, 15.0, 12.0, 15.0)) }
+    /** (solid enough for a sign to stand on it) */
+    val ROUTE_SIGNPOST = block("route_signpost") {
+        ValleyDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.5f).noOcclusion().forceSolidOn(), Shapes.or(box(5.5, 0.0, 5.5, 10.5, 16.0, 10.5), box(3.5, 0.0, 3.5, 12.5, 2.8, 12.5)))
+    }
+
     /** (touched by ModContent, so all of the above is in its lists before the loader registers them) */
     fun init() {}
 
@@ -87,5 +102,16 @@ object Decor {
     /** A fossil stone, picked with [r]. */
     fun fossil(r: kotlin.random.Random): Reg<out Block> = FOSSILS.getValue(FOSSIL_KINDS[r.nextInt(FOSSIL_KINDS.size)])
     fun statue(type: String): Reg<out Block>? = STATUES[type]
+    /** A lamp post's piece: the one at the foot ([base]), or one stacked on it. */
+    fun lampPost(base: Boolean): BlockState = st(LAMP_POST).setValue(LampPostBlock.BASE, base)
+    /** A bench facing [facing] (the way the one sitting looks), as [part] of its row. */
+    fun bench(facing: Direction, part: BenchPart = BenchPart.SINGLE): BlockState =
+        st(ROUTE_BENCH).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(RouteBenchBlock.PART, part)
+    fun flowerStand(facing: Direction): BlockState = st(FLOWER_STAND).setValue(HorizontalDirectionalBlock.FACING, facing)
+    /** The routes' own decorations (lamp posts, benches, flower stands, signposts, trail markers and the lamps on them). */
+    fun isPath(state: BlockState): Boolean = state.block in path
+    private val path: Set<Block> by lazy {
+        runCatching { setOf(LAMP_POST.get(), ROUTE_BENCH.get(), FLOWER_STAND.get(), ROUTE_SIGNPOST.get(), TRAIL_MARKER.get(), POKE_LAMP.get()) }.getOrDefault(emptySet())
+    }
     fun banner(type: String): Reg<out Block>? = BANNERS[type]
 }

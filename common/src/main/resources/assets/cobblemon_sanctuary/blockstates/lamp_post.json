@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "base=true": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base"
+  },
+  "base=false": {
+   "model": "cobblemon_sanctuary:block/lamp_post"
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "variants": {
+  "facing=north,part=single": {
+   "model": "cobblemon_sanctuary:block/route_bench_single"
+  },
+  "facing=north,part=left": {
+   "model": "cobblemon_sanctuary:block/route_bench_left"
+  },
+  "facing=north,part=middle": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle"
+  },
+  "facing=north,part=right": {
+   "model": "cobblemon_sanctuary:block/route_bench_right"
+  },
+  "facing=east,part=single": {
+   "model": "cobblemon_sanctuary:block/route_bench_single",
+   "y": 90
+  },
+  "facing=east,part=left": {
+   "model": "cobblemon_sanctuary:block/route_bench_left",
+   "y": 90
+  },
+  "facing=east,part=middle": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle",
+   "y": 90
+  },
+  "facing=east,part=right": {
+   "model": "cobblemon_sanctuary:block/route_bench_right",
+   "y": 90
+  },
+  "facing=south,part=single": {
+   "model": "cobblemon_sanctuary:block/route_bench_single",
+   "y": 180
+  },
+  "facing=south,part=left": {
+   "model": "cobblemon_sanctuary:block/route_bench_left",
+   "y": 180
+  },
+  "facing=south,part=middle": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle",
+   "y": 180
+  },
+  "facing=south,part=right": {
+   "model": "cobblemon_sanctuary:block/route_bench_right",
+   "y": 180
+  },
+  "facing=west,part=single": {
+   "model": "cobblemon_sanctuary:block/route_bench_single",
+   "y": 270
+  },
+  "facing=west,part=left": {
+   "model": "cobblemon_sanctuary:block/route_bench_left",
+   "y": 270
+  },
+  "facing=west,part=middle": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle",
+   "y": 270
+  },
+  "facing=west,part=right": {
+   "model": "cobblemon_sanctuary:block/route_bench_right",
+   "y": 270
+  }
+ }
+}

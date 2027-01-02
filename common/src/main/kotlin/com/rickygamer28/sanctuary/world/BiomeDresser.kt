@@ -418,6 +418,13 @@ object BiomeDresser {
             column(post, height)
             place(lantern, height + 1)
         }
+        /** The valley's own lamp post, two high, with a Poké Ball lamp on it (or an iron post and a lantern without them). */
+        fun valleyLamp() {
+            val D = com.rickygamer28.sanctuary.registry.Decor
+            val parts = runCatching { Triple(D.lampPost(true), D.lampPost(false), D.st(D.POKE_LAMP)) }.getOrNull()
+            if (parts == null) { lampPost(b(Blocks.POLISHED_BLACKSTONE_WALL), b(Blocks.LANTERN), 2); return }
+            place(parts.first); place(parts.second, 2); place(parts.third, 3)
+        }
         fun gravestone() {
             place(pick(b(Blocks.COBBLESTONE_WALL), b(Blocks.MOSSY_COBBLESTONE_WALL), b(Blocks.STONE_BRICK_WALL), b(Blocks.MOSSY_STONE_BRICK_WALL)))
             if (chance(0.4)) place(b(Blocks.STONE_BUTTON), 2)
@@ -665,7 +672,7 @@ object BiomeDresser {
     }
 
     fun isClutter(st: BlockState): Boolean =
-        isCobblemonDecor(st) || st.block in CLUTTER || st.block in DECOR || st.`is`(BlockTags.FLOWERS) || st.`is`(BlockTags.SAPLINGS) || st.`is`(BlockTags.CORALS) ||
+        isCobblemonDecor(st) || st.block in CLUTTER || st.block in DECOR || com.rickygamer28.sanctuary.registry.Decor.isPath(st) || st.`is`(BlockTags.FLOWERS) || st.`is`(BlockTags.SAPLINGS) || st.`is`(BlockTags.CORALS) ||
             (st.fluidState.isEmpty && st.canBeReplaced() && !st.isAir)
 
     private fun naturalLeaf(st: BlockState) = st.`is`(BlockTags.LEAVES) && !st.getOptionalValue(LeavesBlock.PERSISTENT).orElse(true)
@@ -1561,9 +1568,12 @@ object BiomeDresser {
                 val side = BlockPos(x + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + 2, z), z)
                 // only on ground that's already at its final height (or it would be left floating when that column is lowered)
                 if (side.y - 1 == targetHeight(s, x + 2, z, ring) && level.getBlockState(side).isAir && isNatural(level.getBlockState(side.below()))) {
-                    level.setBlock(side, b(Blocks.SPRUCE_FENCE), FLAGS)
+                    // (a lamp post with a Poké Ball lamp; a soul lantern in the ghostly habitats)
+                    val soul = hit.zone == "ghost" || hit.zone == "dark"
+                    val D = com.rickygamer28.sanctuary.registry.Decor
+                    level.setBlock(side, runCatching { D.lampPost(true) }.getOrElse { b(Blocks.SPRUCE_FENCE) }, FLAGS)
                     protect(s, side); protect(s, side.above())
-                    level.setBlock(side.above(), b(if (hit.zone == "ghost" || hit.zone == "dark") Blocks.SOUL_LANTERN else Blocks.LANTERN), FLAGS)
+                    level.setBlock(side.above(), if (soul) b(Blocks.SOUL_LANTERN) else runCatching { D.st(D.POKE_LAMP) }.getOrElse { b(Blocks.LANTERN) }, FLAGS)
                 }
             }
             return true
@@ -2398,14 +2408,14 @@ object BiomeDresser {
                     fountainHere && fd < 3.4 -> c.place(b(Blocks.STONE_BRICK_SLAB))
                     // low hedges along the walkways, with a lamp every so often and gaps (some with a bench)
                     hedge -> when {
-                        Math.floorMod(dx * 3 - dz * 7, 17) == 0 -> c.lampPost(b(Blocks.POLISHED_BLACKSTONE_WALL), b(Blocks.LANTERN), 2)
+                        Math.floorMod(dx * 3 - dz * 7, 17) == 0 -> c.valleyLamp()
                         Math.floorMod(dx * 5 + dz * 3, 11) == 0 ->
-                            if (Math.floorMod(dx + dz, 2) == 0) c.place(b(Blocks.OAK_STAIRS).setValue(net.minecraft.world.level.block.StairBlock.FACING, outward(dx, dz, d < hubR - 5)))
+                            if (Math.floorMod(dx + dz, 2) == 0) c.place(runCatching { com.rickygamer28.sanctuary.registry.Decor.bench(outward(dx, dz, d < hubR - 5).opposite) }
+                                .getOrElse { b(Blocks.OAK_STAIRS).setValue(net.minecraft.world.level.block.StairBlock.FACING, outward(dx, dz, d < hubR - 5)) })
                         else -> c.place(if (c.noise(5.0, 52) > 0.6) b(Blocks.FLOWERING_AZALEA) else b(Blocks.AZALEA))
                     }
                     // lamps down the walkways into the plaza, evenly spaced
-                    (abs(dx) == 2 || abs(dz) == 2) && d > 8 && d < hubR - 9 && Math.floorMod(max(abs(dx), abs(dz)), 9) == 0 ->
-                        c.lampPost(b(Blocks.POLISHED_BLACKSTONE_WALL), b(Blocks.LANTERN), 2)
+                    (abs(dx) == 2 || abs(dz) == 2) && d > 8 && d < hubR - 9 && Math.floorMod(max(abs(dx), abs(dz)), 9) == 0 -> c.valleyLamp()
                     border -> c.place(c.patch(4.0, 53, b(Blocks.RED_TULIP), b(Blocks.ORANGE_TULIP), b(Blocks.WHITE_TULIP), b(Blocks.PINK_TULIP), b(Blocks.ALLIUM)))
                     // the lawns: groves of oaks and birches, round flower beds edged with azalea, the odd lone tree
                     else -> {

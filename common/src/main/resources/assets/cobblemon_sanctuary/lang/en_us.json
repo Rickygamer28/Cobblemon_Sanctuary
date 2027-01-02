@@ -78,5 +78,9 @@
   "block.cobblemon_sanctuary.bird_fossil_block": "Fossilized Bird Stone",
   "block.cobblemon_sanctuary.fish_fossil_block": "Fossilized Fish Stone",
   "block.cobblemon_sanctuary.drake_fossil_block": "Fossilized Drake Stone",
-  "block.cobblemon_sanctuary.dino_fossil_block": "Fossilized Dino Stone"
+  "block.cobblemon_sanctuary.dino_fossil_block": "Fossilized Dino Stone",
+  "block.cobblemon_sanctuary.lamp_post": "Lamp Post",
+  "block.cobblemon_sanctuary.route_bench": "Route Bench",
+  "block.cobblemon_sanctuary.flower_stand": "Flower Stand",
+  "block.cobblemon_sanctuary.route_signpost": "Route Signpost"
 }

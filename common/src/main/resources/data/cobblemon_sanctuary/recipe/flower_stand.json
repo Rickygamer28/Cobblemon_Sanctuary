@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "FFF",
+  "PPP"
+ ],
+ "key": {
+  "F": {
+   "tag": "minecraft:small_flowers"
+  },
+  "P": {
+   "tag": "minecraft:planks"
+  }
+ },
+ "result": {
+  "id": "cobblemon_sanctuary:flower_stand",
+  "count": 1
+ }
+}

@@ -83,7 +83,7 @@ object NoBuilding {
         if (ValleyBlocks.isDecor(state)) {
             val s = (level as? net.minecraft.server.level.ServerLevel)?.let { Sanctuaries.at(it, pos) } ?: return true
             val valleys = com.rickygamer28.sanctuary.world.HabitatUpgrades.isPiece(s, pos) || com.rickygamer28.sanctuary.world.TownBuildings.fixtureOf(s, pos) != null ||
-                s.decor.containsKey(pos.below().asLong()) || s.decor.containsKey(pos.below(2).asLong())
+                s.decor.containsKey(pos.asLong()) || s.decor.containsKey(pos.below().asLong()) || s.decor.containsKey(pos.below(2).asLong())
             if (!valleys) return true
             (player as? ServerPlayer)?.let { p ->
                 val now = p.level().gameTime

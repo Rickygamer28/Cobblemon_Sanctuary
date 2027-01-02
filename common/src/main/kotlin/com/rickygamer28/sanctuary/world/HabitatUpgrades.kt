@@ -1314,7 +1314,7 @@ object HabitatUpgrades {
      */
     private fun clearable(st: BlockState, above: Boolean): Boolean =
         st.`is`(Blocks.SPRUCE_FENCE) || st.`is`(Blocks.LANTERN) || st.`is`(Blocks.SOUL_LANTERN) || st.`is`(Blocks.OAK_SIGN) || st.`is`(Blocks.OAK_WALL_SIGN) ||
-            st.`is`(Blocks.SPRUCE_STAIRS) || st.`is`(Blocks.SUGAR_CANE) || st.`is`(BlockTags.LEAVES) || BiomeDresser.isCobblemonDecor(st) ||
+            st.`is`(Blocks.SPRUCE_STAIRS) || com.rickygamer28.sanctuary.registry.Decor.isPath(st) || st.`is`(Blocks.SUGAR_CANE) || st.`is`(BlockTags.LEAVES) || BiomeDresser.isCobblemonDecor(st) ||
             above && st.fluidState.isEmpty && (BiomeDresser.isNatural(st) || BiomeDresser.isClutter(st) || BiomeDresser.isModSolid(st))
 
     /** Builds the bridge at [c] (in the style of the habitat it stands in): true if it went up, null if it isn't all loaded. */
@@ -1976,6 +1976,9 @@ object HabitatUpgrades {
     internal fun axis(block: Block, a: Direction.Axis): BlockState = bs(block).setValue(BlockStateProperties.AXIS, a)
     internal fun leaves(block: Block): BlockState = bs(block).setValue(BlockStateProperties.PERSISTENT, true)
     internal fun facing(block: Block, d: Direction): BlockState = bs(block).setValue(BlockStateProperties.HORIZONTAL_FACING, d)
+    /** The valley's lamp post, one high (a spruce fence without it), and the Poké Ball lamp for it (a lantern without it). */
+    private fun valleyPost(): BlockState = runCatching { DC.lampPost(true) }.getOrElse { bs(Blocks.SPRUCE_FENCE) }
+    private fun valleyLamp(): BlockState = runCatching { DC.st(DC.POKE_LAMP) }.getOrElse { bs(Blocks.LANTERN) }
     internal fun lantern(soul: Boolean = false, hanging: Boolean = false): BlockState =
         bs(if (soul) Blocks.SOUL_LANTERN else Blocks.LANTERN).setValue(BlockStateProperties.HANGING, hanging)
     internal fun candle(block: Block, n: Int): BlockState = bs(block).setValue(BlockStateProperties.CANDLES, n.coerceIn(1, 4)).setValue(BlockStateProperties.LIT, true)
@@ -2236,7 +2239,7 @@ object HabitatUpgrades {
         val ax = if (side % 2 == 0) Direction.Axis.X else Direction.Axis.Z
         for (p in seat) b.put(p, axis(Blocks.STRIPPED_SPRUCE_LOG, ax))
         val corner = listOf(BlockPos(x - 1, g + 1, z - 1), BlockPos(x + 2, g + 1, z - 1), BlockPos(x + 2, g + 1, z + 2), BlockPos(x - 1, g + 1, z + 2))[(side + 1) % 4]
-        if (b.put(corner, bs(Blocks.SPRUCE_FENCE), optional = true)) b.put(corner.above(), bs(Blocks.LANTERN), optional = true)
+        if (b.put(corner, valleyPost(), optional = true)) b.put(corner.above(), valleyLamp(), optional = true)
         b.spot(seat[0], "fishing_spot")
         return b.ok
     }
@@ -2261,7 +2264,7 @@ object HabitatUpgrades {
             b.put(BlockPos(x + d.stepX, g + 1, z + d.stepZ), bs(r.pick(Blocks.COBBLESTONE, Blocks.GRAVEL, Blocks.MOSSY_COBBLESTONE)), optional = true)
         val post = HORIZONTAL[r.nextInt(4)]
         val pp = BlockPos(x + post.stepX * 2, g + 1, z + post.stepZ * 2)
-        if (b.dry(pp.x, pp.z) == g && b.put(pp, bs(Blocks.SPRUCE_FENCE), optional = true)) b.put(pp.above(), bs(Blocks.LANTERN), optional = true)
+        if (b.dry(pp.x, pp.z) == g && b.put(pp, valleyPost(), optional = true)) b.put(pp.above(), valleyLamp(), optional = true)
         b.spot(BlockPos(x, g + 1, z), "dig_site")
         return b.ok
     }

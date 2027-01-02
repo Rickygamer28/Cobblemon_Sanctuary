@@ -6,12 +6,16 @@ import net.minecraft.core.Direction
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.util.RandomSource
 import net.minecraft.world.item.context.BlockPlaceContext
+import net.minecraft.util.StringRepresentable
 import net.minecraft.world.level.BlockGetter
+import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.HorizontalDirectionalBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
+import net.minecraft.world.level.block.state.properties.BooleanProperty
+import net.minecraft.world.level.block.state.properties.EnumProperty
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
@@ -86,4 +90,65 @@ class AmberBlock(properties: Properties) : net.minecraft.world.level.block.Trans
 /** A Poké Ball cushion: residents curl up on it. */
 class BallCushionBlock(properties: Properties) : DecorationBlock(properties, "ball_cushion", box(1.0, 0.0, 1.0, 15.0, 5.6, 15.0)) {
     override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { BallCushionBlock(it) }
+}
+
+/** A lamp post: a painted iron post, flared at its foot where it meets the ground ([BASE]); a lamp goes on top. */
+class LampPostBlock(properties: Properties) : Block(properties) {
+    init { registerDefaultState(stateDefinition.any().setValue(BASE, true)) }
+    override fun codec(): MapCodec<out Block> = simpleCodec { LampPostBlock(it) }
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(BASE) }
+    override fun getStateForPlacement(context: BlockPlaceContext): BlockState? =
+        defaultBlockState().setValue(BASE, !context.level.getBlockState(context.clickedPos.below()).`is`(this))
+    override fun updateShape(state: BlockState, direction: Direction, neighborState: BlockState, level: LevelAccessor, pos: BlockPos, neighborPos: BlockPos): BlockState =
+        if (direction == Direction.DOWN) state.setValue(BASE, !neighborState.`is`(this)) else state
+    override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = if (state.getValue(BASE)) FOOT else POST
+    companion object {
+        val BASE: BooleanProperty = BooleanProperty.create("base")
+        private val POST = box(6.0, 0.0, 6.0, 10.0, 16.0, 10.0)
+        private val FOOT = Shapes.or(POST, box(4.5, 0.0, 4.5, 11.5, 3.0, 11.5))
+    }
+}
+
+/** Which piece of a row of benches one is, as the one sitting on it sees it: its armrests are at the row's ends. */
+enum class BenchPart(private val n: String) : StringRepresentable {
+    SINGLE("single"), LEFT("left"), MIDDLE("middle"), RIGHT("right");
+    override fun getSerializedName(): String = n
+}
+
+/**
+ * A route's bench: slats of wood on cast-iron ends, a Poké Ball on its backrest. [FACING] is the way the one sitting on
+ * it looks; benches side by side facing the same way join into one long bench.
+ */
+class RouteBenchBlock(properties: Properties) : HorizontalDirectionalBlock(properties) {
+    init { registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, BenchPart.SINGLE)) }
+    override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { RouteBenchBlock(it) }
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(FACING, PART) }
+    override fun getStateForPlacement(context: BlockPlaceContext): BlockState? {
+        val st = defaultBlockState().setValue(FACING, context.horizontalDirection.opposite)
+        return st.setValue(PART, partAt(context.level, context.clickedPos, st))
+    }
+    override fun updateShape(state: BlockState, direction: Direction, neighborState: BlockState, level: LevelAccessor, pos: BlockPos, neighborPos: BlockPos): BlockState =
+        if (direction.axis.isHorizontal) state.setValue(PART, partAt(level, pos, state)) else state
+    override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = SHAPES.getValue(state.getValue(FACING))
+    companion object {
+        val PART: EnumProperty<BenchPart> = EnumProperty.create("part", BenchPart::class.java)
+        /** The piece a bench facing as [state] does at [pos] is, from the benches beside it. */
+        fun partAt(level: BlockGetter, pos: BlockPos, state: BlockState): BenchPart {
+            val f = state.getValue(FACING)
+            fun joins(d: Direction) = level.getBlockState(pos.relative(d)).let { it.block is RouteBenchBlock && it.getValue(FACING) == f }
+            val l = joins(f.counterClockWise)
+            val r = joins(f.clockWise)
+            return when { l && r -> BenchPart.MIDDLE; l -> BenchPart.RIGHT; r -> BenchPart.LEFT; else -> BenchPart.SINGLE }
+        }
+        // (the seat, and the backrest behind it: facing north, the back is to the south)
+        private fun turned(d: Direction, x0: Double, y0: Double, z0: Double, x1: Double, y1: Double, z1: Double): VoxelShape = when (d) {
+            Direction.EAST -> box(16 - z1, y0, x0, 16 - z0, y1, x1)
+            Direction.SOUTH -> box(16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0)
+            Direction.WEST -> box(z0, y0, 16 - x1, z1, y1, 16 - x0)
+            else -> box(x0, y0, z0, x1, y1, z1)
+        }
+        private val SHAPES = Direction.Plane.HORIZONTAL.associateWith { d ->
+            Shapes.or(turned(d, 0.0, 0.0, 1.5, 16.0, 8.5, 12.0), turned(d, 0.0, 8.5, 11.0, 16.0, 15.5, 13.0))
+        }
+    }
 }

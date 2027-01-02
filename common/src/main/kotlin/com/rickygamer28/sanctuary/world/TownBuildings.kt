@@ -749,7 +749,9 @@ object TownBuildings {
 
     /** A cottage with a red roof and a chimney: a healing machine, beds residents nap in, a reading corner and a rug. */
     private fun restHouse(c: B, s: Sanctuary) {
-        for (x in -5..5) for (z in -4..4) c.set(x, 0, z, if (abs(x) == 5 || abs(z) == 4) Blocks.COBBLESTONE else Blocks.OAK_PLANKS)
+        // (inside, a Pokémon Center's tiled floor)
+        val tiles = runCatching { D.st(D.POKE_TILES) }.getOrElse { Blocks.OAK_PLANKS.defaultBlockState() }
+        for (x in -5..5) for (z in -4..4) if (abs(x) == 5 || abs(z) == 4) c.set(x, 0, z, Blocks.COBBLESTONE) else c.set(x, 0, z, tiles)
         for (y in 1..3) for (x in -5..5) for (z in -4..4) {
             val post = abs(x) == 5 && abs(z) == 4 || x == 0 && abs(z) == 4 || abs(x) == 5 && z == 0
             val wall = abs(x) == 5 || abs(z) == 4
@@ -772,7 +774,7 @@ object TownBuildings {
         BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("cobblemon", "healing_machine")).takeIf { it != Blocks.AIR }?.let { c.set(0, 1, 3, it.defaultBlockState()) }
         // the healing counter either side of it, a Poké Ball lamp by the door outside
         for (x in listOf(-1, 1)) c.set(x, 1, 3, D.st(D.HEALING_COUNTER).setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.NORTH))
-        c.set(-4, 1, -5, Blocks.OAK_FENCE); c.set(-4, 2, -5, D.st(D.POKE_LAMP))
+        c.set(-4, 1, -5, D.lampPost(true)); c.set(-4, 2, -5, D.st(D.POKE_LAMP))
         val bed = com.rickygamer28.sanctuary.registry.ModContent.POKEMON_BED.get()
         for ((x, z) in listOf(-4 to 3, -4 to 1, -2 to 3)) {
             c.set(x, 1, z, bed.defaultBlockState())

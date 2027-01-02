@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
+import com.rickygamer28.sanctuary.block.BenchPart
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.StairBlock
@@ -21,8 +22,8 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
- * What the Valley Heart adds to the valley once it's built: benches, flower posts and signposts along the routes,
- * and lantern posts around the landmarks. They go up a bit at a time where the ground is loaded, and come back if
+ * What the Valley Heart adds to the valley once it's built: benches, flower stands, signposts, lamp posts, trail
+ * markers, berry crates and a statue of the habitat's type along the routes, and lamp posts around the landmarks. They go up a bit at a time where the ground is loaded, and come back if
  * a rebuild takes them away.
  */
 object RouteDecor {
@@ -67,6 +68,9 @@ object RouteDecor {
                     if (lv >= Requests.LANTERNS_LEVEL && !last && i != 1) add("$zone#$i#L" to "lamp")
                     // trail markers at every other spot, from the Heart's first decorations
                     if (!last && i % 2 == 0) add("$zone#$i#M" to "marker")
+                    // halfway along, a statue of the habitat's type; now and then a crate of berries with a basket on it
+                    if (!last && i != 1 && i == points.size / 2) add("$zone#$i#S" to "statue")
+                    if (!last && i != 1 && i % 4 == 3) add("$zone#$i#C" to "crates")
                 }
                 for ((key, kind) in tasks) {
                     if (key in s.decorDone) continue
@@ -75,6 +79,8 @@ object RouteDecor {
                             "bloom" -> bloom(level, s, p)
                             "lamp" -> lamp(level, s, p, -side)
                             "marker" -> marker(level, s, p, side)
+                            "statue" -> statue(level, s, zone, p, -side)
+                            "crates" -> crates(level, s, zone, p, side)
                             else -> put(level, s, zone, p, kind, side, last)
                         }
                     }.getOrDefault(false)
@@ -144,7 +150,8 @@ object RouteDecor {
         val away = Direction.getNearest(nx, 0.0, nz)
         when (kind) {
             "bench" -> {
-                val along = Direction.getNearest(p.dx, 0.0, p.dz)
+                // (along the path: never straight out from it, where the way is more across than along)
+                val along = Direction.getNearest(p.dx, 0.0, p.dz).let { if (it.axis == away.axis) away.clockWise else it }
                 val a = spot(level, s, bx, bz) ?: return
                 val c = spot(level, s, bx + along.stepX, bz + along.stepZ)?.takeIf { it.y == a.y } ?: return
                 // with CobbleFurnies: a little café set (a chair either side of a table, facing the path) in the habitat's wood
@@ -158,38 +165,48 @@ object RouteDecor {
                     for (q in listOf(a, c, d)) s.decor[q.asLong()] = "bench"
                     s.props[a.asLong()] = "furni_chair"; s.props[d.asLong()] = "furni_chair"; s.props[c.asLong()] = "furni_table"
                 } else {
-                    val stair = b(Blocks.SPRUCE_STAIRS).setValue(StairBlock.FACING, away)
-                    for (q in listOf(a, c)) { level.setBlock(q, stair, FLAGS); s.decor[q.asLong()] = "bench" }
+                    // the route's own bench, two long, looking out at the path
+                    val facing = away.opposite
+                    val cLeft = along == facing.counterClockWise
+                    val D = com.rickygamer28.sanctuary.registry.Decor
+                    val pa = runCatching { D.bench(facing, if (cLeft) BenchPart.RIGHT else BenchPart.LEFT) }.getOrNull()
+                    val pc = runCatching { D.bench(facing, if (cLeft) BenchPart.LEFT else BenchPart.RIGHT) }.getOrNull()
+                    if (pa != null && pc != null) { level.setBlock(a, pa, FLAGS); level.setBlock(c, pc, FLAGS) }
+                    else { val stair = b(Blocks.SPRUCE_STAIRS).setValue(StairBlock.FACING, away); level.setBlock(a, stair, FLAGS); level.setBlock(c, stair, FLAGS) }
+                    for (q in listOf(a, c)) s.decor[q.asLong()] = "bench"
                     // (residents sit on it now and then)
                     s.props[a.asLong()] = "bench"
                 }
                 placedNow = true
             }
             "flowers" -> {
+                // a flower stand, its front to the path
                 val a = spot(level, s, bx, bz) ?: return
-                if (!level.getBlockState(a.above(2)).isAir) return
-                level.setBlock(a, b(Blocks.SPRUCE_FENCE), FLAGS)
-                level.setBlock(a.above(), planter(), FLAGS)
+                val stand = runCatching { com.rickygamer28.sanctuary.registry.Decor.flowerStand(away.opposite) }.getOrNull()
+                if (stand != null) level.setBlock(a, stand, FLAGS)
+                else { if (!level.getBlockState(a.above(2)).isAir) return; level.setBlock(a, b(Blocks.SPRUCE_FENCE), FLAGS); level.setBlock(a.above(), planter(), FLAGS) }
                 s.decor[a.asLong()] = "flowers"
                 placedNow = true
             }
             "sign" -> {
                 val a = spot(level, s, bx, bz) ?: return
-                // the sign's writing faces the path
+                // the sign's writing faces the path; it stands on the route's signpost, at eye height
                 val angle = atan2(nx, -nz)
                 val rot = Math.floorMod((angle / (Math.PI / 8)).roundToInt(), 16)
-                level.setBlock(a, b(Blocks.OAK_SIGN).setValue(StandingSignBlock.ROTATION, rot), FLAGS)
+                val post = runCatching { com.rickygamer28.sanctuary.registry.Decor.st(com.rickygamer28.sanctuary.registry.Decor.ROUTE_SIGNPOST) }.getOrNull()
+                val at = if (post != null && level.getBlockState(a.above(2)).isAir) { level.setBlock(a, post, FLAGS); a.above() } else a
+                level.setBlock(at, b(Blocks.OAK_SIGN).setValue(StandingSignBlock.ROTATION, rot), FLAGS)
                 val name = Residents.zoneName(zone)
                 // (the arrow points along the route, the way to the habitat, as seen by someone reading it from the path:
                 // their right hand is along the route on one side of it, back along it on the other)
                 val lines = if (last) listOf("Welcome to", "the", name, "") else listOf("This way to", "the", name, if (side > 0) "→" else "←")
-                (level.getBlockEntity(a) as? SignBlockEntity)?.let { be ->
+                (level.getBlockEntity(at) as? SignBlockEntity)?.let { be ->
                     var text = SignText()
                     lines.forEachIndexed { i, l -> text = text.setMessage(i, Component.literal(l)) }
                     be.setText(text, true)
                     be.setWaxed(true)
                     be.setChanged()
-                    level.sendBlockUpdated(a, level.getBlockState(a), level.getBlockState(a), Block.UPDATE_ALL)
+                    level.sendBlockUpdated(at, level.getBlockState(at), level.getBlockState(at), Block.UPDATE_ALL)
                 }
                 s.decor[a.asLong()] = "sign"
                 placedNow = true
@@ -223,11 +240,47 @@ object RouteDecor {
         val z = floor(p.z - p.dx * side * 3.2).toInt()
         val a = spot(level, s, x, z) ?: return false
         if (!level.getBlockState(a.above(2)).isAir) return false
-        level.setBlock(a, b(Blocks.SPRUCE_FENCE), FLAGS)
-        level.setBlock(a.above(), b(Blocks.SPRUCE_FENCE), FLAGS)
-        level.setBlock(a.above(2), lampHead(), FLAGS)
-        runCatching { Shapes.settle(level, listOf(a, a.above())) }
+        post(level, a, lampHead())
         s.decor[a.asLong()] = "lamp"
+        return true
+    }
+
+    /** A lamp post two high at [a] with [lamp] on it (or, without the valley's posts, spruce fences). */
+    private fun post(level: ServerLevel, a: BlockPos, lamp: BlockState) {
+        val D = com.rickygamer28.sanctuary.registry.Decor
+        val foot = runCatching { D.lampPost(true) }.getOrNull()
+        val length = runCatching { D.lampPost(false) }.getOrNull()
+        if (foot != null && length != null) { level.setBlock(a, foot, FLAGS); level.setBlock(a.above(), length, FLAGS) }
+        else { level.setBlock(a, b(Blocks.SPRUCE_FENCE), FLAGS); level.setBlock(a.above(), b(Blocks.SPRUCE_FENCE), FLAGS); runCatching { Shapes.settle(level, listOf(a, a.above())) } }
+        level.setBlock(a.above(2), lamp, FLAGS)
+    }
+    private fun isPost(st: BlockState) = st.`is`(Blocks.SPRUCE_FENCE) || runCatching { st.`is`(com.rickygamer28.sanctuary.registry.Decor.LAMP_POST.get()) }.getOrDefault(false)
+    private fun isBlock(st: BlockState, r: com.rickygamer28.sanctuary.Reg<out Block>) = runCatching { st.`is`(r.get()) }.getOrDefault(false)
+
+    /** Halfway along a route: a statue of its habitat's type, looking at the path (only the habitats with a type). */
+    private fun statue(level: ServerLevel, s: Sanctuary, zone: String, p: BiomeDresser.RoutePoint, side: Int): Boolean {
+        val D = com.rickygamer28.sanctuary.registry.Decor
+        val r = D.statue(zone) ?: return true
+        val x = floor(p.x - p.dx * 2.8 + p.dz * side * 3.4).toInt()
+        val z = floor(p.z - p.dz * 2.8 - p.dx * side * 3.4).toInt()
+        val a = spot(level, s, x, z) ?: return false
+        val toPath = Direction.getNearest(-p.dz * side, 0.0, p.dx * side)
+        level.setBlock(a, runCatching { r.get().defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, toPath) }.getOrElse { return false }, FLAGS)
+        s.decor[a.asLong()] = "statue"
+        return true
+    }
+
+    /** A crate of berries by the path, an apricorn basket on it (the berry the habitat's name picks). */
+    private fun crates(level: ServerLevel, s: Sanctuary, zone: String, p: BiomeDresser.RoutePoint, side: Int): Boolean {
+        val D = com.rickygamer28.sanctuary.registry.Decor
+        val x = floor(p.x - p.dx * 2.8 + p.dz * side * 3.4).toInt()
+        val z = floor(p.z - p.dz * 2.8 - p.dx * side * 3.4).toInt()
+        val a = spot(level, s, x, z) ?: return false
+        val crate = runCatching { D.st(D.BERRY_CRATES.getValue(D.BERRIES[Math.floorMod(zone.hashCode(), D.BERRIES.size)])) }.getOrElse { return false }
+        val toPath = Direction.getNearest(-p.dz * side, 0.0, p.dx * side)
+        level.setBlock(a, crate, FLAGS)
+        runCatching { level.setBlock(a.above(), D.st(D.APRICORN_BASKET).setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, toPath.clockWise), FLAGS) }
+        s.decor[a.asLong()] = "crates"
         return true
     }
 
@@ -266,6 +319,38 @@ object RouteDecor {
         level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), Block.UPDATE_ALL)
     }
 
+    /** An older route decoration (spruce fences, stairs, a sign on the ground) made the route's own one, where it stands. */
+    private fun upgrade(level: ServerLevel, s: Sanctuary, p: BlockPos, kind: String, st: BlockState) {
+        val D = com.rickygamer28.sanctuary.registry.Decor
+        when (kind) {
+            "lamp" -> if (st.`is`(Blocks.SPRUCE_FENCE) && level.getBlockState(p.above()).`is`(Blocks.SPRUCE_FENCE)) {
+                level.setBlock(p, D.lampPost(true), FLAGS); level.setBlock(p.above(), D.lampPost(false), FLAGS)
+            }
+            "flowers" -> if (st.`is`(Blocks.SPRUCE_FENCE)) {
+                level.setBlock(p.above(), Blocks.AIR.defaultBlockState(), FLAGS)
+                level.setBlock(p, D.flowerStand(towardPath(s, p)), FLAGS)
+            }
+            // (the bench's facing is the way its seat looks: the stair's back was the other way; the two join up)
+            "bench" -> if (st.`is`(Blocks.SPRUCE_STAIRS)) level.setBlock(p, D.bench(st.getValue(StairBlock.FACING).opposite), FLAGS)
+            "sign" -> if (st.`is`(Blocks.OAK_SIGN) && level.getBlockState(p.above()).isAir && level.getBlockState(p.above(2)).isAir) {
+                // onto a signpost, its writing kept
+                val be = level.getBlockEntity(p) as? SignBlockEntity ?: return
+                val front = be.frontText
+                val back = be.backText
+                val waxed = be.isWaxed
+                level.setBlock(p.above(), st, FLAGS)
+                val moved = level.getBlockEntity(p.above()) as? SignBlockEntity ?: run { level.setBlock(p.above(), Blocks.AIR.defaultBlockState(), FLAGS); return }
+                moved.setText(front, true); moved.setText(back, false); moved.setWaxed(waxed); moved.setChanged()
+                level.setBlock(p, D.st(D.ROUTE_SIGNPOST), FLAGS)
+                level.sendBlockUpdated(p.above(), st, st, Block.UPDATE_ALL)
+            }
+        }
+    }
+
+    /** The way from [p] to its route's path, the nearest of the four. */
+    private fun towardPath(s: Sanctuary, p: BlockPos): Direction =
+        Direction.Plane.HORIZONTAL.minBy { d -> BiomeDresser.routeDistance(s, p.x + d.stepX * 2, p.z + d.stepZ * 2) }
+
     /** Decorations a rebuild took away: let their route put them up again. */
     private fun heal(level: ServerLevel, s: Sanctuary) {
         if (s.decor.isEmpty()) return
@@ -273,26 +358,36 @@ object RouteDecor {
         for ((packed, kind) in s.decor.entries.take(400)) {
             val p = BlockPos.of(packed)
             if (!level.hasChunk(p.x shr 4, p.z shr 4)) continue
-            val st = level.getBlockState(p)
+            val D = com.rickygamer28.sanctuary.registry.Decor
+            var st = level.getBlockState(p)
             val ok = when (kind) {
-                "bench" -> st.`is`(Blocks.SPRUCE_STAIRS) || com.rickygamer28.sanctuary.compat.Furniture.isFurniture(st)
-                "flowers", "lamp" -> st.`is`(Blocks.SPRUCE_FENCE)
-                "marker" -> com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(st)
-                else -> st.`is`(Blocks.OAK_SIGN)
+                "bench" -> st.`is`(Blocks.SPRUCE_STAIRS) || isBlock(st, D.ROUTE_BENCH) || com.rickygamer28.sanctuary.compat.Furniture.isFurniture(st)
+                "flowers" -> st.`is`(Blocks.SPRUCE_FENCE) || isBlock(st, D.FLOWER_STAND)
+                "lamp" -> isPost(st)
+                "marker", "statue", "crates" -> com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(st)
+                else -> st.`is`(Blocks.OAK_SIGN) || isBlock(st, D.ROUTE_SIGNPOST) && level.getBlockState(p.above()).`is`(Blocks.OAK_SIGN)
             }
             // (older lamps and flower posts: a Poké Ball lamp and planter on them now)
             if (ok && kind == "lamp" && level.getBlockState(p.above(2)).`is`(Blocks.LANTERN)) level.setBlock(p.above(2), lampHead(), FLAGS)
             if (ok && kind == "flowers" && level.getBlockState(p.above()).block is net.minecraft.world.level.block.FlowerPotBlock) level.setBlock(p.above(), planter(), FLAGS)
+            // (older ones of wood and fences: the route's own lamp posts, benches, flower stands and signposts now)
+            if (ok) { runCatching { upgrade(level, s, p, kind, st) }; st = level.getBlockState(p) }
             // (still there, but the ground rose round it since: a sign down in the path, a bench half buried)
             val buried = ok && sunk(level, p)
             if (buried) {
                 val air = Blocks.AIR.defaultBlockState()
-                val n = when (kind) { "lamp" -> 3; "flowers" -> 2; else -> 1 }
+                val n = when (kind) {
+                    "lamp" -> 3
+                    "flowers" -> if (st.`is`(Blocks.SPRUCE_FENCE)) 2 else 1
+                    "sign" -> if (st.`is`(Blocks.OAK_SIGN)) 1 else 2
+                    "crates" -> 2
+                    else -> 1
+                }
                 for (k in n - 1 downTo 0) level.setBlock(p.above(k), air, FLAGS)
                 if (s.props[packed] in BENCH_SPOTS) s.props.remove(packed)
             }
             if (!ok || buried) missing += packed
-            else if (kind == "sign" && arrowsLooked.add(packed)) fixArrow(level, s, p)
+            else if (kind == "sign" && arrowsLooked.add(packed)) fixArrow(level, s, if (st.`is`(Blocks.OAK_SIGN)) p else p.above())
             // (benches put up before residents sat on them: spots of their own now)
             else if (kind == "bench" && !s.props.containsKey(packed))
                 s.props[packed] = if (st.`is`(Blocks.SPRUCE_STAIRS)) "bench" else if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.block).path.endsWith("_table")) "furni_table" else "furni_chair"
@@ -317,9 +412,7 @@ object RouteDecor {
                 val below = level.getBlockState(pos.below())
                 if (!BiomeDresser.isNatural(below) || !below.fluidState.isEmpty) continue
                 if (!(1..3).all { level.getBlockState(pos.above(it - 1)).isAir }) continue
-                level.setBlock(pos, b(Blocks.SPRUCE_FENCE), FLAGS)
-                level.setBlock(pos.above(), b(Blocks.SPRUCE_FENCE), FLAGS)
-                level.setBlock(pos.above(2), if (soul) b(Blocks.SOUL_LANTERN) else lampHead(), FLAGS)
+                post(level, pos, if (soul) b(Blocks.SOUL_LANTERN) else lampHead())
             }
             s.litLandmarks += zone
             Sanctuaries.data(level).setDirty()

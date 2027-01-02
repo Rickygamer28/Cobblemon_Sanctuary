@@ -348,6 +348,8 @@ internal object HabitatHouses {
     private fun incense() = dec(DC.INCENSE_BURNER, candle(Blocks.WHITE_CANDLE, 3))
     private fun cushion(d: Direction) = decF(DC.BALL_CUSHION, d, bs(Blocks.RED_CARPET))
     private fun pokeLamp() = dec(DC.POKE_LAMP, lantern())
+    /** A piece of the valley's lamp post (its foot, or a length on it), or the timber's fence without it. */
+    private fun lampPost(base: Boolean, t: Timber? = null): BlockState = runCatching { DC.lampPost(base) }.getOrElse { bs(t?.fence ?: Blocks.SPRUCE_FENCE) }
     private fun statue(type: String, d: Direction, plain: BlockState) = DC.statue(type)?.let { decF(it, d, plain) } ?: plain
     private fun banner(type: String, d: Direction): BlockState? = DC.banner(type)?.let { r -> runCatching { r.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, d) }.getOrNull() }
     /** An evolution stone's crystal growing out of a block, pointing [d] (an amethyst cluster if it isn't there). */
@@ -421,15 +423,21 @@ internal object HabitatHouses {
             }
         }
         door(l.b, l.p(da, dw, y + 1), door, outDoor.opposite)
-        // a worn step outside the door, a lantern on a post beside it, a rug inside
+        // a worn step outside the door, a lamp on a post beside it, the habitat's banner the other side, a rug inside
         val (oa, ow) = when (outDoor) { l.back -> -1 to 0; l.fwd -> 1 to 0; l.left -> 0 to -1; else -> 0 to 1 }
         val (sa, sw) = if (oa != 0) 0 to 1 else 1 to 0
         if (l.has(da + oa, dw + ow) && l.g(da + oa, dw + ow) == y) l.surface(da + oa, dw + ow, bs(Blocks.DIRT_PATH))
         val pa = da + oa + sa * 2
         val pw = dw + ow + sw * 2
         if (l.has(pa, pw) && l.g(pa, pw) <= y && (1..3).all { l.free(pa, pw, l.g(pa, pw) + it) }) {
-            for (yy in 1..2) l.put(pa, pw, l.g(pa, pw) + yy, bs(t.fence))
-            l.put(pa, pw, l.g(pa, pw) + 3, lantern())
+            val gp = l.g(pa, pw)
+            l.put(pa, pw, gp + 1, lampPost(true, t)); l.put(pa, pw, gp + 2, lampPost(false, t))
+            l.put(pa, pw, gp + 3, if (l.b.zone == "ghost" || l.b.zone == "poison") lantern(true) else pokeLamp())
+        }
+        if (l.b.zone in DC.TYPES) {
+            val ba = da + oa - sa
+            val bw = dw + ow - sw
+            if (l.has(ba, bw) && l.free(ba, bw, y + 2)) banner(l.b.zone, outDoor)?.let { l.put(ba, bw, y + 2, it, opt = true) }
         }
         val rug = bs(when (t.name) { "spruce", "dark_oak" -> Blocks.RED_CARPET; "cherry" -> Blocks.PINK_CARPET; "mangrove" -> Blocks.GREEN_CARPET; "birch" -> Blocks.LIGHT_BLUE_CARPET; else -> Blocks.BROWN_CARPET })
         val ra = (a0 + a1) / 2
@@ -1830,7 +1838,7 @@ internal object HabitatHouses {
         // log seats on three sides (the route's side left open)
         for (w in -1..1) l.put(-2, w, l.g(-2, w) + 1, log(t.stripped, l.right.axis))
         for (ws in listOf(-2, 2)) l.put(0, ws, l.g(0, ws) + 1, log(t.stripped, l.fwd.axis))
-        for (yy in 1..2) l.put(-3, 2, l.g(-3, 2) + yy, bs(t.fence))
+        l.put(-3, 2, l.g(-3, 2) + 1, lampPost(true, t)); l.put(-3, 2, l.g(-3, 2) + 2, lampPost(false, t))
         l.put(-3, 2, l.g(-3, 2) + 3, if (soul) lantern(true) else pokeLamp())
         l.put(-3, -2, l.g(-3, -2) + 1, statue(zoneType(b.zone), l.fwd, bs(Blocks.CHISELED_STONE_BRICKS)), opt = true)
         l.spot(0, 0, g0 + 1, "campfire")
@@ -1913,6 +1921,8 @@ internal object HabitatHouses {
         val pg = b.dry(l.x(0, pw), l.z(0, pw))
         if (pg != null && b.ctx.route(l.x(0, pw), l.z(0, pw)) >= 2.6 && (1..3).all { l.free(0, pw, pg + it) }) {
             for (yy in pg + 1..pg + 3) l.put(0, pw, yy, log(t.stripped))
+            // (a lamp on top of it)
+            if (l.free(0, pw, pg + 4)) l.put(0, pw, pg + 4, if (b.zone == "ghost" || b.zone == "poison") lantern(true) else pokeLamp(), opt = true)
             val post = l.p(0, pw, pg)
             val others = s.habitats.keys.filter { it != b.zone && it in s.unlocked }.mapNotNull { z ->
                 val hb = s.habitats[z] ?: return@mapNotNull null

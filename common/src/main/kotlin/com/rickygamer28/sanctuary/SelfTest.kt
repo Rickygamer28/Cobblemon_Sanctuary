@@ -876,9 +876,10 @@ object SelfTest {
             }
             val inPieces = s.habitatPieces.values.sumOf { p -> p.placed.count { it.startsWith(CobblemonSanctuary.MOD_ID + ":") } }
             val inTown = s.fixtures.filterKeys { it.startsWith("decor:") }.values.sumOf { it.size }
-            val onRoutes = s.decor.count { (k, kind) -> kind == "marker" || kind == "lamp" && com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(level.getBlockState(BlockPos.of(k).above(2))) }
+            val routeKinds = s.decor.filter { (k, _) -> com.rickygamer28.sanctuary.world.ValleyBlocks.isDecor(level.getBlockState(BlockPos.of(k))) }.values.groupingBy { it }.eachCount()
+            val onRoutes = routeKinds.values.sum()
             log("decorations: ${D.ALL.size} registered; loot tables missing: ${noLoot.ifEmpty { listOf("none") }}; put down and read back ${back}/${D.ALL.size}; " +
-                "the valley's: $inPieces in habitat pieces, $inTown in the town's buildings, $onRoutes on the routes (markers and lamps)")
+                "the valley's: $inPieces in habitat pieces, $inTown in the town's buildings, $onRoutes on the routes $routeKinds")
         }.onFailure { log("decorations: FAILED ($it)"); CobblemonSanctuary.LOGGER.error("[selftest] decorations", it) }
         // swim-only Pokémon: who lives in the water (and who of them isn't a Water type, so lives in its own habitat's)
         runCatching {
