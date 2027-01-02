@@ -1,63 +1,543 @@
 {
  "variants": {
-  "facing=north,part=single": {
+  "facing=north,part=single,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_single"
   },
-  "facing=north,part=left": {
+  "facing=north,part=single,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_timber"
+  },
+  "facing=north,part=single,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_driftwood"
+  },
+  "facing=north,part=single,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_stone"
+  },
+  "facing=north,part=single,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ice"
+  },
+  "facing=north,part=single,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_basalt"
+  },
+  "facing=north,part=single,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_iron"
+  },
+  "facing=north,part=single,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ghost"
+  },
+  "facing=north,part=single,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_cherry"
+  },
+  "facing=north,part=left,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_left"
   },
-  "facing=north,part=middle": {
+  "facing=north,part=left,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_timber"
+  },
+  "facing=north,part=left,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_driftwood"
+  },
+  "facing=north,part=left,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_stone"
+  },
+  "facing=north,part=left,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ice"
+  },
+  "facing=north,part=left,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_basalt"
+  },
+  "facing=north,part=left,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_iron"
+  },
+  "facing=north,part=left,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ghost"
+  },
+  "facing=north,part=left,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_cherry"
+  },
+  "facing=north,part=middle,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_middle"
   },
-  "facing=north,part=right": {
+  "facing=north,part=middle,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_timber"
+  },
+  "facing=north,part=middle,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_driftwood"
+  },
+  "facing=north,part=middle,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_stone"
+  },
+  "facing=north,part=middle,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ice"
+  },
+  "facing=north,part=middle,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_basalt"
+  },
+  "facing=north,part=middle,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_iron"
+  },
+  "facing=north,part=middle,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ghost"
+  },
+  "facing=north,part=middle,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_cherry"
+  },
+  "facing=north,part=right,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_right"
   },
-  "facing=east,part=single": {
+  "facing=north,part=right,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_timber"
+  },
+  "facing=north,part=right,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_driftwood"
+  },
+  "facing=north,part=right,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_stone"
+  },
+  "facing=north,part=right,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ice"
+  },
+  "facing=north,part=right,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_basalt"
+  },
+  "facing=north,part=right,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_iron"
+  },
+  "facing=north,part=right,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ghost"
+  },
+  "facing=north,part=right,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_cherry"
+  },
+  "facing=east,part=single,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_single",
    "y": 90
   },
-  "facing=east,part=left": {
+  "facing=east,part=single,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_timber",
+   "y": 90
+  },
+  "facing=east,part=single,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_driftwood",
+   "y": 90
+  },
+  "facing=east,part=single,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_stone",
+   "y": 90
+  },
+  "facing=east,part=single,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ice",
+   "y": 90
+  },
+  "facing=east,part=single,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_basalt",
+   "y": 90
+  },
+  "facing=east,part=single,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_iron",
+   "y": 90
+  },
+  "facing=east,part=single,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ghost",
+   "y": 90
+  },
+  "facing=east,part=single,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_cherry",
+   "y": 90
+  },
+  "facing=east,part=left,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_left",
    "y": 90
   },
-  "facing=east,part=middle": {
+  "facing=east,part=left,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_timber",
+   "y": 90
+  },
+  "facing=east,part=left,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_driftwood",
+   "y": 90
+  },
+  "facing=east,part=left,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_stone",
+   "y": 90
+  },
+  "facing=east,part=left,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ice",
+   "y": 90
+  },
+  "facing=east,part=left,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_basalt",
+   "y": 90
+  },
+  "facing=east,part=left,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_iron",
+   "y": 90
+  },
+  "facing=east,part=left,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ghost",
+   "y": 90
+  },
+  "facing=east,part=left,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_cherry",
+   "y": 90
+  },
+  "facing=east,part=middle,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_middle",
    "y": 90
   },
-  "facing=east,part=right": {
+  "facing=east,part=middle,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_timber",
+   "y": 90
+  },
+  "facing=east,part=middle,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_driftwood",
+   "y": 90
+  },
+  "facing=east,part=middle,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_stone",
+   "y": 90
+  },
+  "facing=east,part=middle,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ice",
+   "y": 90
+  },
+  "facing=east,part=middle,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_basalt",
+   "y": 90
+  },
+  "facing=east,part=middle,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_iron",
+   "y": 90
+  },
+  "facing=east,part=middle,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ghost",
+   "y": 90
+  },
+  "facing=east,part=middle,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_cherry",
+   "y": 90
+  },
+  "facing=east,part=right,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_right",
    "y": 90
   },
-  "facing=south,part=single": {
+  "facing=east,part=right,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_timber",
+   "y": 90
+  },
+  "facing=east,part=right,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_driftwood",
+   "y": 90
+  },
+  "facing=east,part=right,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_stone",
+   "y": 90
+  },
+  "facing=east,part=right,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ice",
+   "y": 90
+  },
+  "facing=east,part=right,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_basalt",
+   "y": 90
+  },
+  "facing=east,part=right,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_iron",
+   "y": 90
+  },
+  "facing=east,part=right,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ghost",
+   "y": 90
+  },
+  "facing=east,part=right,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_cherry",
+   "y": 90
+  },
+  "facing=south,part=single,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_single",
    "y": 180
   },
-  "facing=south,part=left": {
+  "facing=south,part=single,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_timber",
+   "y": 180
+  },
+  "facing=south,part=single,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_driftwood",
+   "y": 180
+  },
+  "facing=south,part=single,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_stone",
+   "y": 180
+  },
+  "facing=south,part=single,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ice",
+   "y": 180
+  },
+  "facing=south,part=single,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_basalt",
+   "y": 180
+  },
+  "facing=south,part=single,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_iron",
+   "y": 180
+  },
+  "facing=south,part=single,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ghost",
+   "y": 180
+  },
+  "facing=south,part=single,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_cherry",
+   "y": 180
+  },
+  "facing=south,part=left,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_left",
    "y": 180
   },
-  "facing=south,part=middle": {
+  "facing=south,part=left,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_timber",
+   "y": 180
+  },
+  "facing=south,part=left,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_driftwood",
+   "y": 180
+  },
+  "facing=south,part=left,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_stone",
+   "y": 180
+  },
+  "facing=south,part=left,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ice",
+   "y": 180
+  },
+  "facing=south,part=left,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_basalt",
+   "y": 180
+  },
+  "facing=south,part=left,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_iron",
+   "y": 180
+  },
+  "facing=south,part=left,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ghost",
+   "y": 180
+  },
+  "facing=south,part=left,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_cherry",
+   "y": 180
+  },
+  "facing=south,part=middle,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_middle",
    "y": 180
   },
-  "facing=south,part=right": {
+  "facing=south,part=middle,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_timber",
+   "y": 180
+  },
+  "facing=south,part=middle,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_driftwood",
+   "y": 180
+  },
+  "facing=south,part=middle,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_stone",
+   "y": 180
+  },
+  "facing=south,part=middle,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ice",
+   "y": 180
+  },
+  "facing=south,part=middle,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_basalt",
+   "y": 180
+  },
+  "facing=south,part=middle,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_iron",
+   "y": 180
+  },
+  "facing=south,part=middle,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ghost",
+   "y": 180
+  },
+  "facing=south,part=middle,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_cherry",
+   "y": 180
+  },
+  "facing=south,part=right,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_right",
    "y": 180
   },
-  "facing=west,part=single": {
+  "facing=south,part=right,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_timber",
+   "y": 180
+  },
+  "facing=south,part=right,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_driftwood",
+   "y": 180
+  },
+  "facing=south,part=right,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_stone",
+   "y": 180
+  },
+  "facing=south,part=right,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ice",
+   "y": 180
+  },
+  "facing=south,part=right,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_basalt",
+   "y": 180
+  },
+  "facing=south,part=right,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_iron",
+   "y": 180
+  },
+  "facing=south,part=right,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ghost",
+   "y": 180
+  },
+  "facing=south,part=right,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_cherry",
+   "y": 180
+  },
+  "facing=west,part=single,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_single",
    "y": 270
   },
-  "facing=west,part=left": {
+  "facing=west,part=single,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_timber",
+   "y": 270
+  },
+  "facing=west,part=single,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_driftwood",
+   "y": 270
+  },
+  "facing=west,part=single,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_stone",
+   "y": 270
+  },
+  "facing=west,part=single,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ice",
+   "y": 270
+  },
+  "facing=west,part=single,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_basalt",
+   "y": 270
+  },
+  "facing=west,part=single,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_iron",
+   "y": 270
+  },
+  "facing=west,part=single,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_ghost",
+   "y": 270
+  },
+  "facing=west,part=single,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_single_cherry",
+   "y": 270
+  },
+  "facing=west,part=left,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_left",
    "y": 270
   },
-  "facing=west,part=middle": {
+  "facing=west,part=left,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_timber",
+   "y": 270
+  },
+  "facing=west,part=left,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_driftwood",
+   "y": 270
+  },
+  "facing=west,part=left,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_stone",
+   "y": 270
+  },
+  "facing=west,part=left,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ice",
+   "y": 270
+  },
+  "facing=west,part=left,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_basalt",
+   "y": 270
+  },
+  "facing=west,part=left,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_iron",
+   "y": 270
+  },
+  "facing=west,part=left,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_ghost",
+   "y": 270
+  },
+  "facing=west,part=left,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_left_cherry",
+   "y": 270
+  },
+  "facing=west,part=middle,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_middle",
    "y": 270
   },
-  "facing=west,part=right": {
+  "facing=west,part=middle,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_timber",
+   "y": 270
+  },
+  "facing=west,part=middle,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_driftwood",
+   "y": 270
+  },
+  "facing=west,part=middle,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_stone",
+   "y": 270
+  },
+  "facing=west,part=middle,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ice",
+   "y": 270
+  },
+  "facing=west,part=middle,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_basalt",
+   "y": 270
+  },
+  "facing=west,part=middle,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_iron",
+   "y": 270
+  },
+  "facing=west,part=middle,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_ghost",
+   "y": 270
+  },
+  "facing=west,part=middle,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_middle_cherry",
+   "y": 270
+  },
+  "facing=west,part=right,style=town": {
    "model": "cobblemon_sanctuary:block/route_bench_right",
+   "y": 270
+  },
+  "facing=west,part=right,style=timber": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_timber",
+   "y": 270
+  },
+  "facing=west,part=right,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_driftwood",
+   "y": 270
+  },
+  "facing=west,part=right,style=stone": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_stone",
+   "y": 270
+  },
+  "facing=west,part=right,style=ice": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ice",
+   "y": 270
+  },
+  "facing=west,part=right,style=basalt": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_basalt",
+   "y": 270
+  },
+  "facing=west,part=right,style=iron": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_iron",
+   "y": 270
+  },
+  "facing=west,part=right,style=ghost": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_ghost",
+   "y": 270
+  },
+  "facing=west,part=right,style=cherry": {
+   "model": "cobblemon_sanctuary:block/route_bench_right_cherry",
    "y": 270
   }
  }

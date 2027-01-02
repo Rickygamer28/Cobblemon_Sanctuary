@@ -94,11 +94,14 @@ class BallCushionBlock(properties: Properties) : DecorationBlock(properties, "ba
 
 /** A lamp post: a painted iron post, flared at its foot where it meets the ground ([BASE]); a lamp goes on top. */
 class LampPostBlock(properties: Properties) : Block(properties) {
-    init { registerDefaultState(stateDefinition.any().setValue(BASE, true)) }
+    init { registerDefaultState(stateDefinition.any().setValue(BASE, true).setValue(PathStyle.STYLE, PathStyle.TOWN)) }
     override fun codec(): MapCodec<out Block> = simpleCodec { LampPostBlock(it) }
-    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(BASE) }
-    override fun getStateForPlacement(context: BlockPlaceContext): BlockState? =
-        defaultBlockState().setValue(BASE, !context.level.getBlockState(context.clickedPos.below()).`is`(this))
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(BASE, PathStyle.STYLE) }
+    override fun getStateForPlacement(context: BlockPlaceContext): BlockState? {
+        val below = context.level.getBlockState(context.clickedPos.below())
+        // (a length put on a post takes its look)
+        return defaultBlockState().setValue(BASE, !below.`is`(this)).setValue(PathStyle.STYLE, if (below.`is`(this)) below.getValue(PathStyle.STYLE) else PathStyle.TOWN)
+    }
     override fun updateShape(state: BlockState, direction: Direction, neighborState: BlockState, level: LevelAccessor, pos: BlockPos, neighborPos: BlockPos): BlockState =
         if (direction == Direction.DOWN) state.setValue(BASE, !neighborState.`is`(this)) else state
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = if (state.getValue(BASE)) FOOT else POST
@@ -120,9 +123,9 @@ enum class BenchPart(private val n: String) : StringRepresentable {
  * it looks; benches side by side facing the same way join into one long bench.
  */
 class RouteBenchBlock(properties: Properties) : HorizontalDirectionalBlock(properties) {
-    init { registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, BenchPart.SINGLE)) }
+    init { registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, BenchPart.SINGLE).setValue(PathStyle.STYLE, PathStyle.TOWN)) }
     override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { RouteBenchBlock(it) }
-    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(FACING, PART) }
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(FACING, PART, PathStyle.STYLE) }
     override fun getStateForPlacement(context: BlockPlaceContext): BlockState? {
         val st = defaultBlockState().setValue(FACING, context.horizontalDirection.opposite)
         return st.setValue(PART, partAt(context.level, context.clickedPos, st))
@@ -151,4 +154,47 @@ class RouteBenchBlock(properties: Properties) : HorizontalDirectionalBlock(prope
             Shapes.or(turned(d, 0.0, 0.0, 1.5, 16.0, 8.5, 12.0), turned(d, 0.0, 8.5, 11.0, 16.0, 15.5, 13.0))
         }
     }
+}
+
+/**
+ * The look of a route's decorations, from the habitat they're in: timber in the grassland, driftwood by the water,
+ * sandstone among the rocks, ice, basalt, steel, dark wood and soul light, cherry; the town's own in the town.
+ */
+enum class PathStyle(private val n: String) : StringRepresentable {
+    TOWN("town"), TIMBER("timber"), DRIFTWOOD("driftwood"), STONE("stone"), ICE("ice"), BASALT("basalt"), IRON("iron"), GHOST("ghost"), CHERRY("cherry");
+    override fun getSerializedName(): String = n
+    /** The light that goes on its lamp posts: a soul lantern in the ghostly habitats, a lantern elsewhere (the town's own lamp in the town). */
+    val soul: Boolean get() = this == GHOST
+    companion object {
+        val STYLE: EnumProperty<PathStyle> = EnumProperty.create("style", PathStyle::class.java)
+        fun of(zone: String?): PathStyle = when (zone) {
+            null, "hub", "town" -> TOWN
+            "grass", "bug", "normal" -> TIMBER
+            "water" -> DRIFTWOOD
+            "rock", "ground", "fighting" -> STONE
+            "ice" -> ICE
+            "fire", "dragon" -> BASALT
+            "electric", "steel" -> IRON
+            "ghost", "dark", "poison" -> GHOST
+            "fairy", "psychic" -> CHERRY
+            else -> TIMBER
+        }
+    }
+}
+
+/** A decoration with a shape of its own and a look from its habitat ([PathStyle.STYLE]): a route's signpost, a trail marker. */
+class StyledDecorBlock(properties: Properties, private val shape: VoxelShape) : Block(properties) {
+    init { registerDefaultState(stateDefinition.any().setValue(PathStyle.STYLE, PathStyle.TOWN)) }
+    override fun codec(): MapCodec<out Block> = simpleCodec { StyledDecorBlock(it, shape) }
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(PathStyle.STYLE) }
+    override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = shape
+}
+
+/** A facing decoration with a look from its habitat: a flower stand. */
+class StyledFacingBlock(properties: Properties, private val shape: VoxelShape) : HorizontalDirectionalBlock(properties) {
+    init { registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PathStyle.STYLE, PathStyle.TOWN)) }
+    override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { StyledFacingBlock(it, shape) }
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(FACING, PathStyle.STYLE) }
+    override fun getStateForPlacement(context: BlockPlaceContext): BlockState? = defaultBlockState().setValue(FACING, context.horizontalDirection.opposite)
+    override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = shape
 }

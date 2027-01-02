@@ -1575,13 +1575,15 @@ object BiomeDresser {
                 // a little lamp along the way, just off the path
                 val side = BlockPos(x + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + 2, z), z)
                 // only on ground that's already at its final height (or it would be left floating when that column is lowered)
-                if (side.y - 1 == targetHeight(s, x + 2, z, ring) && level.getBlockState(side).isAir && isNatural(level.getBlockState(side.below()))) {
+                // (and off the path: where the way bends, two blocks across can be the path again)
+                if (routeDistance(s, x + 2, z) >= 2.2 && side.y - 1 == targetHeight(s, x + 2, z, ring) && level.getBlockState(side).isAir && isNatural(level.getBlockState(side.below()))) {
                     // (a lamp post with a Poké Ball lamp; a soul lantern in the ghostly habitats)
                     val soul = hit.zone == "ghost" || hit.zone == "dark"
                     val D = com.rickygamer28.sanctuary.registry.Decor
-                    level.setBlock(side, runCatching { D.lampPost(true) }.getOrElse { b(Blocks.SPRUCE_FENCE) }, FLAGS)
+                    val style = RouteDecor.styleAt(s, side.x, side.z)
+                    level.setBlock(side, runCatching { D.lampPost(true, style) }.getOrElse { b(Blocks.SPRUCE_FENCE) }, FLAGS)
                     protect(s, side); protect(s, side.above())
-                    level.setBlock(side.above(), if (soul) b(Blocks.SOUL_LANTERN) else runCatching { D.st(D.POKE_LAMP) }.getOrElse { b(Blocks.LANTERN) }, FLAGS)
+                    level.setBlock(side.above(), if (soul) b(Blocks.SOUL_LANTERN) else runCatching { D.lampFor(style) }.getOrElse { b(Blocks.LANTERN) }, FLAGS)
                 }
             }
             return true

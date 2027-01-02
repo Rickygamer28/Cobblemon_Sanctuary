@@ -1,18 +1,138 @@
 {
  "variants": {
-  "facing=north": {
+  "facing=north,style=town": {
    "model": "cobblemon_sanctuary:block/direction_board"
   },
-  "facing=east": {
+  "facing=north,style=timber": {
+   "model": "cobblemon_sanctuary:block/direction_board_timber"
+  },
+  "facing=north,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/direction_board_driftwood"
+  },
+  "facing=north,style=stone": {
+   "model": "cobblemon_sanctuary:block/direction_board_stone"
+  },
+  "facing=north,style=ice": {
+   "model": "cobblemon_sanctuary:block/direction_board_ice"
+  },
+  "facing=north,style=basalt": {
+   "model": "cobblemon_sanctuary:block/direction_board_basalt"
+  },
+  "facing=north,style=iron": {
+   "model": "cobblemon_sanctuary:block/direction_board_iron"
+  },
+  "facing=north,style=ghost": {
+   "model": "cobblemon_sanctuary:block/direction_board_ghost"
+  },
+  "facing=north,style=cherry": {
+   "model": "cobblemon_sanctuary:block/direction_board_cherry"
+  },
+  "facing=east,style=town": {
    "model": "cobblemon_sanctuary:block/direction_board",
    "y": 90
   },
-  "facing=south": {
+  "facing=east,style=timber": {
+   "model": "cobblemon_sanctuary:block/direction_board_timber",
+   "y": 90
+  },
+  "facing=east,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/direction_board_driftwood",
+   "y": 90
+  },
+  "facing=east,style=stone": {
+   "model": "cobblemon_sanctuary:block/direction_board_stone",
+   "y": 90
+  },
+  "facing=east,style=ice": {
+   "model": "cobblemon_sanctuary:block/direction_board_ice",
+   "y": 90
+  },
+  "facing=east,style=basalt": {
+   "model": "cobblemon_sanctuary:block/direction_board_basalt",
+   "y": 90
+  },
+  "facing=east,style=iron": {
+   "model": "cobblemon_sanctuary:block/direction_board_iron",
+   "y": 90
+  },
+  "facing=east,style=ghost": {
+   "model": "cobblemon_sanctuary:block/direction_board_ghost",
+   "y": 90
+  },
+  "facing=east,style=cherry": {
+   "model": "cobblemon_sanctuary:block/direction_board_cherry",
+   "y": 90
+  },
+  "facing=south,style=town": {
    "model": "cobblemon_sanctuary:block/direction_board",
    "y": 180
   },
-  "facing=west": {
+  "facing=south,style=timber": {
+   "model": "cobblemon_sanctuary:block/direction_board_timber",
+   "y": 180
+  },
+  "facing=south,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/direction_board_driftwood",
+   "y": 180
+  },
+  "facing=south,style=stone": {
+   "model": "cobblemon_sanctuary:block/direction_board_stone",
+   "y": 180
+  },
+  "facing=south,style=ice": {
+   "model": "cobblemon_sanctuary:block/direction_board_ice",
+   "y": 180
+  },
+  "facing=south,style=basalt": {
+   "model": "cobblemon_sanctuary:block/direction_board_basalt",
+   "y": 180
+  },
+  "facing=south,style=iron": {
+   "model": "cobblemon_sanctuary:block/direction_board_iron",
+   "y": 180
+  },
+  "facing=south,style=ghost": {
+   "model": "cobblemon_sanctuary:block/direction_board_ghost",
+   "y": 180
+  },
+  "facing=south,style=cherry": {
+   "model": "cobblemon_sanctuary:block/direction_board_cherry",
+   "y": 180
+  },
+  "facing=west,style=town": {
    "model": "cobblemon_sanctuary:block/direction_board",
+   "y": 270
+  },
+  "facing=west,style=timber": {
+   "model": "cobblemon_sanctuary:block/direction_board_timber",
+   "y": 270
+  },
+  "facing=west,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/direction_board_driftwood",
+   "y": 270
+  },
+  "facing=west,style=stone": {
+   "model": "cobblemon_sanctuary:block/direction_board_stone",
+   "y": 270
+  },
+  "facing=west,style=ice": {
+   "model": "cobblemon_sanctuary:block/direction_board_ice",
+   "y": 270
+  },
+  "facing=west,style=basalt": {
+   "model": "cobblemon_sanctuary:block/direction_board_basalt",
+   "y": 270
+  },
+  "facing=west,style=iron": {
+   "model": "cobblemon_sanctuary:block/direction_board_iron",
+   "y": 270
+  },
+  "facing=west,style=ghost": {
+   "model": "cobblemon_sanctuary:block/direction_board_ghost",
+   "y": 270
+  },
+  "facing=west,style=cherry": {
+   "model": "cobblemon_sanctuary:block/direction_board_cherry",
    "y": 270
   }
  }

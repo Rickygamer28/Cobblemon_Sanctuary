@@ -347,9 +347,11 @@ internal object HabitatHouses {
     private fun planter() = dec(DC.POKE_PLANTER, bs(Blocks.POTTED_RED_TULIP))
     private fun incense() = dec(DC.INCENSE_BURNER, candle(Blocks.WHITE_CANDLE, 3))
     private fun cushion(d: Direction) = decF(DC.BALL_CUSHION, d, bs(Blocks.RED_CARPET))
-    private fun pokeLamp() = dec(DC.POKE_LAMP, lantern())
     /** A piece of the valley's lamp post (its foot, or a length on it), or the timber's fence without it. */
-    private fun lampPost(base: Boolean, t: Timber? = null): BlockState = runCatching { DC.lampPost(base) }.getOrElse { bs(t?.fence ?: Blocks.SPRUCE_FENCE) }
+    private fun lampPost(base: Boolean, t: Timber? = null, zone: String? = null): BlockState =
+        runCatching { DC.lampPost(base, com.rickygamer28.sanctuary.block.PathStyle.of(zone)) }.getOrElse { bs(t?.fence ?: Blocks.SPRUCE_FENCE) }
+    /** The light on a habitat's lamp post: a lantern (a soul lantern in the ghostly ones), as the routes' are there. */
+    private fun habitatLamp(zone: String): BlockState = runCatching { DC.lampFor(com.rickygamer28.sanctuary.block.PathStyle.of(zone)) }.getOrElse { lantern() }
     private fun statue(type: String, d: Direction, plain: BlockState) = DC.statue(type)?.let { decF(it, d, plain) } ?: plain
     private fun banner(type: String, d: Direction): BlockState? = DC.banner(type)?.let { r -> runCatching { r.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, d) }.getOrNull() }
     /** An evolution stone's crystal growing out of a block, pointing [d] (an amethyst cluster if it isn't there). */
@@ -431,8 +433,8 @@ internal object HabitatHouses {
         val pw = dw + ow + sw * 2
         if (l.has(pa, pw) && l.g(pa, pw) <= y && (1..3).all { l.free(pa, pw, l.g(pa, pw) + it) }) {
             val gp = l.g(pa, pw)
-            l.put(pa, pw, gp + 1, lampPost(true, t)); l.put(pa, pw, gp + 2, lampPost(false, t))
-            l.put(pa, pw, gp + 3, if (l.b.zone == "ghost" || l.b.zone == "poison") lantern(true) else pokeLamp())
+            l.put(pa, pw, gp + 1, lampPost(true, t, l.b.zone)); l.put(pa, pw, gp + 2, lampPost(false, t, l.b.zone))
+            l.put(pa, pw, gp + 3, if (l.b.zone == "ghost" || l.b.zone == "poison") lantern(true) else habitatLamp(l.b.zone))
         }
         if (l.b.zone in DC.TYPES) {
             val ba = da + oa - sa
@@ -503,11 +505,14 @@ internal object HabitatHouses {
     private fun fisherHut(b: Build, site: Site, lights: Boolean): Boolean {
         val l = Lot(b, site)
         val t = timber(b)
-        val y = W + 2
+        // (the floor just over the water: a step up from the shore, the deck a block above the lake)
+        val y = W + 1
         // the shore where the walk starts, the lake under the hut and the deck
         if (!l.survey(-2..0, 0..0, spread = 2, shore = true)) return false
         for (a in 2..9) for (w in -2..2) if (b.ctx.target(l.x(a, w), l.z(a, w)) >= W || !b.column(l.x(a, w), l.z(a, w))) return b.no("no lake")
         if (l.top > y) return b.no("high shore")
+        // (where the walk leaves the land, the shore no more than a step below it)
+        if (l.has(-2, 0) && l.g(-2, 0) < y - 1) return b.no("low shore")
         // the stilts: down to the lake's floor
         for (a in listOf(2, 6)) for (w in listOf(-2, 2)) {
             val fl = lakeFloor(b, l.x(a, w), l.z(a, w)) ?: return b.no("no lake")
@@ -516,10 +521,17 @@ internal object HabitatHouses {
         }
         // the floor, the walk out to it and the deck
         for (a in 2..6) for (w in -2..2) l.put(a, w, y, bs(t.planks))
+        // the walk: solid planks all the way from the shore, a step up onto it where the shore is lower, posts under it
+        // where the ground dips away, and over the water a plank on the stilts' level
         for (a in -2..1) {
-            val gy = l.g(a, 0).takeIf { l.has(a, 0) }
-            if (gy != null && gy >= y) { if (gy == y) l.ground(a, 0, y, bs(t.planks)) else return b.no("high shore") }
-            else l.put(a, 0, y, slab(t.slab, top = true))
+            val gy = l.g(a, 0).takeIf { l.has(a, 0) && b.ctx.target(l.x(a, 0), l.z(a, 0)) >= W }
+            when {
+                gy == null -> l.put(a, 0, y, bs(t.planks))
+                gy > y -> return b.no("high shore")
+                gy == y -> l.ground(a, 0, y, bs(t.planks))
+                gy == y - 1 && a == -2 -> l.put(a, 0, y, stairs(t.stairs, l.fwd))
+                else -> { for (yy in gy + 1 until y) l.put(a, 0, yy, log(t.log)); l.put(a, 0, y, bs(t.planks)) }
+            }
         }
         for (a in 7..8) for (w in -1..1) l.put(a, w, y, slab(t.slab, top = true))
         for (w in -1..1) l.put(9, w, y, slab(t.slab, top = true))
@@ -1843,8 +1855,8 @@ internal object HabitatHouses {
         // log seats on three sides (the route's side left open)
         for (w in -1..1) l.put(-2, w, l.g(-2, w) + 1, log(t.stripped, l.right.axis))
         for (ws in listOf(-2, 2)) l.put(0, ws, l.g(0, ws) + 1, log(t.stripped, l.fwd.axis))
-        l.put(-3, 2, l.g(-3, 2) + 1, lampPost(true, t)); l.put(-3, 2, l.g(-3, 2) + 2, lampPost(false, t))
-        l.put(-3, 2, l.g(-3, 2) + 3, if (soul) lantern(true) else pokeLamp())
+        l.put(-3, 2, l.g(-3, 2) + 1, lampPost(true, t, b.zone)); l.put(-3, 2, l.g(-3, 2) + 2, lampPost(false, t, b.zone))
+        l.put(-3, 2, l.g(-3, 2) + 3, if (soul) lantern(true) else habitatLamp(b.zone))
         l.put(-3, -2, l.g(-3, -2) + 1, statue(zoneType(b.zone), l.fwd, bs(Blocks.CHISELED_STONE_BRICKS)), opt = true)
         l.spot(0, 0, g0 + 1, "campfire")
         return b.ok
@@ -1915,12 +1927,14 @@ internal object HabitatHouses {
             val cur = b.level.getBlockState(BlockPos(x, gy, z))
             if (gy == b.ctx.target(x, z) && BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && b.column(x, z)) b.ground(BlockPos(x, gy, z), paving)
         }
-        // the habitat's own paving on into it, a few steps past the arch
+        // the habitat's own paving worn into the path a few steps past the arch: only on the path's middle, thinning out
+        // the further in it goes
         DC.PATH_TILES[b.zone]?.let { r ->
             val tiles = dec(r, paving)
             for (a in 1..4) for (w in -(hw - 1)..(hw - 1)) {
                 val x = l.x(a, w); val z = l.z(a, w)
-                if (b.ctx.route(x, z) > 2.2) continue
+                if (b.ctx.route(x, z) > 1.3) continue
+                if (Math.floorMod(x * 73 + z * 31, 10) >= 8 - a * 2) continue
                 val gy = b.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1
                 val cur = b.level.getBlockState(BlockPos(x, gy, z))
                 if (gy == b.ctx.target(x, z) && BiomeDresser.isNatural(cur) && cur.fluidState.isEmpty && b.column(x, z)) b.ground(BlockPos(x, gy, z), tiles)
@@ -1938,7 +1952,7 @@ internal object HabitatHouses {
         if (pg != null && b.ctx.route(l.x(0, pw), l.z(0, pw)) >= 2.6 && (1..3).all { l.free(0, pw, pg + it) }) {
             for (yy in pg + 1..pg + 3) l.put(0, pw, yy, log(t.stripped))
             // (a lamp on top of it)
-            if (l.free(0, pw, pg + 4)) l.put(0, pw, pg + 4, if (b.zone == "ghost" || b.zone == "poison") lantern(true) else pokeLamp(), opt = true)
+            if (l.free(0, pw, pg + 4)) l.put(0, pw, pg + 4, if (b.zone == "ghost" || b.zone == "poison") lantern(true) else habitatLamp(b.zone), opt = true)
             val post = l.p(0, pw, pg)
             val others = s.habitats.keys.filter { it != b.zone && it in s.unlocked }.mapNotNull { z ->
                 val hb = s.habitats[z] ?: return@mapNotNull null
@@ -1953,7 +1967,7 @@ internal object HabitatHouses {
                 if (!used.add(face to yy)) continue
                 val dist = sqrt(((hx - post.x) * (hx - post.x) + (hz - post.z) * (hz - post.z)).toDouble()).roundToInt()
                 val at = BlockPos(post.x, yy, post.z).relative(face)
-                val arm = runCatching { DC.textBlock(DC.DIRECTION_BOARD, face) }.getOrNull()
+                val arm = runCatching { DC.textBlock(DC.DIRECTION_BOARD, face, com.rickygamer28.sanctuary.block.PathStyle.of(b.zone)) }.getOrNull()
                 // (an arm of the signpost pointing the way: the habitat, and how far)
                 if (arm != null) {
                     val lines = listOf(com.rickygamer28.sanctuary.life.Residents.zoneName(z), "$dist blocks →")

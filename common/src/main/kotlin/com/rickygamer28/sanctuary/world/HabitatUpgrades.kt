@@ -1089,6 +1089,23 @@ object HabitatUpgrades {
                 }
             }
             for (b in set) if (b !in held) { val q = BlockPos.of(b); find("habitat piece floating", q.x, q.y, q.z, "$key ${id(level.getBlockState(q))}"); break }
+            // every door: something to stand on either side of it (ground, a floor, a step or water) no more than a step
+            // down, and nothing solid right in front of it
+            for (b in set) {
+                val q = BlockPos.of(b)
+                val st = level.getBlockState(q)
+                if (st.block !is net.minecraft.world.level.block.DoorBlock || st.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER) continue
+                val f = st.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                for (d in listOf(f, f.opposite)) {
+                    val c = q.relative(d)
+                    val stand = (1..2).any { k ->
+                        val u = level.getBlockState(c.below(k))
+                        Build.isWater(u) || !u.isAir && (u.isFaceSturdy(level, c.below(k), Direction.UP) || u.block is net.minecraft.world.level.block.StairBlock || u.block is net.minecraft.world.level.block.SlabBlock)
+                    } || level.getBlockState(c).let { it.block is net.minecraft.world.level.block.StairBlock || it.block is net.minecraft.world.level.block.SlabBlock }
+                    if (!stand) { find("habitat door over a drop", c.x, c.y, c.z, key); break }
+                    if (level.getBlockState(c).isCollisionShapeFullBlock(level, c)) { find("habitat door blocked", c.x, c.y, c.z, key); break }
+                }
+            }
             for (i in p.blocks.indices) {
                 val q = BlockPos.of(p.blocks[i])
                 // water and lava it put down stay where they are
@@ -1479,7 +1496,7 @@ object HabitatUpgrades {
                 val q = BlockPos(cx(a, w), y + 1, cz(a, w))
                 if (a in posts) {
                     if (!set(q, if (st.post.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.post, Direction.Axis.Y) else bs(st.post))) return false
-                    bridgeLamp(q, st.soul, ::set)
+                    bridgeLamp(q, st.soul, b.zone, ::set)
                 } else if (!set(q, bs(st.rail))) return false
             }
         }
@@ -1675,7 +1692,7 @@ object HabitatUpgrades {
             val q = BlockPos(r[0], y + 1, r[1])
             if (pack(r[0], r[1]) in posts) {
                 if (!set(q, if (st.post.defaultBlockState().hasProperty(BlockStateProperties.AXIS)) axis(st.post, Direction.Axis.Y) else bs(st.post))) return false
-                bridgeLamp(q, st.soul, ::set)
+                bridgeLamp(q, st.soul, b.zone, ::set)
             } else if (!set(q, bs(st.rail))) return false
         }
         return b.ok
@@ -1980,16 +1997,18 @@ object HabitatUpgrades {
      * The lamp on a bridge's post at [q]: a length of the valley's lamp post with a Poké Ball lamp on it (a soul
      * lantern on the ghostly ones), or the lamp on the post itself where there's no room for both.
      */
-    private fun bridgeLamp(q: BlockPos, soul: Boolean, set: (BlockPos, BlockState, Boolean) -> Boolean) {
-        val top = if (soul) lantern(true) else valleyLamp()
-        val post = runCatching { DC.lampPost(true) }.getOrNull()
+    private fun bridgeLamp(q: BlockPos, soul: Boolean, zone: String, set: (BlockPos, BlockState, Boolean) -> Boolean) {
+        val style = com.rickygamer28.sanctuary.block.PathStyle.of(zone)
+        val top = if (soul) lantern(true) else valleyLamp(style)
+        val post = runCatching { DC.lampPost(true, style) }.getOrNull()
         if (post != null && set(q.above(), post, true)) { if (!set(q.above(2), top, true)) set(q.above(), top, true) }
         else set(q.above(), top, true)
     }
 
     /** The valley's lamp post, one high (a spruce fence without it), and the Poké Ball lamp for it (a lantern without it). */
-    private fun valleyPost(): BlockState = runCatching { DC.lampPost(true) }.getOrElse { bs(Blocks.SPRUCE_FENCE) }
-    private fun valleyLamp(): BlockState = runCatching { DC.st(DC.POKE_LAMP) }.getOrElse { bs(Blocks.LANTERN) }
+    private fun valleyPost(zone: String? = null): BlockState = runCatching { DC.lampPost(true, com.rickygamer28.sanctuary.block.PathStyle.of(zone)) }.getOrElse { bs(Blocks.SPRUCE_FENCE) }
+    private fun valleyLamp(style: com.rickygamer28.sanctuary.block.PathStyle = com.rickygamer28.sanctuary.block.PathStyle.TOWN): BlockState =
+        runCatching { DC.lampFor(style) }.getOrElse { bs(Blocks.LANTERN) }
     internal fun lantern(soul: Boolean = false, hanging: Boolean = false): BlockState =
         bs(if (soul) Blocks.SOUL_LANTERN else Blocks.LANTERN).setValue(BlockStateProperties.HANGING, hanging)
     internal fun candle(block: Block, n: Int): BlockState = bs(block).setValue(BlockStateProperties.CANDLES, n.coerceIn(1, 4)).setValue(BlockStateProperties.LIT, true)
@@ -2250,7 +2269,7 @@ object HabitatUpgrades {
         val ax = if (side % 2 == 0) Direction.Axis.X else Direction.Axis.Z
         for (p in seat) b.put(p, axis(Blocks.STRIPPED_SPRUCE_LOG, ax))
         val corner = listOf(BlockPos(x - 1, g + 1, z - 1), BlockPos(x + 2, g + 1, z - 1), BlockPos(x + 2, g + 1, z + 2), BlockPos(x - 1, g + 1, z + 2))[(side + 1) % 4]
-        if (b.put(corner, valleyPost(), optional = true)) b.put(corner.above(), valleyLamp(), optional = true)
+        if (b.put(corner, valleyPost(b.zone), optional = true)) b.put(corner.above(), valleyLamp(com.rickygamer28.sanctuary.block.PathStyle.of(b.zone)), optional = true)
         b.spot(seat[0], "fishing_spot")
         return b.ok
     }
@@ -2275,7 +2294,7 @@ object HabitatUpgrades {
             b.put(BlockPos(x + d.stepX, g + 1, z + d.stepZ), bs(r.pick(Blocks.COBBLESTONE, Blocks.GRAVEL, Blocks.MOSSY_COBBLESTONE)), optional = true)
         val post = HORIZONTAL[r.nextInt(4)]
         val pp = BlockPos(x + post.stepX * 2, g + 1, z + post.stepZ * 2)
-        if (b.dry(pp.x, pp.z) == g && b.put(pp, valleyPost(), optional = true)) b.put(pp.above(), valleyLamp(), optional = true)
+        if (b.dry(pp.x, pp.z) == g && b.put(pp, valleyPost(b.zone), optional = true)) b.put(pp.above(), valleyLamp(com.rickygamer28.sanctuary.block.PathStyle.of(b.zone)), optional = true)
         b.spot(BlockPos(x, g + 1, z), "dig_site")
         return b.ok
     }

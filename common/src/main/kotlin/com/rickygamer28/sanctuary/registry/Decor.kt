@@ -14,6 +14,9 @@ import com.rickygamer28.sanctuary.block.ValleyTextBlockEntity
 import com.rickygamer28.sanctuary.block.facingShapes
 import com.rickygamer28.sanctuary.block.IncenseBurnerBlock
 import com.rickygamer28.sanctuary.block.LampPostBlock
+import com.rickygamer28.sanctuary.block.PathStyle
+import com.rickygamer28.sanctuary.block.StyledDecorBlock
+import com.rickygamer28.sanctuary.block.StyledFacingBlock
 import com.rickygamer28.sanctuary.block.RouteBenchBlock
 import com.rickygamer28.sanctuary.block.TypeBannerBlock
 import com.rickygamer28.sanctuary.block.ValleyDecorBlock
@@ -91,15 +94,15 @@ object Decor {
     val STATUES = TYPES.associateWith { t -> block("${t}_type_statue") { FacingDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.5f).noOcclusion(), box(1.5, 0.0, 1.5, 14.5, 16.0, 14.5)) } }
     val BANNERS = TYPES.associateWith { t -> block("${t}_type_banner", cutout = true) { TypeBannerBlock(props(MapColor.WOOL, SoundType.WOOL, 0.5f).noOcclusion().noCollission()) } }
     val BALL_CUSHION = block("ball_cushion") { BallCushionBlock(props(MapColor.COLOR_RED, SoundType.WOOL, 0.4f).noOcclusion()) }
-    val TRAIL_MARKER = block("trail_marker") { ValleyDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.0f).noOcclusion(), box(4.0, 0.0, 4.0, 12.0, 16.0, 12.0)) }
+    val TRAIL_MARKER = block("trail_marker") { StyledDecorBlock(props(MapColor.STONE, SoundType.STONE, 1.0f).noOcclusion(), box(4.0, 0.0, 4.0, 12.0, 16.0, 12.0)) }
 
     // the routes' own: a lamp post, a bench, a flower stand and a signpost
     val LAMP_POST = block("lamp_post") { LampPostBlock(props(MapColor.COLOR_GREEN, SoundType.LANTERN, 2.0f).noOcclusion()) }
     val ROUTE_BENCH = block("route_bench") { RouteBenchBlock(props(MapColor.WOOD, SoundType.WOOD, 1.5f).noOcclusion()) }
-    val FLOWER_STAND = block("flower_stand", cutout = true) { FacingDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.0f).noOcclusion(), box(1.0, 0.0, 1.0, 15.0, 12.0, 15.0)) }
+    val FLOWER_STAND = block("flower_stand", cutout = true) { StyledFacingBlock(props(MapColor.WOOD, SoundType.WOOD, 1.0f).noOcclusion(), box(1.0, 0.0, 1.0, 15.0, 12.0, 15.0)) }
     /** (solid enough for a sign to stand on it) */
     val ROUTE_SIGNPOST = block("route_signpost") {
-        ValleyDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.5f).noOcclusion().forceSolidOn(), Shapes.or(box(5.5, 0.0, 5.5, 10.5, 16.0, 10.5), box(3.5, 0.0, 3.5, 12.5, 2.8, 12.5)))
+        StyledDecorBlock(props(MapColor.WOOD, SoundType.WOOD, 1.5f).noOcclusion().forceSolidOn(), Shapes.or(box(5.5, 0.0, 5.5, 10.5, 16.0, 10.5), box(3.5, 0.0, 3.5, 12.5, 2.8, 12.5)))
     }
 
     // writing of the valley's own: a route sign (on the signpost), a signpost's arm at each arch, a route's number stone
@@ -134,11 +137,22 @@ object Decor {
     fun fossil(r: kotlin.random.Random): Reg<out Block> = FOSSILS.getValue(FOSSIL_KINDS[r.nextInt(FOSSIL_KINDS.size)])
     fun statue(type: String): Reg<out Block>? = STATUES[type]
     /** A lamp post's piece: the one at the foot ([base]), or one stacked on it. */
-    fun lampPost(base: Boolean): BlockState = st(LAMP_POST).setValue(LampPostBlock.BASE, base)
+    fun lampPost(base: Boolean, style: PathStyle = PathStyle.TOWN): BlockState = st(LAMP_POST).setValue(LampPostBlock.BASE, base).setValue(PathStyle.STYLE, style)
+    /** The light for a lamp post of [style]: the town's Poké Ball lamp in the town, a soul lantern or a lantern in the habitats. */
+    fun lampFor(style: PathStyle): BlockState = when {
+        style == PathStyle.TOWN -> st(POKE_LAMP)
+        style.soul -> net.minecraft.world.level.block.Blocks.SOUL_LANTERN.defaultBlockState()
+        else -> net.minecraft.world.level.block.Blocks.LANTERN.defaultBlockState()
+    }
+    /** [state] in the look of [style], if it's one of the route's decorations with a look of its habitat's. */
+    fun styled(state: BlockState, style: PathStyle): BlockState = if (state.hasProperty(PathStyle.STYLE)) state.setValue(PathStyle.STYLE, style) else state
+    fun signpost(style: PathStyle = PathStyle.TOWN): BlockState = st(ROUTE_SIGNPOST).setValue(PathStyle.STYLE, style)
+    fun marker(style: PathStyle = PathStyle.TOWN): BlockState = st(TRAIL_MARKER).setValue(PathStyle.STYLE, style)
     /** A bench facing [facing] (the way the one sitting looks), as [part] of its row. */
-    fun bench(facing: Direction, part: BenchPart = BenchPart.SINGLE): BlockState =
-        st(ROUTE_BENCH).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(RouteBenchBlock.PART, part)
-    fun flowerStand(facing: Direction): BlockState = st(FLOWER_STAND).setValue(HorizontalDirectionalBlock.FACING, facing)
+    fun bench(facing: Direction, part: BenchPart = BenchPart.SINGLE, style: PathStyle = PathStyle.TOWN): BlockState =
+        st(ROUTE_BENCH).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(RouteBenchBlock.PART, part).setValue(PathStyle.STYLE, style)
+    fun flowerStand(facing: Direction, style: PathStyle = PathStyle.TOWN): BlockState =
+        st(FLOWER_STAND).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(PathStyle.STYLE, style)
     /** Writes [lines] on the valley's text block at [pos] (a route sign, a signpost's arm, a route stone). */
     fun write(level: net.minecraft.world.level.Level, pos: net.minecraft.core.BlockPos, lines: List<String>) {
         (level.getBlockEntity(pos) as? ValleyTextBlockEntity)?.write(lines)
@@ -146,7 +160,8 @@ object Decor {
     /** What a text block at [pos] says (empty if there's none there). */
     fun lines(level: net.minecraft.world.level.Level, pos: net.minecraft.core.BlockPos): List<String> = (level.getBlockEntity(pos) as? ValleyTextBlockEntity)?.lines.orEmpty()
     fun isText(state: BlockState): Boolean = state.block is TextDecorBlock
-    fun textBlock(r: Reg<out Block>, facing: Direction): BlockState = st(r).setValue(HorizontalDirectionalBlock.FACING, facing)
+    fun textBlock(r: Reg<out Block>, facing: Direction, style: PathStyle = PathStyle.TOWN): BlockState =
+        st(r).setValue(HorizontalDirectionalBlock.FACING, facing).setValue(PathStyle.STYLE, style)
     /**
      * The piece of a fire's ring of stones at ([dx], [dz]) from the fire (one of the eight round it): along a side, or at
      * a corner, turned towards the fire.

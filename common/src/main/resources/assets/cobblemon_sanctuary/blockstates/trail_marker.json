@@ -1,7 +1,31 @@
 {
  "variants": {
-  "": {
+  "style=town": {
    "model": "cobblemon_sanctuary:block/trail_marker"
+  },
+  "style=timber": {
+   "model": "cobblemon_sanctuary:block/trail_marker_timber"
+  },
+  "style=driftwood": {
+   "model": "cobblemon_sanctuary:block/trail_marker_driftwood"
+  },
+  "style=stone": {
+   "model": "cobblemon_sanctuary:block/trail_marker_stone"
+  },
+  "style=ice": {
+   "model": "cobblemon_sanctuary:block/trail_marker_ice"
+  },
+  "style=basalt": {
+   "model": "cobblemon_sanctuary:block/trail_marker_basalt"
+  },
+  "style=iron": {
+   "model": "cobblemon_sanctuary:block/trail_marker_iron"
+  },
+  "style=ghost": {
+   "model": "cobblemon_sanctuary:block/trail_marker_ghost"
+  },
+  "style=cherry": {
+   "model": "cobblemon_sanctuary:block/trail_marker_cherry"
   }
  }
 }

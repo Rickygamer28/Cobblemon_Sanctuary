@@ -1,10 +1,58 @@
 {
  "variants": {
-  "base=true": {
+  "base=true,style=town": {
    "model": "cobblemon_sanctuary:block/lamp_post_base"
   },
-  "base=false": {
+  "base=true,style=timber": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_timber"
+  },
+  "base=true,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_driftwood"
+  },
+  "base=true,style=stone": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_stone"
+  },
+  "base=true,style=ice": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_ice"
+  },
+  "base=true,style=basalt": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_basalt"
+  },
+  "base=true,style=iron": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_iron"
+  },
+  "base=true,style=ghost": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_ghost"
+  },
+  "base=true,style=cherry": {
+   "model": "cobblemon_sanctuary:block/lamp_post_base_cherry"
+  },
+  "base=false,style=town": {
    "model": "cobblemon_sanctuary:block/lamp_post"
+  },
+  "base=false,style=timber": {
+   "model": "cobblemon_sanctuary:block/lamp_post_timber"
+  },
+  "base=false,style=driftwood": {
+   "model": "cobblemon_sanctuary:block/lamp_post_driftwood"
+  },
+  "base=false,style=stone": {
+   "model": "cobblemon_sanctuary:block/lamp_post_stone"
+  },
+  "base=false,style=ice": {
+   "model": "cobblemon_sanctuary:block/lamp_post_ice"
+  },
+  "base=false,style=basalt": {
+   "model": "cobblemon_sanctuary:block/lamp_post_basalt"
+  },
+  "base=false,style=iron": {
+   "model": "cobblemon_sanctuary:block/lamp_post_iron"
+  },
+  "base=false,style=ghost": {
+   "model": "cobblemon_sanctuary:block/lamp_post_ghost"
+  },
+  "base=false,style=cherry": {
+   "model": "cobblemon_sanctuary:block/lamp_post_cherry"
   }
  }
 }

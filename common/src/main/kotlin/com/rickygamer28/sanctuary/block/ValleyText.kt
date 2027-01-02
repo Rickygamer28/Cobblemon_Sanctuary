@@ -79,9 +79,9 @@ class ValleyTextBlockEntity(pos: BlockPos, state: BlockState) : BlockEntity(com.
  */
 class TextDecorBlock(properties: Properties, val style: TextStyle, private val shapes: Map<Direction, VoxelShape>, private val wall: Boolean) :
     HorizontalDirectionalBlock(properties), EntityBlock {
-    init { registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH)) }
+    init { registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PathStyle.STYLE, PathStyle.TOWN)) }
     override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { TextDecorBlock(it, style, shapes, wall) }
-    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(FACING) }
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) { builder.add(FACING, PathStyle.STYLE) }
     override fun getStateForPlacement(context: BlockPlaceContext): BlockState? {
         if (wall) {
             val face = context.clickedFace
