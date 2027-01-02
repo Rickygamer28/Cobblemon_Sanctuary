@@ -66,16 +66,24 @@ class IncenseBurnerBlock(properties: Properties) : ValleyDecorBlock(properties, 
     override fun codec(): MapCodec<out Block> = simpleCodec { IncenseBurnerBlock(it) }
     override fun animateTick(state: BlockState, level: Level, pos: BlockPos, random: RandomSource) {
         if (random.nextInt(2) != 0) return
-        // (from the tip of one of its two sticks)
-        val (tx, ty, tz) = if (random.nextBoolean()) Triple(5.4, 13.1, 6.2) else Triple(10.4, 12.1, 9.4)
+        // (from the glowing tip of one of its three sticks: one straight up, one leaning west, one south; as its model)
+        val (tx, ty, tz) = TIPS[random.nextInt(TIPS.size)]
         val x = pos.x + tx / 16.0
         val z = pos.z + tz / 16.0
         level.addParticle(ParticleTypes.SMOKE, x, pos.y + ty / 16.0, z, 0.0, 0.02, 0.0)
         if (random.nextInt(8) == 0) level.addParticle(ParticleTypes.ENCHANT, pos.x + 0.5, pos.y + 0.6, pos.z + 0.5, 0.0, 0.25, 0.0)
     }
+    companion object {
+        private val TIPS = listOf(Triple(8.0, 14.2, 7.6), Triple(5.26, 13.17, 8.3), Triple(8.5, 12.8, 10.59))
+    }
+}
+
+/** Old Amber: see-through, as glass is (its faces against more of it not drawn), an insect caught deep inside. */
+class AmberBlock(properties: Properties) : net.minecraft.world.level.block.TransparentBlock(properties) {
+    override fun codec(): MapCodec<out net.minecraft.world.level.block.TransparentBlock> = simpleCodec { AmberBlock(it) }
 }
 
 /** A Poké Ball cushion: residents curl up on it. */
-class BallCushionBlock(properties: Properties) : DecorationBlock(properties, "ball_cushion", box(1.5, 0.0, 1.5, 14.5, 5.6, 14.5)) {
+class BallCushionBlock(properties: Properties) : DecorationBlock(properties, "ball_cushion", box(1.0, 0.0, 1.0, 15.0, 5.6, 15.0)) {
     override fun codec(): MapCodec<out HorizontalDirectionalBlock> = simpleCodec { BallCushionBlock(it) }
 }

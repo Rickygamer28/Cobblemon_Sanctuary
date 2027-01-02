@@ -2,8 +2,8 @@
  "parent": "minecraft:block/block",
  "render_type": "minecraft:cutout_mipped",
  "textures": {
-  "particle": "minecraft:block/stone",
-  "stone": "minecraft:block/stone",
+  "particle": "minecraft:block/granite",
+  "stone": "minecraft:block/granite",
   "fossil": "cobblemon:item/fossils/plume_fossil"
  },
  "elements": [

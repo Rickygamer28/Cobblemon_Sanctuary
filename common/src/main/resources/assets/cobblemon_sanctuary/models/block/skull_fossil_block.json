@@ -2,8 +2,8 @@
  "parent": "minecraft:block/block",
  "render_type": "minecraft:cutout_mipped",
  "textures": {
-  "particle": "minecraft:block/stone",
-  "stone": "minecraft:block/stone",
+  "particle": "minecraft:block/deepslate",
+  "stone": "minecraft:block/deepslate",
   "fossil": "cobblemon:item/fossils/skull_fossil"
  },
  "elements": [

@@ -1,6 +1,132 @@
 {
- "parent": "minecraft:block/cube_all",
+ "render_type": "minecraft:translucent",
  "textures": {
-  "all": "cobblemon_sanctuary:block/old_amber_block"
- }
+  "shell": "cobblemon_sanctuary:block/old_amber_block",
+  "insect": "cobblemon_sanctuary:block/old_amber_insect",
+  "particle": "cobblemon_sanctuary:block/old_amber_block"
+ },
+ "elements": [
+  {
+   "from": [
+    3.5,
+    3.5,
+    8
+   ],
+   "to": [
+    12.5,
+    12.5,
+    8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#insect",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#insect",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": 45
+   },
+   "shade": false
+  },
+  {
+   "from": [
+    8,
+    3.5,
+    3.5
+   ],
+   "to": [
+    8,
+    12.5,
+    12.5
+   ],
+   "faces": {
+    "east": {
+     "texture": "#insect",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#insect",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": 45
+   },
+   "shade": false
+  },
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#shell",
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#shell",
+     "cullface": "south"
+    },
+    "east": {
+     "texture": "#shell",
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#shell",
+     "cullface": "west"
+    },
+    "up": {
+     "texture": "#shell",
+     "cullface": "up"
+    },
+    "down": {
+     "texture": "#shell",
+     "cullface": "down"
+    }
+   }
+  }
+ ]
 }

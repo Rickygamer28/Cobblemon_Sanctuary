@@ -2,8 +2,8 @@
  "parent": "minecraft:block/block",
  "render_type": "minecraft:cutout_mipped",
  "textures": {
-  "particle": "minecraft:block/stone",
-  "stone": "minecraft:block/stone",
+  "particle": "minecraft:block/red_sandstone",
+  "stone": "minecraft:block/red_sandstone",
   "fossil": "cobblemon:item/fossils/sail_fossil"
  },
  "elements": [

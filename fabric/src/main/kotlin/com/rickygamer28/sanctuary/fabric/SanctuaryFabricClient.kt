@@ -34,6 +34,8 @@ object SanctuaryFabricClient : ClientModInitializer {
             net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(r.get(), net.minecraft.client.renderer.RenderType.cutout())
         for (r in com.rickygamer28.sanctuary.registry.Decor.CUTOUT_MIPPED)
             net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(r.get(), net.minecraft.client.renderer.RenderType.cutoutMipped())
+        for (r in com.rickygamer28.sanctuary.registry.Decor.TRANSLUCENT)
+            net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(r.get(), net.minecraft.client.renderer.RenderType.translucent())
         MenuScreens.register(ModContent.BASKET_MENU.get()) { menu: BasketMenu, inv: Inventory, title: Component -> BasketScreen(menu, inv, title) }
         ClientTickEvents.END_CLIENT_TICK.register { NoRain.tick(); Atmosphere.tick(); com.rickygamer28.sanctuary.client.CharmRender.tick(); com.rickygamer28.sanctuary.client.SkyFx.tick() }
         WorldRenderEvents.LAST.register { PhotoMode.frame() }

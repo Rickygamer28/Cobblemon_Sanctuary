@@ -3,8 +3,9 @@
   "dark": "cobblemon_sanctuary:block/m_stone_dark",
   "stone": "cobblemon_sanctuary:block/m_stone",
   "carved": "cobblemon_sanctuary:block/m_stone_carved",
-  "gold": "cobblemon_sanctuary:block/m_gold",
+  "gold": "cobblemon_sanctuary:block/m_gold4",
   "medal": "cobblemon_sanctuary:block/m_medal_electric",
+  "bolt": "cobblemon_sanctuary:block/m_sc_bolt",
   "particle": "cobblemon_sanctuary:block/m_stone"
  },
  "elements": [
@@ -48,7 +49,7 @@
    ],
    "to": [
     13.5,
-    2.5,
+    2.2,
     13.5
    ],
    "faces": {
@@ -75,12 +76,12 @@
   {
    "from": [
     4,
-    2.5,
+    2.2,
     4
    ],
    "to": [
     12,
-    6.5,
+    6.2,
     12
    ],
    "faces": {
@@ -107,12 +108,12 @@
   {
    "from": [
     3.2,
-    6.5,
+    6.2,
     3.2
    ],
    "to": [
     12.8,
-    7.5,
+    7,
     12.8
    ],
    "faces": {
@@ -138,63 +139,63 @@
   },
   {
    "from": [
-    5,
-    7.5,
-    6
+    6.4,
+    2.7,
+    3.65
    ],
    "to": [
-    11,
-    8,
-    10
-   ],
-   "faces": {
-    "north": {
-     "texture": "#gold"
-    },
-    "south": {
-     "texture": "#gold"
-    },
-    "east": {
-     "texture": "#gold"
-    },
-    "west": {
-     "texture": "#gold"
-    },
-    "up": {
-     "texture": "#gold"
-    },
-    "down": {
-     "texture": "#gold"
-    }
-   }
-  },
-  {
-   "from": [
-    6,
-    8,
-    7
-   ],
-   "to": [
-    10,
-    9,
-    9
+    9.6,
+    5.9,
+    4
    ],
    "faces": {
     "north": {
      "texture": "#medal",
      "uv": [
-      4,
-      14,
-      12,
+      0,
+      0,
+      16,
       16
      ]
     },
     "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    6.4,
+    2.7,
+    12
+   ],
+   "to": [
+    9.6,
+    5.9,
+    12.35
+   ],
+   "faces": {
+    "north": {
+     "texture": "#gold"
+    },
+    "south": {
      "texture": "#medal",
      "uv": [
-      4,
-      14,
-      12,
+      0,
+      0,
+      16,
       16
      ]
     },
@@ -214,33 +215,21 @@
   },
   {
    "from": [
-    5,
-    9,
-    7
+    6.5,
+    7,
+    7.16
    ],
    "to": [
-    11,
-    10,
-    9
+    9.5,
+    7.6,
+    8.84
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      12,
-      14,
-      14
-     ]
+     "texture": "#gold"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      12,
-      14,
-      14
-     ]
+     "texture": "#gold"
     },
     "east": {
      "texture": "#gold"
@@ -258,33 +247,21 @@
   },
   {
    "from": [
-    4,
-    10,
-    7
+    7.16,
+    7,
+    6.5
    ],
    "to": [
-    12,
-    14,
-    9
+    8.84,
+    7.6,
+    9.5
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      0,
-      4,
-      16,
-      12
-     ]
+     "texture": "#gold"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      0,
-      4,
-      16,
-      12
-     ]
+     "texture": "#gold"
     },
     "east": {
      "texture": "#gold"
@@ -302,33 +279,21 @@
   },
   {
    "from": [
-    5,
-    14,
-    7
+    6.74,
+    7,
+    6.74
    ],
    "to": [
-    11,
-    15,
-    9
+    9.26,
+    7.6,
+    9.26
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      2,
-      14,
-      4
-     ]
+     "texture": "#gold"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      2,
-      14,
-      4
-     ]
+     "texture": "#gold"
     },
     "east": {
      "texture": "#gold"
@@ -346,46 +311,157 @@
   },
   {
    "from": [
-    6,
-    15,
-    7
+    4.5,
+    11.4,
+    7.15
    ],
    "to": [
-    10,
-    16,
-    9
+    6.9,
+    16.0,
+    8.85
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      4,
-      0,
-      12,
-      2
-     ]
+     "texture": "#bolt"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      4,
-      0,
-      12,
-      2
-     ]
+     "texture": "#bolt"
     },
     "east": {
-     "texture": "#gold"
+     "texture": "#bolt"
     },
     "west": {
-     "texture": "#gold"
+     "texture": "#bolt"
     },
     "up": {
-     "texture": "#gold"
+     "texture": "#bolt"
     },
     "down": {
-     "texture": "#gold"
+     "texture": "#bolt"
     }
+   },
+   "rotation": {
+    "origin": [
+     5.7,
+     11.4,
+     8
+    ],
+    "axis": "z",
+    "angle": -22.5
+   }
+  },
+  {
+   "from": [
+    4.5,
+    10.2,
+    7.15
+   ],
+   "to": [
+    10.2,
+    11.9,
+    8.85
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bolt"
+    },
+    "south": {
+     "texture": "#bolt"
+    },
+    "east": {
+     "texture": "#bolt"
+    },
+    "west": {
+     "texture": "#bolt"
+    },
+    "up": {
+     "texture": "#bolt"
+    },
+    "down": {
+     "texture": "#bolt"
+    }
+   }
+  },
+  {
+   "from": [
+    7.9,
+    8.6,
+    7.15
+   ],
+   "to": [
+    10.3,
+    10.4,
+    8.85
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bolt"
+    },
+    "south": {
+     "texture": "#bolt"
+    },
+    "east": {
+     "texture": "#bolt"
+    },
+    "west": {
+     "texture": "#bolt"
+    },
+    "up": {
+     "texture": "#bolt"
+    },
+    "down": {
+     "texture": "#bolt"
+    }
+   },
+   "rotation": {
+    "origin": [
+     9.1,
+     10.4,
+     8
+    ],
+    "axis": "z",
+    "angle": -22.5
+   }
+  },
+  {
+   "from": [
+    8.5,
+    7.3,
+    7.3
+   ],
+   "to": [
+    9.7,
+    8.6,
+    8.7
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bolt"
+    },
+    "south": {
+     "texture": "#bolt"
+    },
+    "east": {
+     "texture": "#bolt"
+    },
+    "west": {
+     "texture": "#bolt"
+    },
+    "up": {
+     "texture": "#bolt"
+    },
+    "down": {
+     "texture": "#bolt"
+    }
+   },
+   "rotation": {
+    "origin": [
+     9.1,
+     10.4,
+     8
+    ],
+    "axis": "z",
+    "angle": -22.5
    }
   }
  ]

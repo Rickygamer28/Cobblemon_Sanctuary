@@ -3,8 +3,10 @@
   "dark": "cobblemon_sanctuary:block/m_stone_dark",
   "stone": "cobblemon_sanctuary:block/m_stone",
   "carved": "cobblemon_sanctuary:block/m_stone_carved",
-  "gold": "cobblemon_sanctuary:block/m_gold",
+  "gold": "cobblemon_sanctuary:block/m_gold4",
   "medal": "cobblemon_sanctuary:block/m_medal_ground",
+  "ground": "cobblemon_sanctuary:block/m_sc_ground",
+  "groundd": "cobblemon_sanctuary:block/m_sc_ground_d",
   "particle": "cobblemon_sanctuary:block/m_stone"
  },
  "elements": [
@@ -48,7 +50,7 @@
    ],
    "to": [
     13.5,
-    2.5,
+    2.2,
     13.5
    ],
    "faces": {
@@ -75,12 +77,12 @@
   {
    "from": [
     4,
-    2.5,
+    2.2,
     4
    ],
    "to": [
     12,
-    6.5,
+    6.2,
     12
    ],
    "faces": {
@@ -107,12 +109,12 @@
   {
    "from": [
     3.2,
-    6.5,
+    6.2,
     3.2
    ],
    "to": [
     12.8,
-    7.5,
+    7,
     12.8
    ],
    "faces": {
@@ -138,63 +140,63 @@
   },
   {
    "from": [
-    5,
-    7.5,
-    6
+    6.4,
+    2.7,
+    3.65
    ],
    "to": [
-    11,
-    8,
-    10
-   ],
-   "faces": {
-    "north": {
-     "texture": "#gold"
-    },
-    "south": {
-     "texture": "#gold"
-    },
-    "east": {
-     "texture": "#gold"
-    },
-    "west": {
-     "texture": "#gold"
-    },
-    "up": {
-     "texture": "#gold"
-    },
-    "down": {
-     "texture": "#gold"
-    }
-   }
-  },
-  {
-   "from": [
-    6,
-    8,
-    7
-   ],
-   "to": [
-    10,
-    9,
-    9
+    9.6,
+    5.9,
+    4
    ],
    "faces": {
     "north": {
      "texture": "#medal",
      "uv": [
-      4,
-      14,
-      12,
+      0,
+      0,
+      16,
       16
      ]
     },
     "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    6.4,
+    2.7,
+    12
+   ],
+   "to": [
+    9.6,
+    5.9,
+    12.35
+   ],
+   "faces": {
+    "north": {
+     "texture": "#gold"
+    },
+    "south": {
      "texture": "#medal",
      "uv": [
-      4,
-      14,
-      12,
+      0,
+      0,
+      16,
       16
      ]
     },
@@ -214,177 +216,193 @@
   },
   {
    "from": [
-    5,
-    9,
-    7
+    3.4,
+    7,
+    3.4
    ],
    "to": [
-    11,
-    10,
-    9
+    12.6,
+    8.4,
+    12.6
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      12,
-      14,
-      14
-     ]
+     "texture": "#ground"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      12,
-      14,
-      14
-     ]
+     "texture": "#ground"
     },
     "east": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "west": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "up": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "down": {
-     "texture": "#gold"
+     "texture": "#ground"
     }
    }
   },
   {
    "from": [
-    4,
-    10,
-    7
+    4.2,
+    8.4,
+    4.2
    ],
    "to": [
-    12,
-    14,
-    9
+    11.8,
+    9.6,
+    11.8
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      0,
-      4,
-      16,
-      12
-     ]
+     "texture": "#groundd"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      0,
-      4,
-      16,
-      12
-     ]
+     "texture": "#groundd"
     },
     "east": {
-     "texture": "#gold"
+     "texture": "#groundd"
     },
     "west": {
-     "texture": "#gold"
+     "texture": "#groundd"
     },
     "up": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "down": {
-     "texture": "#gold"
+     "texture": "#ground"
     }
    }
   },
   {
    "from": [
-    5,
-    14,
-    7
+    4.8,
+    9.6,
+    4.8
    ],
    "to": [
-    11,
-    15,
-    9
+    11.2,
+    11.0,
+    11.2
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      2,
-      14,
-      4
-     ]
+     "texture": "#ground"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      2,
-      2,
-      14,
-      4
-     ]
+     "texture": "#ground"
     },
     "east": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "west": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "up": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "down": {
-     "texture": "#gold"
+     "texture": "#ground"
     }
    }
   },
   {
    "from": [
-    6,
-    15,
-    7
+    5.6,
+    11.0,
+    5.6
    ],
    "to": [
-    10,
-    16,
-    9
+    10.4,
+    12.4,
+    10.4
    ],
    "faces": {
     "north": {
-     "texture": "#medal",
-     "uv": [
-      4,
-      0,
-      12,
-      2
-     ]
+     "texture": "#ground"
     },
     "south": {
-     "texture": "#medal",
-     "uv": [
-      4,
-      0,
-      12,
-      2
-     ]
+     "texture": "#ground"
     },
     "east": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "west": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "up": {
-     "texture": "#gold"
+     "texture": "#ground"
     },
     "down": {
-     "texture": "#gold"
+     "texture": "#ground"
+    }
+   }
+  },
+  {
+   "from": [
+    6.4,
+    12.4,
+    6.4
+   ],
+   "to": [
+    9.6,
+    13.6,
+    9.6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#ground"
+    },
+    "south": {
+     "texture": "#ground"
+    },
+    "east": {
+     "texture": "#ground"
+    },
+    "west": {
+     "texture": "#ground"
+    },
+    "up": {
+     "texture": "#ground"
+    },
+    "down": {
+     "texture": "#ground"
+    }
+   }
+  },
+  {
+   "from": [
+    7.1,
+    13.6,
+    7.1
+   ],
+   "to": [
+    8.9,
+    14.6,
+    8.9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#ground"
+    },
+    "south": {
+     "texture": "#ground"
+    },
+    "east": {
+     "texture": "#ground"
+    },
+    "west": {
+     "texture": "#ground"
+    },
+    "up": {
+     "texture": "#ground"
+    },
+    "down": {
+     "texture": "#ground"
     }
    }
   }

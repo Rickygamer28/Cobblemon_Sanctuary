@@ -100,6 +100,7 @@ def texture2(tex, key):
 
 def render(ref, size=256, scale=None, yaw=0):
     tex, els = resolve(ref)
+    see = 'translucent' in str(load(ref).get('render_type', ''))   # (else, as the game: see-through bits cut out, the rest solid)
     S = scale or size / 30.0
     ox, oy = size / 2, size * 0.58
     colour = np.zeros((size, size, 4), dtype=np.uint8)
@@ -122,8 +123,14 @@ def render(ref, size=256, scale=None, yaw=0):
         z = w1 * a[2] + w2 * b[2] + w3 * c[2]
         zb = zbuf[miny:maxy + 1, minx:maxx + 1]
         upd = inside & (z >= zb - 1e-6)
-        zb[upd] = z[upd]
         cb = colour[miny:maxy + 1, minx:maxx + 1]
+        if col[3] < 250:
+            # see-through (amber, glass): blended over what's there, the depth kept
+            a = col[3] / 255.0
+            cb[upd, :3] = (cb[upd, :3] * (1 - a) + col[:3] * a).astype(np.uint8)
+            cb[upd, 3] = np.maximum(cb[upd, 3], col[3])
+            return
+        zb[upd] = z[upd]
         cb[upd] = col
     L = norm(LIGHT)
     for e in els or []:
@@ -160,8 +167,8 @@ def render(ref, size=256, scale=None, yaw=0):
                     for _ in range((frot // 90) % 4): ru, rv = rv, 1 - ru
                     tu = u0 + (u1 - u0) * ru; tv = v0 + (v1 - v0) * rv
                     c = t.getpixel((min(tw - 1, max(0, int(tu * sx))), min(th - 1, max(0, int(tv * sy)))))
-                    if c[3] < 100: continue
-                    col = np.array([min(255, int(c[k] * light)) for k in range(3)] + [255], dtype=np.uint8)
+                    if c[3] < 24: continue
+                    col = np.array([min(255, int(c[k] * light)) for k in range(3)] + [c[3] if see and c[3] < 250 else 255], dtype=np.uint8)
                     p00, p10, p11, p01 = at(i / nu, j / nv), at((i + 1) / nu, j / nv), at((i + 1) / nu, (j + 1) / nv), at(i / nu, (j + 1) / nv)
                     tri(p00, p10, p11, col); tri(p00, p11, p01, col)
     return Image.fromarray(colour, 'RGBA')

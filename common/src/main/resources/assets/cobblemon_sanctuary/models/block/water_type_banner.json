@@ -2,7 +2,9 @@
  "render_type": "minecraft:cutout",
  "textures": {
   "rod": "cobblemon_sanctuary:block/m_post",
-  "gold": "cobblemon_sanctuary:block/m_gold",
+  "gold": "cobblemon_sanctuary:block/m_gold4",
+  "cord": "cobblemon_sanctuary:block/m_gold4",
+  "tassel": "cobblemon_sanctuary:block/m_sc_water",
   "cloth": "cobblemon_sanctuary:block/m_cloth_water",
   "particle": "cobblemon_sanctuary:block/m_cloth_water"
  },
@@ -304,6 +306,198 @@
       14,
       15.5
      ]
+    }
+   }
+  },
+  {
+   "from": [
+    0.3,
+    10.8,
+    14.3
+   ],
+   "to": [
+    0.7,
+    13.6,
+    14.7
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cord"
+    },
+    "south": {
+     "texture": "#cord"
+    },
+    "east": {
+     "texture": "#cord"
+    },
+    "west": {
+     "texture": "#cord"
+    },
+    "up": {
+     "texture": "#cord"
+    },
+    "down": {
+     "texture": "#cord"
+    }
+   }
+  },
+  {
+   "from": [
+    -0.05,
+    9.6,
+    13.95
+   ],
+   "to": [
+    1.05,
+    10.8,
+    15.05
+   ],
+   "faces": {
+    "north": {
+     "texture": "#gold"
+    },
+    "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    0.05,
+    8.6,
+    14.05
+   ],
+   "to": [
+    0.95,
+    9.6,
+    14.95
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tassel"
+    },
+    "south": {
+     "texture": "#tassel"
+    },
+    "east": {
+     "texture": "#tassel"
+    },
+    "west": {
+     "texture": "#tassel"
+    },
+    "up": {
+     "texture": "#tassel"
+    },
+    "down": {
+     "texture": "#tassel"
+    }
+   }
+  },
+  {
+   "from": [
+    15.3,
+    10.8,
+    14.3
+   ],
+   "to": [
+    15.7,
+    13.6,
+    14.7
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cord"
+    },
+    "south": {
+     "texture": "#cord"
+    },
+    "east": {
+     "texture": "#cord"
+    },
+    "west": {
+     "texture": "#cord"
+    },
+    "up": {
+     "texture": "#cord"
+    },
+    "down": {
+     "texture": "#cord"
+    }
+   }
+  },
+  {
+   "from": [
+    14.95,
+    9.6,
+    13.95
+   ],
+   "to": [
+    16.05,
+    10.8,
+    15.05
+   ],
+   "faces": {
+    "north": {
+     "texture": "#gold"
+    },
+    "south": {
+     "texture": "#gold"
+    },
+    "east": {
+     "texture": "#gold"
+    },
+    "west": {
+     "texture": "#gold"
+    },
+    "up": {
+     "texture": "#gold"
+    },
+    "down": {
+     "texture": "#gold"
+    }
+   }
+  },
+  {
+   "from": [
+    15.05,
+    8.6,
+    14.05
+   ],
+   "to": [
+    15.95,
+    9.6,
+    14.95
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tassel"
+    },
+    "south": {
+     "texture": "#tassel"
+    },
+    "east": {
+     "texture": "#tassel"
+    },
+    "west": {
+     "texture": "#tassel"
+    },
+    "up": {
+     "texture": "#tassel"
+    },
+    "down": {
+     "texture": "#tassel"
     }
    }
   }

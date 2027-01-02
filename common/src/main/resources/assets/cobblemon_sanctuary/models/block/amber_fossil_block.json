@@ -2,8 +2,8 @@
  "parent": "minecraft:block/block",
  "render_type": "minecraft:cutout_mipped",
  "textures": {
-  "particle": "minecraft:block/stone",
-  "stone": "minecraft:block/stone",
+  "particle": "minecraft:block/dripstone_block",
+  "stone": "minecraft:block/dripstone_block",
   "fossil": "cobblemon:item/fossils/old_amber_fossil"
  },
  "elements": [

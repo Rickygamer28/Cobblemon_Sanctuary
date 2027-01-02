@@ -1,4 +1,4 @@
-# Fossil stone: Minecraft's own stone with a fossil set into it (an overlay, as the grass block's), one for each of
+# Fossil stone: one of Minecraft's own rocks with a fossil set into it (an overlay, as the grass block's), one for each of
 # Cobblemon's fossils. Writes the overlays, models, blockstates, item models, loot tables, recipes and names.
 import json, math, os, random
 from PIL import Image
@@ -189,12 +189,18 @@ lang = json.load(open(lang_path, encoding='utf-8'))
 ITEM = {'helix': 'helix_fossil', 'dome': 'dome_fossil', 'amber': 'old_amber_fossil', 'root': 'root_fossil', 'claw': 'claw_fossil', 'skull': 'skull_fossil',
         'armor': 'armor_fossil', 'cover': 'cover_fossil', 'plume': 'plume_fossil', 'jaw': 'jaw_fossil', 'sail': 'sail_fossil',
         'bird': 'fossilized_bird', 'fish': 'fossilized_fish', 'drake': 'fossilized_drake', 'dino': 'fossilized_dino'}
+# the rock each is set in: a different one for fossils that look alike (Root and Claw, Skull and Armor, Cover and Plume),
+# and one that shows each fossil's colours off
+BASE = {'helix': 'stone', 'dome': 'andesite', 'amber': 'dripstone_block', 'root': 'calcite', 'claw': 'tuff', 'skull': 'deepslate',
+        'armor': 'diorite', 'cover': 'sandstone', 'plume': 'granite', 'jaw': 'terracotta', 'sail': 'red_sandstone', 'bird': 'smooth_basalt',
+        'fish': 'packed_mud', 'drake': 'deepslate', 'dino': 'calcite'}
 for key, (en, mask, (lit, mid, dark)) in FOSSILS.items():
-    # (Cobblemon's own picture of the fossil, laid on the game's stone)
+    # (Cobblemon's own picture of the fossil, laid on one of the game's rocks)
     bid = f'{key}_fossil_block'
+    rock = BASE[key]
     faces = lambda t: {f: {'texture': t, 'cullface': f} for f in ('down', 'up', 'north', 'south', 'east', 'west')}
     json.dump({'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout_mipped',
-               'textures': {'particle': 'minecraft:block/stone', 'stone': 'minecraft:block/stone', 'fossil': f'cobblemon:item/fossils/{ITEM[key]}'},
+               'textures': {'particle': f'minecraft:block/{rock}', 'stone': f'minecraft:block/{rock}', 'fossil': f'cobblemon:item/fossils/{ITEM[key]}'},
                'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces('#stone')},
                             {'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces('#fossil')}]},
               open(f'{A}/models/block/{bid}.json', 'w'), indent=1)
@@ -204,7 +210,7 @@ for key, (en, mask, (lit, mid, dark)) in FOSSILS.items():
                                                     'conditions': [{'condition': 'minecraft:survives_explosion'}]}]},
               open(f'{D}/loot_table/blocks/{bid}.json', 'w'), indent=1)
     json.dump({'type': 'minecraft:crafting_shaped', 'category': 'building', 'pattern': ['SSS', 'SFS', 'SSS'],
-               'key': {'S': {'item': 'minecraft:stone'}, 'F': {'item': f'cobblemon:{ITEM[key]}'}}, 'result': {'id': f'{NS}:{bid}', 'count': 8}},
+               'key': {'S': {'item': f'minecraft:{rock}'}, 'F': {'item': f'cobblemon:{ITEM[key]}'}}, 'result': {'id': f'{NS}:{bid}', 'count': 8}},
               open(f'{D}/recipe/{bid}.json', 'w'), indent=1)
     lang[f'block.{NS}.{bid}'] = en
 json.dump(lang, open(lang_path, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)

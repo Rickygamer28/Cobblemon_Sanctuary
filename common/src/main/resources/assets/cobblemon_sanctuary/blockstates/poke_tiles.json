@@ -1,7 +1,14 @@
 {
  "variants": {
-  "": {
-   "model": "cobblemon_sanctuary:block/poke_tiles"
-  }
+  "": [
+   {
+    "model": "cobblemon_sanctuary:block/poke_tiles",
+    "weight": 7
+   },
+   {
+    "model": "cobblemon_sanctuary:block/poke_tiles_ball",
+    "weight": 1
+   }
+  ]
  }
 }
